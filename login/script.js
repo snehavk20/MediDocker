@@ -48,3 +48,43 @@ window.addEventListener('scroll', () => {
 
 // Console log for debugging
 console.log('MediDocker website loaded successfully');
+
+
+function goSignup() {
+    window.location.href = "signup.html";
+}
+
+// ------------------ SIGNUP ------------------
+async function signup() {
+    const username = document.getElementById("username").value;
+    const email = document.getElementById("email").value;
+    const password = document.getElementById("password").value;
+
+    const res = await fetch("http://localhost:5000/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, email, password })
+    });
+
+    const data = await res.json();
+    alert(data.message || data.status);
+
+    if (data.status === "success") {
+        window.location.href = "login.html";
+    }
+}
+
+// ------------------ LOGIN ------------------
+async function login() {
+    const email = document.getElementById("loginEmail").value;
+    const password = document.getElementById("loginPassword").value;
+
+    const res = await fetch("http://localhost:5000/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password })
+    });
+
+    const data = await res.json();
+    alert(data.message || data.status);
+}
