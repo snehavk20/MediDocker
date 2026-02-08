@@ -56,8 +56,8 @@ function goSignup() {
 
 // ------------------ SIGNUP ------------------
 async function signup() {
-    const username = document.getElementById("username").value;
-    const email = document.getElementById("email").value;
+    const username = document.getElementById("fullName").value;
+    const email = document.getElementById("signupEmail").value;
     const password = document.getElementById("password").value;
 
     const res = await fetch("http://localhost:5000/signup", {
@@ -73,6 +73,7 @@ async function signup() {
         window.location.href = "login.html";
     }
 }
+
 
 // ------------------ LOGIN ------------------
 async function login() {
