@@ -8,22 +8,33 @@ app.use(cors());
 app.use(express.json());
 
 // ---- CONNECT TO MONGODB ATLAS ----
-mongoose.connect("mongodb+srv://teamuser:team202122@medidockerdb.w9qracm.mongodb.net/?retryWrites=true&w=majority&appName=MediDockerDB")
+mongoose.connect("mongodb+srv://teamuser:team202122@medidockerdb.w9qracm.mongodb.net/MediDockerDB?retryWrites=true&w=majority")
   .then(() => console.log("MongoDB Connected"))
-  .catch(err => console.log(err));
+  .catch(err => {
+    console.error("MongoDB Connection Error:", err);
+    process.exit(1); // Exit if DB fails
+  });
 
 // ---- SIGNUP API ----
 app.post("/signup", async (req, res) => {
     const { username, email, password } = req.body;
+    
+    console.log("Signup attempt:", { username, email }); // Debug log
 
     try {
         const exists = await User.findOne({ email });
-        if (exists) return res.json({ status: "error", message: "Email already exists" });
+        if (exists) {
+            console.log("Email already exists");
+            return res.json({ status: "error", message: "Email already exists" });
+        }
 
-        await User.create({ username, email, password });
-        res.json({ status: "success" });
+        const newUser = await User.create({ username, email, password });
+        console.log("User created:", newUser._id);
+        
+        res.json({ status: "success", message: "Account created successfully!" });
 
     } catch (err) {
+        console.error("Signup error:", err);
         res.json({ status: "error", message: err.message });
     }
 });
@@ -31,15 +42,30 @@ app.post("/signup", async (req, res) => {
 // ---- LOGIN API ----
 app.post("/login", async (req, res) => {
     const { email, password } = req.body;
+    
+    console.log(" Login attempt:", { email });
 
-    const user = await User.findOne({ email });
-    if (!user) return res.json({ status: "error", message: "User not found" });
+    try {
+        const user = await User.findOne({ email });
+        if (!user) {
+            console.log("⚠️ User not found");
+            return res.json({ status: "error", message: "User not found" });
+        }
 
-    if (user.password !== password)
-        return res.json({ status: "error", message: "Wrong password" });
+        if (user.password !== password) {
+            console.log("⚠️ Wrong password");
+            return res.json({ status: "error", message: "Wrong password" });
+        }
 
-    res.json({ status: "success", message: "Login successful" });
+        console.log(" Login successful");
+        res.json({ status: "success", message: "Login successful" });
+    } catch (err) {
+        console.error("Login error:", err);
+        res.json({ status: "error", message: err.message });
+    }
 });
 
 // Start server
-app.listen(5000, () => console.log("Server running on port 5000"));
+app.listen(5000, () => {
+    console.log("Server running on http://localhost:5000");
+});
