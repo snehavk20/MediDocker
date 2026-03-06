@@ -14,13 +14,6 @@ document.querySelectorAll('nav ul li a').forEach(anchor => {
     });
 });
 
-// CTA Button click handlers
-document.querySelectorAll('.cta-button').forEach(button => {
-    button.addEventListener('click', function() {
-        alert('Thank you for your interest in MediDocker! Sign up functionality coming soon.');
-        // You can replace this with actual sign-up logic
-    });
-});
 
 // Add active state to navigation based on scroll position
 window.addEventListener('scroll', () => {
