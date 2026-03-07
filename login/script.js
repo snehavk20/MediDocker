@@ -82,3 +82,9 @@ async function login() {
     const data = await res.json();
     alert(data.message || data.status);
 }
+
+
+if (data.status === "success") {
+    localStorage.setItem("loggedIn", "true");
+    window.location.href = "http://localhost:5173";
+}
