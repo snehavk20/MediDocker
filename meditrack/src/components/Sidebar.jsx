@@ -9,6 +9,7 @@ import { palette, navItems } from "../data/constants.js";
  *  setCollapsed     – fn
  *  darkMode         – bool
  *  setDarkMode      – fn
+ *  onLogout         – fn
  */
 export default function Sidebar({
   activePage,
@@ -17,6 +18,7 @@ export default function Sidebar({
   setCollapsed,
   darkMode,
   setDarkMode,
+  onLogout,
 }) {
   return (
     <div
@@ -129,6 +131,31 @@ export default function Sidebar({
         >
           <span>{darkMode ? "☀️" : "🌙"}</span>
           {!collapsed && <span>{darkMode ? "Light Mode" : "Dark Mode"}</span>}
+        </button>
+
+        {/* Logout Button */}
+        <button
+          onClick={onLogout}
+          title="Log Out"
+          style={{
+            width: "100%",
+            marginTop: 8,
+            padding: "8px 12px",
+            background: "#1e293b",
+            border: "none",
+            borderRadius: 8,
+            color: "#ef4444",
+            cursor: "pointer",
+            fontSize: 13,
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.background = "#450a0a")}
+          onMouseLeave={(e) => (e.currentTarget.style.background = "#1e293b")}
+        >
+          <span>🚪</span>
+          {!collapsed && <span>Log Out</span>}
         </button>
       </div>
     </div>

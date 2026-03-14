@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from "react";
  
 // Layout
-import Sidebar       from "./components/Sidebar.jsx";
-import TopHeader     from "./components/TopHeader.jsx";
-import ChatbotWidget from "./components/ChatbotWidget.jsx";
+import Sidebar        from "./components/Sidebar.jsx";
+import TopHeader      from "./components/TopHeader.jsx";
+import ChatbotWidget  from "./components/ChatbotWidget.jsx";
  
 // Pages
 import DashboardPage      from "./components/DashboardPage.jsx";
@@ -15,6 +15,9 @@ import CalendarPage       from "./components/CalendarPage.jsx";
 import EmergencyPage      from "./components/EmergencyPage.jsx";
 import HealthInsightsPage from "./components/HealthInsightsPage.jsx";
 import SettingsPage       from "./components/SettingsPage.jsx";
+ 
+// Onboarding
+import OnboardingPage from "./OnBoardingPage.jsx";
  
 // Shared
 import { Card } from "./components/SharedUI.jsx";
@@ -34,47 +37,69 @@ const PAGES = {
 };
  
 export default function App() {
-  const [activePage, setActivePage] = useState("dashboard");
-  const [collapsed,  setCollapsed]  = useState(false);
-  const [darkMode,   setDarkMode]   = useState(false);
- 
-  // ── Auth guard ────────────────────────────────────────────────────────────
-  // useRef so the redirect only fires once — not on every re-render.
-  // Reading localStorage inside useEffect (not at module level) means it runs
-  // safely inside React's lifecycle, after hydration, with no HMR race condition.
+  const [activePage,      setActivePage]      = useState("dashboard");
+  const [collapsed,       setCollapsed]       = useState(false);
+  const [darkMode,        setDarkMode]        = useState(false);
+  const [profileComplete, setProfileComplete] = useState(
+    localStorage.getItem("profileComplete") === "true"
+  );
+  const [userProfile, setUserProfile] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("userProfile")) || {}; }
+    catch { return {}; }
+  });
+  
+  // ── Logout handler ────────────────────────────────────────────────────────
+  const handleLogout = () => {
+  localStorage.removeItem("loggedIn");
+  window.location.replace("http://127.0.0.1:5500/login/index.html"); 
+  };
+
+  // ── Auth guard ─────────────────────────────────────────────────────────
   const redirected = useRef(false);
- 
   useEffect(() => {
-    if (redirected.current) return;           // already handled
+    if (redirected.current) return;
     const loggedIn = localStorage.getItem("loggedIn") === "true";
     if (!loggedIn) {
       redirected.current = true;
-      // Files are in public/login/ so Vite serves them at this path reliably
       window.location.replace("/login/login.html");
     }
   }, []);
-  // ─────────────────────────────────────────────────────────────────────────
  
-  // While we haven't confirmed login, render nothing (prevents flash)
   const loggedIn = localStorage.getItem("loggedIn") === "true";
   if (!loggedIn) return null;
+  // ───────────────────────────────────────────────────────────────────────
+ 
+  // ── Onboarding gate ────────────────────────────────────────────────────
+  // First time after login → show profile form
+  // Once submitted → never shown again (profileComplete in localStorage)
+  if (!profileComplete) {
+    return (
+      <OnboardingPage
+        onComplete={(profile) => {
+          setUserProfile(profile);
+          setProfileComplete(true);
+        }}
+      />
+    );
+  }
+  // ───────────────────────────────────────────────────────────────────────
  
   const bg        = darkMode ? "#0f172a" : palette.bg;
   const textColor = darkMode ? "#e2e8f0" : palette.text;
-  const pageProps = { darkMode, setDarkMode };
+ 
+  // userProfile is passed to every page and layout component
+  const pageProps = { darkMode, setDarkMode, userProfile };
   const PageComponent = PAGES[activePage];
  
   return (
-    <div
-      style={{
-        display: "flex",
-        minHeight: "100vh",
-        background: bg,
-        fontFamily: "'Nunito', 'Segoe UI', system-ui, sans-serif",
-        color: textColor,
-      }}
-    >
-      {/* ── Sidebar ───────────────────────────────────────────────── */}
+    <div style={{
+      display: "flex",
+      minHeight: "100vh",
+      background: bg,
+      fontFamily: "'Nunito', 'Segoe UI', system-ui, sans-serif",
+      color: textColor,
+    }}>
+      {/* ── Sidebar ─────────────────────────────────────────────── */}
       <Sidebar
         activePage={activePage}
         setActivePage={setActivePage}
@@ -82,11 +107,17 @@ export default function App() {
         setCollapsed={setCollapsed}
         darkMode={darkMode}
         setDarkMode={setDarkMode}
+        userProfile={userProfile}
+        onLogout={handleLogout}
       />
  
-      {/* ── Main ──────────────────────────────────────────────────── */}
+      {/* ── Main ────────────────────────────────────────────────── */}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
-        <TopHeader activePage={activePage} darkMode={darkMode} />
+        <TopHeader
+          activePage={activePage}
+          darkMode={darkMode}
+          userProfile={userProfile}
+        />
  
         <div style={{ flex: 1, padding: "24px 28px", overflowY: "auto" }}>
           {PageComponent ? (
@@ -102,7 +133,7 @@ export default function App() {
         </div>
       </div>
  
-      {/* ── Chatbot ───────────────────────────────────────────────── */}
+      {/* ── Chatbot ─────────────────────────────────────────────── */}
       <ChatbotWidget darkMode={darkMode} />
     </div>
   );
