@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { palette, patient } from "../data/constants.js";
+import { palette} from "../data/constants.js";
 import { Card } from "./SharedUI.jsx";
-
+import { useState, useEffect } from "react";
+import { getProfile, saveProfile } from "../data/api.js";
 /**
  * SettingsPage
  * Props: darkMode, setDarkMode
@@ -13,13 +13,23 @@ export default function SettingsPage({ darkMode, setDarkMode }) {
   const inputBg    = darkMode ? "#0f172a"  : palette.bg;
   const cardProps  = { darkMode };
 
-  const [profile, setProfile] = useState({ ...patient });
+  const [profile, setProfile] = useState({
+  name: "", age: "", gender: "", bloodGroup: "",
+  height: "", weight: "", bmi: "", allergies: [],
+});
+
+  useEffect(() => {
+    getProfile().then((data) => {
+      if (data && data.name) setProfile(data);
+    }).catch(console.error);
+  }, []);
   const [saved, setSaved]     = useState(false);
 
-  const handleSave = () => {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  };
+  const handleSave = async () => {
+  await saveProfile(profile);
+  setSaved(true);
+  setTimeout(() => setSaved(false), 2000);
+};
 
   const Toggle = ({ label, value, onChange }) => (
     <div
@@ -105,7 +115,7 @@ export default function SettingsPage({ darkMode, setDarkMode }) {
             Allergies (comma-separated)
           </div>
           <input
-            value={profile.allergies.join(", ")}
+            value={(profile.allergies || []).join(", ")}
             onChange={(e) =>
               setProfile((p) => ({
                 ...p,
@@ -134,37 +144,6 @@ export default function SettingsPage({ darkMode, setDarkMode }) {
         </button>
       </Card>
 
-      {/* ── Notifications ─────────────────────────────────────────────── */}
-      <Card {...cardProps}>
-        <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16, color: textColor }}>
-          🔔 Notification Preferences
-        </div>
-        <Toggle
-          label="Medicine Reminders"
-          value={notifs.medicineReminders}
-          onChange={() => setNotifs((p) => ({ ...p, medicineReminders: !p.medicineReminders }))}
-        />
-        <Toggle
-          label="Appointment Alerts"
-          value={notifs.appointmentAlerts}
-          onChange={() => setNotifs((p) => ({ ...p, appointmentAlerts: !p.appointmentAlerts }))}
-        />
-        <Toggle
-          label="Report Insights"
-          value={notifs.reportInsights}
-          onChange={() => setNotifs((p) => ({ ...p, reportInsights: !p.reportInsights }))}
-        />
-        <Toggle
-          label="Weekly Email Summary"
-          value={notifs.emailSummary}
-          onChange={() => setNotifs((p) => ({ ...p, emailSummary: !p.emailSummary }))}
-        />
-        <Toggle
-          label="SMS Alerts"
-          value={notifs.smsAlerts}
-          onChange={() => setNotifs((p) => ({ ...p, smsAlerts: !p.smsAlerts }))}
-        />
-      </Card>
 
       {/* ── Appearance ────────────────────────────────────────────────── */}
       <Card {...cardProps}>
@@ -176,36 +155,6 @@ export default function SettingsPage({ darkMode, setDarkMode }) {
           value={darkMode}
           onChange={() => setDarkMode((p) => !p)}
         />
-      </Card>
-
-      {/* ── Data & Privacy ────────────────────────────────────────────── */}
-      <Card {...cardProps} style={{ borderLeft: `4px solid ${palette.red}` }}>
-        <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 14, color: textColor }}>
-          🔒 Data &amp; Privacy
-        </div>
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-          {[
-            { label: "📤 Export My Data",   color: palette.primary },
-            { label: "🗑️ Delete Account",   color: palette.red     },
-            { label: "🔐 Change Password",  color: palette.purple  },
-          ].map((btn, i) => (
-            <button
-              key={i}
-              style={{
-                padding: "9px 18px",
-                background: btn.color + "15",
-                color: btn.color,
-                border: `1px solid ${btn.color}`,
-                borderRadius: 8,
-                fontWeight: 600,
-                cursor: "pointer",
-                fontSize: 13,
-              }}
-            >
-              {btn.label}
-            </button>
-          ))}
-        </div>
       </Card>
 
     </div>

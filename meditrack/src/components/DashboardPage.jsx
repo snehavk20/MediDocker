@@ -3,8 +3,16 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import { palette, expenseData, weightTrend } from "../data/constants.js";
+import { palette } from "../data/constants.js";
 import { Card, Tag } from "./SharedUI.jsx";
+// Add these after your imports in DashboardPage.jsx
+const weightTrend     = [];
+const expenseData     = [];
+const hemoglobinTrend = [];
+const doctorVisits    = [];
+const prescriptions   = [];
+const healthInsights  = [];
+const patient         = {};
  
 /**
  * DashboardPage
@@ -38,17 +46,15 @@ export default function DashboardPage({ darkMode, userProfile = {} }) {
  
   // ── Summary widgets ──────────────────────────────────────────────────────
   const summaryWidgets = [
-    { icon: "💊", label: "Active Medications",  value: "3",      sub: "2 expiring soon",          color: palette.teal    },
-    { icon: "📅", label: "Next Appointment",    value: "Feb 20", sub: "Dr. Priya Sharma",          color: palette.primary },
-    { icon: "⚠️", label: "Critical Alerts",     value: "2",      sub: "Low Hemoglobin, Vit D",     color: palette.red     },
-    { icon: "💰", label: "Monthly Spend",       value: "₹1,340", sub: "+22% vs last month",        color: palette.amber   },
+    { icon: "📅", label: "Next Appointment",    value: "None", sub: "None",          color: palette.primary },
+    { icon: "💰", label: "Monthly Spend",       value: "₹0", sub: "0",        color: palette.amber   },
   ];
  
   const healthScores = [
-    ["Nutrition", 65, palette.amber],
-    ["Fitness",   78, palette.green],
-    ["Mental",    80, palette.teal ],
-    ["Immunity",  60, palette.red  ],
+    ["Nutrition", 0, palette.amber],
+    ["Fitness",   0, palette.green],
+    ["Mental",    0, palette.teal ],
+    ["Immunity",  0, palette.red  ],
   ];
  
   return (
@@ -146,9 +152,9 @@ export default function DashboardPage({ darkMode, userProfile = {} }) {
             <LineChart data={weightTrend}>
               <CartesianGrid strokeDasharray="3 3" stroke={border} />
               <XAxis dataKey="month" tick={{ fontSize: 11, fill: mutedColor }} />
-              <YAxis domain={[68, 74]} tick={{ fontSize: 11, fill: mutedColor }} />
+              <YAxis domain={[0, 0]} tick={{ fontSize: 11, fill: mutedColor }} />
               <Tooltip />
-              <Line type="monotone" dataKey="weight" stroke={palette.teal} strokeWidth={2.5} dot={{ r: 4 }} />
+              {/* <Line type="monotone" dataKey="weight" stroke={palette.teal} strokeWidth={2.5} dot={{ r: 4 }} /> */}
             </LineChart>
           </ResponsiveContainer>
         </Card>
@@ -163,51 +169,11 @@ export default function DashboardPage({ darkMode, userProfile = {} }) {
               <XAxis dataKey="month" tick={{ fontSize: 11, fill: mutedColor }} />
               <YAxis tick={{ fontSize: 11, fill: mutedColor }} />
               <Tooltip formatter={(v) => `₹${v}`} />
-              <Bar dataKey="amount" fill={palette.primary} radius={[4, 4, 0, 0]} />
+              {/* <Bar dataKey="amount" fill={palette.primary} radius={[4, 4, 0, 0]} /> */}
             </BarChart>
           </ResponsiveContainer>
         </Card>
       </div>
- 
-      {/* ── Health Score ───────────────────────────────────────────────── */}
-      <Card {...cardProps} style={{
-        background: "linear-gradient(135deg, #0f172a, #1e293b)",
-        border: "none",
-      }}>
-        <div style={{
-          display: "flex", justifyContent: "space-between",
-          alignItems: "center", flexWrap: "wrap", gap: 16,
-        }}>
-          <div>
-            <div style={{ color: "#94a3b8", fontSize: 13, fontWeight: 600 }}>
-              OVERALL HEALTH SCORE
-            </div>
-            <div style={{ color: "#fff", fontSize: 48, fontWeight: 800, lineHeight: 1.1 }}>
-              72<span style={{ fontSize: 20, color: "#94a3b8" }}>/100</span>
-            </div>
-            <div style={{ color: palette.amber, fontSize: 13, marginTop: 4 }}>
-              ⚠️ Needs Attention — Low Hemoglobin &amp; Vitamin D
-            </div>
-          </div>
- 
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            {healthScores.map(([label, score, color]) => (
-              <div key={label} style={{ textAlign: "center" }}>
-                <div style={{
-                  width: 56, height: 56, borderRadius: "50%",
-                  background: color + "25", border: `3px solid ${color}`,
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  color, fontWeight: 800, fontSize: 15,
-                }}>
-                  {score}
-                </div>
-                <div style={{ color: "#94a3b8", fontSize: 11, marginTop: 4 }}>{label}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Card>
- 
     </div>
   );
 }

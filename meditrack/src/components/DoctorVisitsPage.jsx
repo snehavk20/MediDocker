@@ -1,6 +1,7 @@
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
-import { palette, doctorVisits, visitReasons } from "../data/constants.js";
+import { palette } from "../data/constants.js";
 import { Card, Tag } from "./SharedUI.jsx";
+const visitReasons = [];
 
 /**
  * DoctorVisitsPage
@@ -25,7 +26,7 @@ export default function DoctorVisitsPage({ darkMode }) {
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {doctorVisits.map((v, i) => (
+            {/* {doctorVisits.map((v, i) => (
               <div
                 key={i}
                 style={{
@@ -52,7 +53,7 @@ export default function DoctorVisitsPage({ darkMode }) {
                 </div>
                 <Tag color={palette.primary}>{v.reason}</Tag>
               </div>
-            ))}
+            ))} */}
           </div>
 
           {/* Add Visit Button */}
@@ -80,20 +81,20 @@ export default function DoctorVisitsPage({ darkMode }) {
                 data={visitReasons}
                 cx="50%" cy="50%"
                 outerRadius={75}
-                dataKey="value"
-                label={({ name }) => name}
+                // dataKey="value"
+                // label={({ name }) => name}
                 labelLine
                 fontSize={11}
               >
-                {visitReasons.map((e, i) => (
+                {/* {visitReasons.map((e, i) => (
                   <Cell key={i} fill={e.color} />
-                ))}
+                ))} */}
               </Pie>
               <Tooltip />
             </PieChart>
           </ResponsiveContainer>
 
-          {/* Legend */}
+          {/* Legend
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
             {visitReasons.map((r, i) => (
               <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
@@ -102,64 +103,9 @@ export default function DoctorVisitsPage({ darkMode }) {
                 <span style={{ marginLeft: "auto", fontWeight: 700, color: r.color }}>{r.value}x</span>
               </div>
             ))}
-          </div>
-
-          {/* Insight */}
-          <div
-            style={{
-              marginTop: 12, padding: 12,
-              background: palette.amber + "15",
-              borderRadius: 8,
-              borderLeft: `3px solid ${palette.amber}`,
-              fontSize: 13, color: textColor,
-            }}
-          >
-            💡 <strong>Insight:</strong> Allergy is your most frequent health issue — 3 visits in 6 months. Consider allergy testing.
-          </div>
+          </div> */}
         </Card>
       </div>
-
-      {/* ── Summary Stats ─────────────────────────────────────────────── */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-          gap: 16,
-        }}
-      >
-        {[
-          { label: "Total Visits",        value: doctorVisits.length, icon: "🩺", color: palette.primary },
-          { label: "Unique Doctors",       value: 4,                  icon: "👨‍⚕️", color: palette.teal    },
-          { label: "Hospitals Visited",    value: 4,                  icon: "🏥", color: palette.purple  },
-          { label: "Most Visited Doctor",  value: "Dr. Priya Sharma", icon: "⭐", color: palette.amber   },
-        ].map((s, i) => (
-          <Card key={i} {...cardProps} style={{ borderTop: `3px solid ${s.color}`, textAlign: "center" }}>
-            <div style={{ fontSize: 26 }}>{s.icon}</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: s.color, marginTop: 6 }}>
-              {s.value}
-            </div>
-            <div style={{ fontSize: 12, color: mutedColor, marginTop: 2 }}>{s.label}</div>
-          </Card>
-        ))}
-      </div>
-
-      {/* ── Frequent Issues ───────────────────────────────────────────── */}
-      <Card {...cardProps} style={{ borderLeft: `4px solid ${palette.red}` }}>
-        <div style={{ fontWeight: 700, fontSize: 15, color: textColor, marginBottom: 12 }}>
-          🔁 Recurring Health Issues
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>
-          <div style={{ padding: 10, background: palette.red + "10", borderRadius: 8, color: textColor }}>
-            🌿 <strong>Allergic Rhinitis</strong> — 3 visits this year. Pattern suggests seasonal triggers (Mar–May, Oct–Nov).
-          </div>
-          <div style={{ padding: 10, background: palette.purple + "10", borderRadius: 8, color: textColor }}>
-            🧠 <strong>Migraine</strong> — 1 visit; monitor for frequency. Avoid known triggers (bright lights, dehydration).
-          </div>
-          <div style={{ padding: 10, background: palette.primary + "10", borderRadius: 8, color: textColor }}>
-            🤧 <strong>Upper Respiratory Infections</strong> — Seasonal pattern. Flu vaccine recommended annually.
-          </div>
-        </div>
-      </Card>
 
     </div>
   );

@@ -12,8 +12,6 @@ import PrescriptionsPage  from "./components/PrescriptionsPage.jsx";
 import ReportsPage        from "./components/ReportsPage.jsx";
 import DoctorVisitsPage   from "./components/DoctorVisitsPage.jsx";
 import CalendarPage       from "./components/CalendarPage.jsx";
-import EmergencyPage      from "./components/EmergencyPage.jsx";
-import HealthInsightsPage from "./components/HealthInsightsPage.jsx";
 import SettingsPage       from "./components/SettingsPage.jsx";
  
 // Onboarding
@@ -31,8 +29,6 @@ const PAGES = {
   reports:       (props) => <ReportsPage        {...props} />,
   doctors:       (props) => <DoctorVisitsPage   {...props} />,
   calendar:      (props) => <CalendarPage       {...props} />,
-  emergency:     (props) => <EmergencyPage      {...props} />,
-  insights:      (props) => <HealthInsightsPage {...props} />,
   settings:      (props) => <SettingsPage       {...props} />,
 };
  
@@ -118,7 +114,6 @@ export default function App() {
           darkMode={darkMode}
           userProfile={userProfile}
         />
- 
         <div style={{ flex: 1, padding: "24px 28px", overflowY: "auto" }}>
           {PageComponent ? (
             PageComponent(pageProps)

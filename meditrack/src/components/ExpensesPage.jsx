@@ -1,15 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import {
-  palette,
-  expenseData,
-  expenseCategories,
-  initialExpenses,
-} from "../data/constants.js";
+import { palette } from "../data/constants.js";
+import { getExpenses, addExpense, deleteExpense } from "../data/api.js";
 import { Card, Tag } from "./SharedUI.jsx";
 
 /**
@@ -23,24 +19,99 @@ export default function ExpensesPage({ darkMode }) {
   const inputBg    = darkMode ? "#0f172a" : palette.bg;
   const cardProps  = { darkMode };
 
-  const [expenses, setExpenses]   = useState(initialExpenses);
-  const [form, setForm]           = useState({
+  const [expenses, setExpenses] = useState([]);
+
+  useEffect(() => {
+    getExpenses().then(setExpenses).catch(console.error);
+  }, []);
+  const [form, setForm]         = useState({
     amount: "", category: "Medicines", reason: "", date: "",
   });
 
-  const handleAdd = () => {
-    if (!form.amount || !form.reason) return;
-    setExpenses((prev) => [
-      {
-        ...form,
-        date: form.date || new Date().toISOString().split("T")[0],
-      },
-      ...prev,
-    ]);
-    setForm({ amount: "", category: "Medicines", reason: "", date: "" });
+  const handleAdd = async () => {
+  if (!form.amount || !form.reason) return;
+  const payload = {
+    ...form,
+    amount: Number(form.amount),
+    date: form.date || new Date().toISOString().split("T")[0],
   };
+  const saved = await addExpense(payload);
+  setExpenses((prev) => [saved, ...prev]);
+  setForm({ amount: "", category: "Medicines", reason: "", date: "" });
+};
 
-  const totalSpend = expenses.reduce((s, e) => s + Number(e.amount), 0);
+  // ── Derived stats ──────────────────────────────────────────────────────────
+  const totalSpend = useMemo(
+    () => expenses.reduce((s, e) => s + Number(e.amount), 0),
+    [expenses]
+  );
+
+  const currentMonth = new Date().toISOString().slice(0, 7); // "2026-03"
+  const prevMonth    = (() => {
+    const d = new Date();
+    d.setMonth(d.getMonth() - 1);
+    return d.toISOString().slice(0, 7);
+  })();
+
+  const thisMonthSpend = useMemo(
+    () => expenses
+      .filter((e) => e.date?.startsWith(currentMonth))
+      .reduce((s, e) => s + Number(e.amount), 0),
+    [expenses]
+  );
+
+  const prevMonthSpend = useMemo(
+    () => expenses
+      .filter((e) => e.date?.startsWith(prevMonth))
+      .reduce((s, e) => s + Number(e.amount), 0),
+    [expenses]
+  );
+
+  const trend = prevMonthSpend === 0
+    ? null
+    : Math.round(((thisMonthSpend - prevMonthSpend) / prevMonthSpend) * 100);
+
+  // ── Dynamic bar chart — merge static data with new expenses ───────────────
+  // REPLACE WITH:
+const barData = useMemo(() => {
+  const monthMap = {};
+  expenses.forEach((e) => {
+    if (!e.date) return;
+    const month = new Date(e.date).toLocaleString("en-US", { month: "short", year: "2-digit" });
+    monthMap[month] = (monthMap[month] || 0) + Number(e.amount);
+  });
+  return Object.entries(monthMap).map(([month, amount]) => ({ month, amount }));
+}, [expenses]);
+
+  // ── Dynamic pie chart data ─────────────────────────────────────────────────
+  const pieData = useMemo(() => {
+    const catTotals = {};
+    expenses.forEach((e) => {
+      catTotals[e.category] = (catTotals[e.category] || 0) + Number(e.amount);
+    });
+    const total = Object.values(catTotals).reduce((a, b) => a + b, 0) || 1;
+    const colorMap = {
+      "Doctor Visit": palette.primary,
+      Medicines:      palette.teal,
+      Diagnostics:    palette.purple,
+      Emergency:      palette.red,
+      Other:          palette.amber,
+    };
+    return Object.entries(catTotals).map(([name, value]) => ({
+      name,
+      value: Math.round((value / total) * 100),
+      color: colorMap[name] || palette.textMuted,
+    }));
+  }, [expenses]);
+
+  // ── Category tag color ─────────────────────────────────────────────────────
+  const catColor = {
+    "Doctor Visit": palette.primary,
+    Medicines:      palette.teal,
+    Diagnostics:    palette.purple,
+    Emergency:      palette.red,
+    Other:          palette.amber,
+  };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -54,7 +125,7 @@ export default function ExpensesPage({ darkMode }) {
             💰 Monthly Medical Expenses
           </div>
           <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={expenseData}>
+            <BarChart data={barData}>
               <CartesianGrid strokeDasharray="3 3" stroke={border} />
               <XAxis dataKey="month" tick={{ fontSize: 12, fill: mutedColor }} />
               <YAxis tick={{ fontSize: 12, fill: mutedColor }} />
@@ -72,7 +143,7 @@ export default function ExpensesPage({ darkMode }) {
           <ResponsiveContainer width="100%" height={160}>
             <PieChart>
               <Pie
-                data={expenseCategories}
+                data={pieData}
                 cx="50%" cy="50%"
                 outerRadius={65}
                 dataKey="value"
@@ -80,17 +151,20 @@ export default function ExpensesPage({ darkMode }) {
                 labelLine={false}
                 fontSize={10}
               >
-                {expenseCategories.map((e, i) => (
+                {pieData.map((e, i) => (
                   <Cell key={i} fill={e.color} />
                 ))}
               </Pie>
-              <Tooltip />
+              <Tooltip formatter={(v) => `${v}%`} />
             </PieChart>
           </ResponsiveContainer>
           <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8 }}>
-            {expenseCategories.map((c, i) => (
+            {pieData.map((c, i) => (
               <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
-                <span style={{ width: 10, height: 10, borderRadius: 2, background: c.color, display: "inline-block" }} />
+                <span style={{
+                  width: 10, height: 10, borderRadius: 2,
+                  background: c.color, display: "inline-block",
+                }} />
                 <span style={{ color: textColor }}>{c.name}</span>
                 <span style={{ marginLeft: "auto", color: mutedColor }}>{c.value}%</span>
               </div>
@@ -100,10 +174,7 @@ export default function ExpensesPage({ darkMode }) {
       </div>
 
       {/* ── Total Banner ──────────────────────────────────────────────── */}
-      <Card
-        {...cardProps}
-        style={{ borderLeft: `4px solid ${palette.primary}` }}
-      >
+      <Card {...cardProps} style={{ borderLeft: `4px solid ${palette.primary}` }}>
         <div style={{ display: "flex", gap: 32, flexWrap: "wrap" }}>
           <div>
             <div style={{ fontSize: 12, color: mutedColor, fontWeight: 600 }}>TOTAL SPEND (all time)</div>
@@ -113,11 +184,18 @@ export default function ExpensesPage({ darkMode }) {
           </div>
           <div>
             <div style={{ fontSize: 12, color: mutedColor, fontWeight: 600 }}>THIS MONTH</div>
-            <div style={{ fontSize: 28, fontWeight: 800, color: palette.teal }}>₹1,340</div>
+            <div style={{ fontSize: 28, fontWeight: 800, color: palette.teal }}>
+              ₹{thisMonthSpend.toLocaleString("en-IN")}
+            </div>
           </div>
           <div>
-            <div style={{ fontSize: 12, color: mutedColor, fontWeight: 600 }}>TREND</div>
-            <div style={{ fontSize: 28, fontWeight: 800, color: palette.red }}>+22%</div>
+            <div style={{ fontSize: 12, color: mutedColor, fontWeight: 600 }}>TREND vs LAST MONTH</div>
+            <div style={{
+              fontSize: 28, fontWeight: 800,
+              color: trend === null ? mutedColor : trend > 0 ? palette.red : palette.green,
+            }}>
+              {trend === null ? "N/A" : trend > 0 ? `+${trend}%` : `${trend}%`}
+            </div>
           </div>
         </div>
       </Card>
@@ -127,13 +205,11 @@ export default function ExpensesPage({ darkMode }) {
         <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16, color: textColor }}>
           ➕ Add New Expense
         </div>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-            gap: 12,
-          }}
-        >
+        <div style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gap: 12,
+        }}>
           {[
             { label: "Amount (₹)", key: "amount", type: "number", placeholder: "e.g. 500" },
             { label: "Date",       key: "date",   type: "date"   },
@@ -187,53 +263,37 @@ export default function ExpensesPage({ darkMode }) {
         </button>
       </Card>
 
-      {/* ── Expense Table ─────────────────────────────────────────────── */}
+      {/* ── Expense Log ───────────────────────────────────────────────── */}
       <Card {...cardProps}>
         <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16, color: textColor }}>
-          📋 Expense History
+          🧾 Expense Log
         </div>
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-            <thead>
-              <tr style={{ borderBottom: `2px solid ${border}` }}>
-                {["Date", "Amount", "Category", "Reason"].map((h) => (
-                  <th
-                    key={h}
-                    style={{ padding: "8px 12px", textAlign: "left", color: mutedColor, fontWeight: 600 }}
-                  >
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {expenses.map((e, i) => (
-                <tr key={i} style={{ borderBottom: `1px solid ${border}` }}>
-                  <td style={{ padding: "10px 12px", color: textColor }}>{e.date}</td>
-                  <td style={{ padding: "10px 12px", color: palette.primary, fontWeight: 700 }}>
-                    ₹{Number(e.amount).toLocaleString("en-IN")}
-                  </td>
-                  <td style={{ padding: "10px 12px" }}>
-                    <Tag color={palette.teal}>{e.category}</Tag>
-                  </td>
-                  <td style={{ padding: "10px 12px", color: textColor }}>{e.reason}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* AI insight banner */}
-        <div
-          style={{
-            marginTop: 16, padding: 12,
-            background: palette.amber + "15",
-            borderRadius: 8,
-            borderLeft: `3px solid ${palette.amber}`,
-            fontSize: 13, color: textColor,
-          }}
-        >
-          💡 <strong>Insight:</strong> Most spending on Doctor Visits. Expenses up 22% this month vs last month.
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {expenses.map((e, i) => (
+            <div
+              key={i}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "12px 16px",
+                borderRadius: 10,
+                background: darkMode ? "#1e293b" : palette.bg,
+                borderLeft: `3px solid ${catColor[e.category] || palette.textMuted}`,
+              }}
+            >
+              <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                <span style={{ fontWeight: 600, fontSize: 13, color: textColor }}>{e.reason}</span>
+                <span style={{ fontSize: 11, color: mutedColor }}>{e.date}</span>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <Tag color={catColor[e.category] || palette.textMuted}>{e.category}</Tag>
+                <span style={{ fontWeight: 700, fontSize: 15, color: palette.primary }}>
+                  ₹{Number(e.amount).toLocaleString("en-IN")}
+                </span>
+              </div>
+            </div>
+          ))}
         </div>
       </Card>
 

@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { palette, calendarEvents } from "../data/constants.js";
-import { Card, Tag } from "./SharedUI.jsx";
 
+import { palette} from "../data/constants.js";
+import { Card, Tag } from "./SharedUI.jsx";
+import { useState, useEffect } from "react";
+import { getCalendarEvents, addCalendarEvent } from "../data/api.js";
 /**
  * CalendarPage
  * Props: darkMode
@@ -13,32 +14,44 @@ export default function CalendarPage({ darkMode }) {
   const bgLight    = darkMode ? "#0f172a" : palette.bg;
   const cardProps  = { darkMode };
 
-  const [events, setEvents] = useState(calendarEvents);
+  const [events, setEvents] = useState([]);
+  const now = new Date();
+
+  useEffect(() => {
+    getCalendarEvents(now.getMonth(), now.getFullYear())
+      .then(setEvents)
+      .catch(console.error);
+  }, []);
+
+
   const [showModal, setShowModal] = useState(false);
   const [newEvent, setNewEvent] = useState({
     date: "", type: "appointment", label: "",
   });
 
   const typeColors = {
-    appointment: palette.primary,
-    medicine:    palette.teal,
-    test:        palette.purple,
-    followup:    palette.amber,
+    appointment: palette.amber,
   };
 
-  const handleAddEvent = () => {
-    if (!newEvent.date || !newEvent.label) return;
-    setEvents((prev) => [
-      ...prev,
-      { date: parseInt(newEvent.date), type: newEvent.type, label: newEvent.label, color: typeColors[newEvent.type] },
-    ]);
-    setShowModal(false);
-    setNewEvent({ date: "", type: "appointment", label: "" });
+  const handleAddEvent = async () => {
+  if (!newEvent.date || !newEvent.label) return;
+  const payload = {
+    date:  parseInt(newEvent.date),
+    type:  newEvent.type,
+    label: newEvent.label,
+    color: typeColors[newEvent.type],
+    month: now.getMonth(),
+    year:  now.getFullYear(),
   };
+  const saved = await addCalendarEvent(payload);
+  setEvents((prev) => [...prev, saved]);
+  setShowModal(false);
+  setNewEvent({ date: "", type: "appointment", label: "" });
+};
 
-  // Feb 2024 starts on Thursday (offset = 4)
-  const days = Array.from({ length: 29 }, (_, i) => i + 1);
-  const offset = 4; // Thursday
+  // March 2026 starts on Sunday (offset = 0)
+  const days = Array.from({ length: 31 }, (_, i) => i + 1);
+  const offset = 0; // Sunday
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -54,7 +67,7 @@ export default function CalendarPage({ darkMode }) {
           }}
         >
           <div style={{ fontWeight: 700, fontSize: 16, color: textColor }}>
-            📅 February 2024
+            📅 March 2026
           </div>
           <button
             onClick={() => setShowModal(true)}
@@ -141,7 +154,7 @@ export default function CalendarPage({ darkMode }) {
       {/* ── Upcoming Events ───────────────────────────────────────────── */}
       <Card {...cardProps}>
         <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16, color: textColor }}>
-          📌 Upcoming Events
+          📌 Upcoming Appointments
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {events
@@ -161,7 +174,7 @@ export default function CalendarPage({ darkMode }) {
                 }}
               >
                 <div style={{ fontWeight: 700, fontSize: 22, color: e.color, minWidth: 52 }}>
-                  Feb {e.date}
+                  March {e.date}
                 </div>
                 <div>
                   <div style={{ fontWeight: 600, fontSize: 13, color: textColor }}>
@@ -196,13 +209,12 @@ export default function CalendarPage({ darkMode }) {
             </div>
 
             {[
-              { label: "Day (1-29)",  key: "date",  type: "number", placeholder: "e.g. 25" },
-              { label: "Event Label", key: "label", type: "text",   placeholder: "e.g. Dr. Sharma Visit" },
+              { label: "Day (1-29)",  key: "date", placeholder: "" },
+              { label: "Event Label", key: "label", placeholder: "" },
             ].map((f) => (
               <div key={f.key} style={{ marginBottom: 14 }}>
                 <div style={{ fontSize: 12, color: mutedColor, marginBottom: 4 }}>{f.label}</div>
                 <input
-                  type={f.type}
                   placeholder={f.placeholder}
                   value={newEvent[f.key]}
                   onChange={(e) => setNewEvent((p) => ({ ...p, [f.key]: e.target.value }))}
@@ -215,7 +227,7 @@ export default function CalendarPage({ darkMode }) {
               </div>
             ))}
 
-            <div style={{ marginBottom: 20 }}>
+            {/* <div style={{ marginBottom: 20 }}>
               <div style={{ fontSize: 12, color: mutedColor, marginBottom: 4 }}>Type</div>
               <select
                 value={newEvent.type}
@@ -226,11 +238,11 @@ export default function CalendarPage({ darkMode }) {
                   color: textColor, fontSize: 13,
                 }}
               >
-                {["appointment", "medicine", "test", "followup"].map((t) => (
+                {["appointment"].map((t) => (
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>
-            </div>
+            </div> */}
 
             <div style={{ display: "flex", gap: 10 }}>
               <button

@@ -88,11 +88,13 @@
  
         const data = await res.json();
  
+        // UPDATED:
         if (data.status === 'success') {
+          localStorage.setItem('token',    data.token);  
           localStorage.setItem('loggedIn', 'true');
-          // Redirect to Vite React app root — App.jsx will handle routing
           window.location.href = 'http://localhost:5173';
-        } else {
+        }
+        else {
           showError(data.message || 'Invalid email or password.');
         }
       } catch (err) {
