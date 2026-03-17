@@ -21,7 +21,7 @@
       <h2 class="text-2xl font-semibold text-slate-800">Sign Up</h2>
       <p class="text-sm text-slate-500 mb-6">It only takes a minute.</p>
 
-      <form class="space-y-4" onsubmit="event.preventDefault(); signup();">
+      <form class="space-y-4" onsubmit="return false;">
 
         <div>
           <label class="text-sm font-medium text-slate-600">Full Name</label>
@@ -43,14 +43,19 @@
             <input id="password" type="password" placeholder="••••••••" required
               class="w-full px-4 py-2 pr-12 rounded-lg border border-slate-200 
                      focus:outline-none focus:ring-2 focus:ring-sky-500" />
-            <button type="button" onclick="togglePassword()" 
+            <!-- FIX 1: pass correct args to togglePassword -->
+            <button type="button" onclick="togglePassword('password', this)"
               class="absolute inset-y-0 right-3 text-sm text-slate-500 hover:text-sky-600">
               Show
             </button>
           </div>
         </div>
 
-        <button type="submit"
+        <!-- FIX 2: added statusMsg div (matches what script.js looks for) -->
+        <div id="statusMsg" class="hidden text-sm rounded-lg px-4 py-2"></div>
+
+        <!-- FIX 3: added id="signupBtn" -->
+        <button type="button" id="signupBtn" onclick="signup()"
           class="w-full mt-4 bg-sky-600 hover:bg-sky-700 text-white py-2.5 
                  rounded-lg font-semibold transition">
           Create Account
@@ -66,21 +71,6 @@
     </div>
 
   </main>
-
-  <script>
-    function togglePassword() {
-      const input = document.getElementById("password");
-      const btn = event.target;
-
-      if (input.type === "password") {
-        input.type = "text";
-        btn.textContent = "Hide";
-      } else {
-        input.type = "password";
-        btn.textContent = "Show";
-      }
-    }
-  </script>
 
   <!-- IMPORTANT: Load script.js last -->
   <script src="script.js"></script>

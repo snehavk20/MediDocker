@@ -87,8 +87,9 @@ export default function OnboardingPage({ onComplete }) {
         ? form.conditions.split(",").map((c) => c.trim()).filter(Boolean)
         : [],
     };
-    localStorage.setItem("userProfile", JSON.stringify(profile));
-    localStorage.setItem("profileComplete", "true");
+    const token = localStorage.getItem('token');
+    localStorage.setItem(`userProfile_${token}`, JSON.stringify(profile));
+    localStorage.setItem(`profileComplete_${token}`, 'true');
     onComplete(profile);
   }
  
