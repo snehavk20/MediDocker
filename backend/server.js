@@ -1,12 +1,19 @@
+
+require("dotenv").config();
+
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
 const User = require("./models/User");
 const jwt = require('jsonwebtoken');
 
+const prescriptionRoutes = require("./routes/prescriptionRoutes");
+
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+app.use("/api/prescription", prescriptionRoutes);
 
 // ---- CONNECT TO MONGODB ATLAS ----
 mongoose.connect("mongodb+srv://teamuser:team202122@medidockerdb.w9qracm.mongodb.net/MediDockerDB?retryWrites=true&w=majority")
@@ -147,3 +154,4 @@ app.post("/api/profile", auth, wrap(async (req, res) => {
 app.listen(5000, () => {
     console.log("Server running on http://localhost:5000");
 });
+
