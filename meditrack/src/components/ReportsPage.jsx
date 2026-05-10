@@ -9,35 +9,64 @@ import {
   PieChart,
   Pie,
   Cell,
+  Legend,
+  LineChart,
+  Line,
 } from "recharts";
 
 import { useState } from "react";
+
 import axios from "axios";
 
 import { palette } from "../data/constants.js";
-import { Card, Tag, StatusDot } from "./SharedUI.jsx";
+
+import {
+  Card,
+  Tag,
+  StatusDot,
+} from "./SharedUI.jsx";
 
 export default function ReportsPage({ darkMode }) {
 
-  const textColor = darkMode ? "#e2e8f0" : palette.text;
-  const mutedColor = darkMode ? "#94a3b8" : palette.textMuted;
-  const border = darkMode ? "#334155" : palette.border;
+  const textColor =
+    darkMode ? "#e2e8f0" : palette.text;
+
+  const mutedColor =
+    darkMode ? "#94a3b8" : palette.textMuted;
+
+  const border =
+    darkMode ? "#334155" : palette.border;
+
+  /* STATES */
 
   const [file, setFile] = useState(null);
 
-  const [reportData, setReportData] = useState([]);
+  const [reportData, setReportData] =
+    useState([]);
 
-  const [alerts, setAlerts] = useState([]);
+  const [alerts, setAlerts] =
+    useState([]);
 
-  const [summary, setSummary] = useState("");
+  const [summary, setSummary] =
+    useState("");
 
-  const [loading, setLoading] = useState(false);
+  const [riskLevel, setRiskLevel] =
+    useState("");
 
+  const [possibleConditions,
+    setPossibleConditions] = useState([]);
+
+  const [loading, setLoading] =
+    useState(false);
+
+  /* ANALYZE REPORT */
 
   const handleAnalyze = async () => {
 
     if (!file) {
-      alert("Please choose report");
+
+      alert("Please upload CBC report");
+
       return;
     }
 
@@ -54,11 +83,25 @@ export default function ReportsPage({ darkMode }) {
         formData
       );
 
-      setReportData(response.data.parameters || []);
+      setReportData(
+        response.data.parameters || []
+      );
 
-      setAlerts(response.data.alerts || []);
+      setAlerts(
+        response.data.alerts || []
+      );
 
-      setSummary(response.data.summary || "");
+      setSummary(
+        response.data.summary || ""
+      );
+
+      setRiskLevel(
+        response.data.riskLevel || ""
+      );
+
+      setPossibleConditions(
+        response.data.possibleConditions || []
+      );
 
       setLoading(false);
 
@@ -66,43 +109,97 @@ export default function ReportsPage({ darkMode }) {
 
       console.log(error);
 
-      alert("Error analyzing report");
+      alert("Error analyzing CBC report");
 
       setLoading(false);
     }
   };
 
+  /* COUNTS */
 
-  const normalCount = reportData.filter(
-    (i) => i.status === "normal"
-  ).length;
+  const normalCount =
+    reportData.filter(
+      (i) => i.status === "normal"
+    ).length;
 
-  const abnormalCount = reportData.length - normalCount;
+  const abnormalCount =
+    reportData.length - normalCount;
+
+  /* PIE DATA */
 
   const pieData = [
-    { name: "Normal", value: normalCount },
-    { name: "Abnormal", value: abnormalCount },
+    {
+      name: "Normal",
+      value: normalCount,
+    },
+    {
+      name: "Abnormal",
+      value: abnormalCount,
+    },
   ];
 
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+  /* COMPARISON DATA */
 
-      {/* Upload */}
+  const comparisonData =
+    reportData.map((item) => ({
+
+      name: item.name,
+
+      patient: item.patient,
+
+      expectedAverage:
+        (item.min + item.max) / 2,
+
+      expectedMin: item.min,
+
+      expectedMax: item.max,
+
+    }));
+
+  /* COLORS */
+
+  const COLORS = [
+    "#10b981",
+    "#ef4444",
+  ];
+
+  const statusColors = {
+    normal: "#10b981",
+    low: "#ef4444",
+    high: "#f59e0b",
+  };
+
+  return (
+
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 20,
+      }}
+    >
+
+      {/* UPLOAD */}
+
       <Card
         darkMode={darkMode}
         style={{
-          border: `2px dashed ${border}`,
+          border:
+            `2px dashed ${border}`,
           textAlign: "center",
+          padding: 40,
         }}
       >
 
-        <div style={{ fontSize: 40 }}>📊</div>
+        <div style={{ fontSize: 50 }}>
+          🩸
+        </div>
 
         <div
           style={{
             fontWeight: 700,
-            fontSize: 18,
-            marginTop: 10,
+            fontSize: 20,
+            marginTop: 12,
             color: textColor,
           }}
         >
@@ -112,294 +209,699 @@ export default function ReportsPage({ darkMode }) {
         <div
           style={{
             color: mutedColor,
-            fontSize: 13,
+            fontSize: 14,
             marginTop: 5,
           }}
         >
-          Upload Blood Report Image or PDF
+          Upload PDF / Image
         </div>
 
-        <input
-          type="file"
-          onChange={(e) => setFile(e.target.files[0])}
-          style={{ marginTop: 20 }}
-        />
+        {/* FILE */}
 
-        <button
-          onClick={handleAnalyze}
+        {
+          file && (
+
+            <div
+              style={{
+                marginTop: 12,
+                color: palette.primary,
+                fontWeight: 600,
+              }}
+            >
+              {file.name}
+            </div>
+
+          )
+        }
+
+        {/* BUTTONS */}
+
+        <div
           style={{
             marginTop: 20,
-            padding: "10px 24px",
-            background: palette.purple,
-            color: "#fff",
-            border: "none",
-            borderRadius: 8,
-            fontWeight: 600,
-            cursor: "pointer",
+            display: "flex",
+            justifyContent: "center",
+            gap: 12,
+            flexWrap: "wrap",
           }}
         >
-          {loading ? "Analyzing..." : "Analyze Report"}
-        </button>
+
+          <label
+            style={{
+              padding: "10px 22px",
+              background:
+                palette.primary,
+              color: "#fff",
+              borderRadius: 8,
+              cursor: "pointer",
+              fontWeight: 600,
+            }}
+          >
+            📁 Choose File
+
+            <input
+              hidden
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg"
+              onChange={(e) =>
+                setFile(
+                  e.target.files[0]
+                )
+              }
+            />
+          </label>
+
+          <button
+            onClick={handleAnalyze}
+            style={{
+              padding: "10px 22px",
+              background:
+                palette.purple,
+              color: "#fff",
+              border: "none",
+              borderRadius: 8,
+              cursor: "pointer",
+              fontWeight: 700,
+            }}
+          >
+            {
+              loading
+                ? "Analyzing..."
+                : "🤖 Analyze CBC"
+            }
+          </button>
+
+        </div>
 
       </Card>
 
+      {/* SUMMARY */}
 
-      {/* Summary */}
-      {summary && (
+      {
+        summary && (
 
-        <Card darkMode={darkMode}>
+          <Card darkMode={darkMode}>
 
-          <div
-            style={{
-              fontWeight: 700,
-              fontSize: 16,
-              color: textColor,
-              marginBottom: 10,
-            }}
-          >
-            AI Summary
-          </div>
+            <div
+              style={{
+                display: "flex",
+                justifyContent:
+                  "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 10,
+                marginBottom: 18,
+              }}
+            >
 
-          <div style={{ color: mutedColor }}>
-            {summary}
-          </div>
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: 20,
+                  color: textColor,
+                }}
+              >
+                🤖 AI CBC Summary
+              </div>
 
-        </Card>
-      )}
+              <Tag
+                color={
+                  riskLevel === "High"
+                    ? "#ef4444"
+                    : riskLevel === "Medium"
+                    ? "#f59e0b"
+                    : "#10b981"
+                }
+              >
+                {riskLevel} Risk
+              </Tag>
 
+            </div>
 
-      {/* Bar Chart */}
-      {reportData.length > 0 && (
+            <div
+              style={{
+                color: mutedColor,
+                lineHeight: 1.9,
+                fontSize: 15,
+              }}
+            >
+              {summary}
+            </div>
 
-        <Card darkMode={darkMode}>
+            {/* CONDITIONS */}
 
-          <div
-            style={{
-              fontWeight: 700,
-              fontSize: 16,
-              marginBottom: 20,
-              color: textColor,
-            }}
-          >
-            CBC Parameter Comparison
-          </div>
+            {
+              possibleConditions.length > 0 && (
 
-          <div style={{ width: "100%", height: 350 }}>
-
-            <ResponsiveContainer>
-
-              <BarChart data={reportData}>
-
-                <CartesianGrid strokeDasharray="3 3" />
-
-                <XAxis dataKey="name" />
-
-                <YAxis />
-
-                <Tooltip />
-
-                <Bar dataKey="patient" fill="#8b5cf6" />
-
-              </BarChart>
-
-            </ResponsiveContainer>
-
-          </div>
-
-        </Card>
-      )}
-
-
-      {/* Pie Chart */}
-      {reportData.length > 0 && (
-
-        <Card darkMode={darkMode}>
-
-          <div
-            style={{
-              fontWeight: 700,
-              fontSize: 16,
-              marginBottom: 20,
-              color: textColor,
-            }}
-          >
-            Health Distribution
-          </div>
-
-          <div style={{ width: "100%", height: 300 }}>
-
-            <ResponsiveContainer>
-
-              <PieChart>
-
-                <Pie
-                  data={pieData}
-                  dataKey="value"
-                  outerRadius={100}
-                  label
+                <div
+                  style={{
+                    marginTop: 18,
+                    display: "flex",
+                    gap: 10,
+                    flexWrap: "wrap",
+                  }}
                 >
 
-                  <Cell fill="#10b981" />
+                  {
+                    possibleConditions.map(
+                      (condition, index) => (
 
-                  <Cell fill="#ef4444" />
+                        <Tag
+                          key={index}
+                          color={palette.purple}
+                        >
+                          {condition}
+                        </Tag>
 
-                </Pie>
+                      )
+                    )
+                  }
 
-                <Tooltip />
+                </div>
+              )
+            }
 
-              </PieChart>
+          </Card>
+        )
+      }
 
-            </ResponsiveContainer>
+      {/* OVERVIEW */}
 
-          </div>
-
-        </Card>
-      )}
-
-
-      {/* Parameter Cards */}
-      {reportData.length > 0 && (
-
-        <Card darkMode={darkMode}>
-
-          <div
-            style={{
-              fontWeight: 700,
-              fontSize: 16,
-              marginBottom: 16,
-              color: textColor,
-            }}
-          >
-            Detailed Analysis
-          </div>
+      {
+        reportData.length > 0 && (
 
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))",
+              gridTemplateColumns:
+                "repeat(auto-fit,minmax(220px,1fr))",
               gap: 16,
             }}
           >
 
-            {reportData.map((item, index) => {
+            <Card darkMode={darkMode}>
 
-              const colors = {
-                normal: "#10b981",
-                low: "#ef4444",
-                high: "#f59e0b",
-              };
+              <div
+                style={{
+                  color: mutedColor,
+                }}
+              >
+                Total Parameters
+              </div>
 
-              return (
+              <div
+                style={{
+                  fontSize: 32,
+                  fontWeight: 700,
+                  color: textColor,
+                  marginTop: 10,
+                }}
+              >
+                {reportData.length}
+              </div>
 
-                <div
-                  key={index}
-                  style={{
-                    border: `1px solid ${border}`,
-                    borderRadius: 12,
-                    padding: 16,
-                  }}
-                >
+            </Card>
 
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      marginBottom: 8,
-                    }}
-                  >
+            <Card darkMode={darkMode}>
 
-                    <StatusDot status={item.status} />
+              <div
+                style={{
+                  color: mutedColor,
+                }}
+              >
+                Normal Parameters
+              </div>
 
-                    <strong style={{ color: textColor }}>
-                      {item.name}
-                    </strong>
+              <div
+                style={{
+                  fontSize: 32,
+                  fontWeight: 700,
+                  color: "#10b981",
+                  marginTop: 10,
+                }}
+              >
+                {normalCount}
+              </div>
 
-                  </div>
+            </Card>
 
-                  <div style={{ color: mutedColor }}>
-                    Value: {item.patient} {item.unit}
-                  </div>
+            <Card darkMode={darkMode}>
 
-                  <div style={{ color: mutedColor }}>
-                    Normal: {item.min} - {item.max}
-                  </div>
+              <div
+                style={{
+                  color: mutedColor,
+                }}
+              >
+                Abnormal Parameters
+              </div>
 
-                  <div style={{ marginTop: 10 }}>
+              <div
+                style={{
+                  fontSize: 32,
+                  fontWeight: 700,
+                  color: "#ef4444",
+                  marginTop: 10,
+                }}
+              >
+                {abnormalCount}
+              </div>
 
-                    <Tag color={colors[item.status]}>
-                      {item.status.toUpperCase()}
-                    </Tag>
+            </Card>
 
-                  </div>
-
-                </div>
-              );
-            })}
           </div>
-        </Card>
-      )}
+        )
+      }
 
+      {/* CHARTS */}
 
-      {/* Alerts */}
-      {alerts.length > 0 && (
-
-        <Card darkMode={darkMode}>
-
-          <div
-            style={{
-              fontWeight: 700,
-              fontSize: 16,
-              marginBottom: 16,
-              color: textColor,
-            }}
-          >
-            Alerts & Precautions
-          </div>
+      {
+        reportData.length > 0 && (
 
           <div
             style={{
               display: "flex",
               flexDirection: "column",
-              gap: 16,
+              gap: 20,
             }}
           >
 
-            {alerts.map((alert, index) => (
+            {/* BAR CHART */}
+
+            <Card darkMode={darkMode}>
 
               <div
-                key={index}
                 style={{
-                  padding: 16,
-                  borderRadius: 12,
-                  background: "#ef444410",
+                  fontWeight: 700,
+                  fontSize: 18,
+                  marginBottom: 20,
+                  color: textColor,
+                }}
+              >
+                📊 Patient vs Expected CBC
+              </div>
+
+              <div
+                style={{
+                  width: "100%",
+                  height: 420,
                 }}
               >
 
-                <div
-                  style={{
-                    fontWeight: 700,
-                    color: textColor,
-                    marginBottom: 10,
-                  }}
-                >
-                  {alert.label}
-                </div>
+                <ResponsiveContainer>
 
-                <ul style={{ color: mutedColor }}>
+                  <BarChart
+                    data={comparisonData}
+                  >
 
-                  {alert.tips.map((tip, i) => (
-                    <li key={i}>{tip}</li>
-                  ))}
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                    />
 
-                </ul>
+                    <XAxis
+                      dataKey="name"
+                    />
+
+                    <YAxis />
+
+                    <Tooltip />
+
+                    <Legend />
+
+                    <Bar
+                      dataKey="patient"
+                      fill="#8b5cf6"
+                      name="Patient"
+                    />
+
+                    <Bar
+                      dataKey="expectedAverage"
+                      fill="#10b981"
+                      name="Expected"
+                    />
+
+                  </BarChart>
+
+                </ResponsiveContainer>
 
               </div>
-            ))}
+
+            </Card>
+
+            {/* TREND */}
+
+            <Card darkMode={darkMode}>
+
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: 18,
+                  marginBottom: 20,
+                  color: textColor,
+                }}
+              >
+                📈 CBC Trend Comparison
+              </div>
+
+              <div
+                style={{
+                  width: "100%",
+                  height: 420,
+                }}
+              >
+
+                <ResponsiveContainer>
+
+                  <LineChart
+                    data={comparisonData}
+                  >
+
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                    />
+
+                    <XAxis
+                      dataKey="name"
+                    />
+
+                    <YAxis />
+
+                    <Tooltip />
+
+                    <Legend />
+
+                    <Line
+                      type="monotone"
+                      dataKey="patient"
+                      stroke="#8b5cf6"
+                      strokeWidth={4}
+                      name="Patient"
+                    />
+
+                    <Line
+                      type="monotone"
+                      dataKey="expectedAverage"
+                      stroke="#10b981"
+                      strokeWidth={4}
+                      name="Expected"
+                    />
+
+                  </LineChart>
+
+                </ResponsiveContainer>
+
+              </div>
+
+            </Card>
+
+
+
+            {/* PIE */}
+
+            <Card darkMode={darkMode}>
+
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: 18,
+                  marginBottom: 20,
+                  color: textColor,
+                }}
+              >
+                🧬 CBC Health Distribution
+              </div>
+
+              <div
+                style={{
+                  width: "100%",
+                  height: 350,
+                }}
+              >
+
+                <ResponsiveContainer>
+
+                  <PieChart>
+
+                    <Pie
+                      data={pieData}
+                      dataKey="value"
+                      outerRadius={120}
+                      label
+                    >
+
+                      {
+                        pieData.map(
+                          (entry, index) => (
+
+                            <Cell
+                              key={index}
+                              fill={
+                                COLORS[index]
+                              }
+                            />
+
+                          )
+                        )
+                      }
+
+                    </Pie>
+
+                    <Tooltip />
+
+                    <Legend />
+
+                  </PieChart>
+
+                </ResponsiveContainer>
+
+              </div>
+
+            </Card>
 
           </div>
+        )
+      }
 
-        </Card>
-      )}
+      {/* DETAILED ANALYSIS */}
+
+      {
+        reportData.length > 0 && (
+
+          <Card darkMode={darkMode}>
+
+            <div
+              style={{
+                fontWeight: 700,
+                fontSize: 18,
+                marginBottom: 20,
+                color: textColor,
+              }}
+            >
+              🔬 Detailed Parameter Analysis
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns:
+                  "repeat(auto-fit,minmax(240px,1fr))",
+                gap: 16,
+              }}
+            >
+
+              {
+                reportData.map(
+                  (item, index) => (
+
+                    <div
+                      key={index}
+                      style={{
+                        border:
+                          `1px solid ${border}`,
+                        borderRadius: 14,
+                        padding: 18,
+                      }}
+                    >
+
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent:
+                            "space-between",
+                          alignItems: "center",
+                          marginBottom: 12,
+                        }}
+                      >
+
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 8,
+                          }}
+                        >
+
+                          <StatusDot
+                            status={
+                              item.status
+                            }
+                          />
+
+                          <strong
+                            style={{
+                              color:
+                                textColor,
+                            }}
+                          >
+                            {item.name}
+                          </strong>
+
+                        </div>
+
+                        <Tag
+                          color={
+                            statusColors[
+                            item.status
+                            ]
+                          }
+                        >
+                          {
+                            item.status
+                              .toUpperCase()
+                          }
+                        </Tag>
+
+                      </div>
+
+                      <div
+                        style={{
+                          color:
+                            mutedColor,
+                          marginBottom: 8,
+                        }}
+                      >
+                        Patient:
+                        {" "}
+                        <strong>
+                          {item.patient}
+                          {" "}
+                          {item.unit}
+                        </strong>
+                      </div>
+
+                      <div
+                        style={{
+                          color:
+                            mutedColor,
+                        }}
+                      >
+                        Expected:
+                        {" "}
+                        {item.min}
+                        {" - "}
+                        {item.max}
+                        {" "}
+                        {item.unit}
+                      </div>
+
+                    </div>
+
+                  )
+                )
+              }
+
+            </div>
+
+          </Card>
+        )
+      }
+
+      {/* ALERTS */}
+
+      {
+        alerts.length > 0 && (
+
+          <Card darkMode={darkMode}>
+
+            <div
+              style={{
+                fontWeight: 700,
+                fontSize: 18,
+                marginBottom: 20,
+                color: textColor,
+              }}
+            >
+              🚨 Alerts & Precautions
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 16,
+              }}
+            >
+
+              {
+                alerts.map(
+                  (alert, index) => (
+
+                    <div
+                      key={index}
+                      style={{
+                        padding: 18,
+                        borderRadius: 14,
+                        background:
+                          "#ef444410",
+                        border:
+                          "1px solid #ef444430",
+                      }}
+                    >
+
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          marginBottom: 12,
+                          color:
+                            textColor,
+                        }}
+                      >
+                        {alert.label}
+                      </div>
+
+                      <ul
+                        style={{
+                          color:
+                            mutedColor,
+                          paddingLeft: 20,
+                          lineHeight: 1.8,
+                        }}
+                      >
+
+                        {
+                          alert.tips.map(
+                            (tip, i) => (
+
+                              <li key={i}>
+                                {tip}
+                              </li>
+
+                            )
+                          )
+                        }
+
+                      </ul>
+
+                    </div>
+
+                  )
+                )
+              }
+
+            </div>
+
+          </Card>
+        )
+      }
 
     </div>
   );
