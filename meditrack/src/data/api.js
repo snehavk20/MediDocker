@@ -57,3 +57,15 @@ export const deleteReport = (id)   => del(`${BASE}/reports/${id}`);
 // ─── USER PROFILE ────────────────────────────────────────────────────────────
 export const getProfile  = ()     => get(`${BASE}/profile`);
 export const saveProfile = (data) => post(`${BASE}/profile`, data);
+
+// ─── CHATBOT ───────────────────────────────────────────────────────────────
+export const askChatbot = async (message) => {
+
+  const response = await fetch(`${BASE}/chatbot/ask`, {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ message }),
+  });
+
+  return handle(response);
+};

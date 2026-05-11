@@ -9,6 +9,7 @@ const jwt = require('jsonwebtoken');
 
 const prescriptionRoutes = require("./routes/prescriptionRoutes");
 const reportAnalysisRoutes = require("./routes/reportAnalysisRoutes");
+const chatbotRoutes = require("./routes/chatbotRoutes");
 
 const app = express();
 app.use(cors());
@@ -16,6 +17,7 @@ app.use(express.json());
 
 app.use("/api/prescription", prescriptionRoutes);
 app.use("/api/report", reportAnalysisRoutes);
+app.use("/api/chatbot", chatbotRoutes);
 
 // ---- CONNECT TO MONGODB ATLAS ----
 mongoose.connect("mongodb+srv://teamuser:team202122@medidockerdb.w9qracm.mongodb.net/MediDockerDB?retryWrites=true&w=majority")

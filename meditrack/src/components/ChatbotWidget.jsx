@@ -1,25 +1,6 @@
 import { useState } from "react";
 import { palette } from "../data/constants.js";
-
-// Simple symptom → specialist mapping
-function getBotReply(input) {
-  const t = input.toLowerCase();
-  if (t.includes("chest") || t.includes("heart"))
-    return "⚠️ These symptoms may need urgent attention. Please consult a Cardiologist immediately or call emergency services.";
-  if (t.includes("allergy") || t.includes("rash") || t.includes("itch") || t.includes("sneez"))
-    return "Consider visiting a Dermatologist or Allergist. Based on your history, you've had 3 allergy visits recently — you may benefit from allergy testing.";
-  if (t.includes("headache") || t.includes("migraine"))
-    return "This sounds like migraines. Consult a Neurologist. Stay hydrated and avoid bright screens.";
-  if (t.includes("fever") || t.includes("cold") || t.includes("flu") || t.includes("cough"))
-    return "Rest, fluids, and see a General Physician if fever persists over 3 days.";
-  if (t.includes("sugar") || t.includes("diabetes") || t.includes("thirst"))
-    return "Consult an Endocrinologist. Your glucose is slightly elevated — monitor it closely.";
-  if (t.includes("bone") || t.includes("joint") || t.includes("knee") || t.includes("back"))
-    return "An Orthopedist or Physiotherapist can help. Avoid strenuous activity in the meantime.";
-  if (t.includes("vision") || t.includes("eye") || t.includes("blur"))
-    return "Visit an Ophthalmologist. If sudden vision loss, treat as an emergency.";
-  return "I recommend consulting a General Physician first. They can refer you to a specialist if needed.";
-}
+import { askChatbot } from "../data/api.js";
 
 /**
  * ChatbotWidget — floating bottom-right chatbot
@@ -40,16 +21,42 @@ export default function ChatbotWidget({ darkMode }) {
   const border    = darkMode ? "#334155" : palette.border;
   const bgLight   = darkMode ? "#0f172a" : "#f1f5f9";
 
-  const send = () => {
-    if (!input.trim()) return;
-    const reply = getBotReply(input);
+  const send = async () => {
+
+  if (!input.trim()) return;
+
+  const userMessage = input;
+
+  setMessages((prev) => [
+    ...prev,
+    { from: "user", text: userMessage },
+  ]);
+
+  setInput("");
+
+  try {
+
+    const response = await askChatbot(userMessage);
+
     setMessages((prev) => [
       ...prev,
-      { from: "user", text: input },
-      { from: "bot",  text: reply },
+      {
+        from: "bot",
+        text: response.reply,
+      },
     ]);
-    setInput("");
-  };
+
+  } catch (err) {
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        from: "bot",
+        text: "Unable to analyze symptoms currently.",
+      },
+    ]);
+  }
+};
 
   return (
     <div style={{ position: "fixed", bottom: 24, right: 24, zIndex: 100 }}>
