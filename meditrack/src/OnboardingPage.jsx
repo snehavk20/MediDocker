@@ -1,5 +1,5 @@
 import { useState } from "react";
- 
+import { saveProfile } from "./data/api";
 const STEPS = [
   { id: 1, title: "Welcome!", subtitle: "Let's start with your name" },
   { id: 2, title: "Your Body", subtitle: "Help us personalise your dashboard" },
@@ -75,23 +75,58 @@ export default function OnboardingPage({ onComplete }) {
     else finish();
   }
  
-  function finish() {
-    if (!validateStep()) return;
-    // Save to localStorage so dashboard can read it
+  async function finish() {
+
+  if (!validateStep()) return;
+
+  try {
+
     const profile = {
+
       ...form,
+
+      age: Number(form.age),
+      weight: Number(form.weight),
+      height: Number(form.height),
+
+      bmi: (
+        form.weight /
+        ((form.height / 100) ** 2)
+      ).toFixed(1),
+
       allergies: form.allergies
-        ? form.allergies.split(",").map((a) => a.trim()).filter(Boolean)
+        ? form.allergies
+            .split(",")
+            .map((a) => a.trim())
+            .filter(Boolean)
         : [],
+
       conditions: form.conditions
-        ? form.conditions.split(",").map((c) => c.trim()).filter(Boolean)
+        ? form.conditions
+            .split(",")
+            .map((c) => c.trim())
+            .filter(Boolean)
         : [],
+
     };
-    const token = localStorage.getItem('token');
-    localStorage.setItem(`userProfile_${token}`, JSON.stringify(profile));
-    localStorage.setItem(`profileComplete_${token}`, 'true');
-    onComplete(profile);
+
+    // SAVE TO MONGODB
+    const savedProfile = await saveProfile(profile);
+
+    // UPDATE GLOBAL APP STATE
+    onComplete(savedProfile);
+
+  } catch (err) {
+
+    console.error(err);
+
   }
+}
+    // const token = localStorage.getItem('token');
+    // localStorage.setItem(`userProfile_${token}`, JSON.stringify(profile));
+    // localStorage.setItem(`profileComplete_${token}`, 'true');
+  //   onComplete(profile);
+  // }
  
   const progress = ((step - 1) / (STEPS.length - 1)) * 100;
  

@@ -1,160 +1,309 @@
-import { palette} from "../data/constants.js";
+import { palette } from "../data/constants.js";
 import { Card } from "./SharedUI.jsx";
 import { useState, useEffect } from "react";
-import { getProfile, saveProfile } from "../data/api.js";
+import { saveProfile } from "../data/api.js";
+
 /**
  * SettingsPage
- * Props: darkMode, setDarkMode
  */
-export default function SettingsPage({ darkMode, setDarkMode }) {
-  const textColor  = darkMode ? "#e2e8f0" : palette.text;
+
+export default function SettingsPage({
+  darkMode,
+  setDarkMode,
+  userProfile,
+  setUserProfile,
+}) {
+
+  const textColor = darkMode ? "#e2e8f0" : palette.text;
   const mutedColor = darkMode ? "#94a3b8" : palette.textMuted;
-  const border     = darkMode ? "#334155" : palette.border;
-  const inputBg    = darkMode ? "#0f172a"  : palette.bg;
-  const cardProps  = { darkMode };
+  const border = darkMode ? "#334155" : palette.border;
+  const inputBg = darkMode ? "#0f172a" : palette.bg;
 
-  const [profile, setProfile] = useState({
-  name: "", age: "", gender: "", bloodGroup: "",
-  height: "", weight: "", bmi: "", allergies: [],
-});
+  const cardProps = { darkMode };
 
+  // GLOBAL PROFILE
+  const profile = userProfile;
+  const setProfile = setUserProfile;
+
+  const [saved, setSaved] = useState(false);
+
+  // AUTO BMI CALCULATION
   useEffect(() => {
-    getProfile().then((data) => {
-      if (data && data.name) setProfile(data);
-    }).catch(console.error);
-  }, []);
-  const [saved, setSaved]     = useState(false);
 
+    if (!profile.height || !profile.weight) return;
+
+    const heightInMeters = Number(profile.height) / 100;
+
+    const bmi = (
+      Number(profile.weight) /
+      (heightInMeters * heightInMeters)
+    ).toFixed(1);
+
+    // Prevent infinite rerender
+    if (profile.bmi !== bmi) {
+
+      setProfile((p) => ({
+        ...p,
+        bmi,
+      }));
+
+    }
+
+  }, [profile.height, profile.weight]);
+
+  // SAVE PROFILE
   const handleSave = async () => {
-  await saveProfile(profile);
-  setSaved(true);
-  setTimeout(() => setSaved(false), 2000);
-};
 
+    try {
+
+      const cleanedProfile = {
+
+        ...profile,
+
+        age: Number(profile.age),
+        height: Number(profile.height),
+        weight: Number(profile.weight),
+
+        allergies: Array.isArray(profile.allergies)
+          ? profile.allergies
+          : [],
+
+      };
+
+      const updated = await saveProfile(cleanedProfile);
+
+      setProfile(updated);
+
+      setSaved(true);
+
+      setTimeout(() => {
+        setSaved(false);
+      }, 2000);
+
+    } catch (err) {
+
+      console.error(err);
+
+    }
+  };
+
+  // TOGGLE COMPONENT
   const Toggle = ({ label, value, onChange }) => (
+
     <div
       style={{
-        display: "flex", justifyContent: "space-between",
-        alignItems: "center", padding: "12px 0",
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        padding: "12px 0",
         borderBottom: `1px solid ${border}`,
       }}
     >
-      <span style={{ fontSize: 14, color: textColor }}>{label}</span>
+
+      <span
+        style={{
+          fontSize: 14,
+          color: textColor,
+        }}
+      >
+        {label}
+      </span>
+
       <div
         onClick={onChange}
         style={{
-          width: 44, height: 24, borderRadius: 12, cursor: "pointer",
+          width: 44,
+          height: 24,
+          borderRadius: 12,
+          cursor: "pointer",
           background: value ? palette.primary : border,
-          position: "relative", transition: "background 0.2s",
+          position: "relative",
+          transition: "background 0.2s",
         }}
       >
+
         <div
           style={{
-            width: 18, height: 18, borderRadius: "50%", background: "#fff",
-            position: "absolute", top: 3,
+            width: 18,
+            height: 18,
+            borderRadius: "50%",
+            background: "#fff",
+            position: "absolute",
+            top: 3,
             left: value ? 23 : 3,
             transition: "left 0.2s",
           }}
         />
+
       </div>
+
     </div>
+
   );
 
-  const [notifs, setNotifs] = useState({
-    medicineReminders: true,
-    appointmentAlerts: true,
-    reportInsights:    true,
-    emailSummary:      false,
-    smsAlerts:         false,
-  });
-
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
 
-      {/* ── Profile ───────────────────────────────────────────────────── */}
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 20,
+      }}
+    >
+
+      {/* PROFILE */}
       <Card {...cardProps}>
-        <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 20, color: textColor }}>
+
+        <div
+          style={{
+            fontWeight: 700,
+            fontSize: 16,
+            marginBottom: 20,
+            color: textColor,
+          }}
+        >
           👤 Patient Profile
         </div>
+
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+            gridTemplateColumns:
+              "repeat(auto-fit, minmax(200px, 1fr))",
             gap: 14,
           }}
         >
+
           {[
-            { label: "Full Name",    key: "name"   },
-            { label: "Age",          key: "age"    },
-            { label: "Gender",       key: "gender" },
-            { label: "Blood Group",  key: "bloodGroup" },
-            { label: "Height",       key: "height" },
-            { label: "Weight",       key: "weight" },
-            { label: "BMI",          key: "bmi"    },
-          ].map((f) => (
-            <div key={f.key}>
-              <div style={{ fontSize: 12, color: mutedColor, marginBottom: 4 }}>{f.label}</div>
-              <input
-                value={String(profile[f.key] ?? "")}
-                onChange={(e) =>
-                  setProfile((p) => ({ ...p, [f.key]: e.target.value }))
-                }
+            { label: "Full Name", key: "name" },
+            { label: "Age", key: "age" },
+            { label: "Gender", key: "gender" },
+            { label: "Blood Group", key: "bloodGroup" },
+            { label: "Height (cm)", key: "height" },
+            { label: "Weight (kg)", key: "weight" },
+            { label: "BMI", key: "bmi" },
+          ].map((field) => (
+
+            <div key={field.key}>
+
+              <div
                 style={{
-                  width: "100%", padding: "8px 12px", borderRadius: 8,
-                  border: `1px solid ${border}`, background: inputBg,
-                  color: textColor, fontSize: 13, boxSizing: "border-box",
+                  fontSize: 12,
+                  color: mutedColor,
+                  marginBottom: 4,
+                }}
+              >
+                {field.label}
+              </div>
+
+              <input
+                value={String(profile[field.key] ?? "")}
+                onChange={(e) =>
+                  setProfile((p) => ({
+                    ...p,
+                    [field.key]: e.target.value,
+                  }))
+                }
+                disabled={field.key === "bmi"}
+                style={{
+                  width: "100%",
+                  padding: "8px 12px",
+                  borderRadius: 8,
+                  border: `1px solid ${border}`,
+                  background: inputBg,
+                  color: textColor,
+                  fontSize: 13,
+                  boxSizing: "border-box",
+                  opacity: field.key === "bmi" ? 0.7 : 1,
                 }}
               />
+
             </div>
+
           ))}
+
         </div>
 
-        {/* Allergies */}
+        {/* ALLERGIES */}
         <div style={{ marginTop: 14 }}>
-          <div style={{ fontSize: 12, color: mutedColor, marginBottom: 4 }}>
+
+          <div
+            style={{
+              fontSize: 12,
+              color: mutedColor,
+              marginBottom: 4,
+            }}
+          >
             Allergies (comma-separated)
           </div>
+
           <input
             value={(profile.allergies || []).join(", ")}
             onChange={(e) =>
               setProfile((p) => ({
                 ...p,
-                allergies: e.target.value.split(",").map((s) => s.trim()),
+                allergies: e.target.value
+                  .split(",")
+                  .map((s) => s.trim()),
               }))
             }
             style={{
-              width: "100%", padding: "8px 12px", borderRadius: 8,
-              border: `1px solid ${border}`, background: inputBg,
-              color: textColor, fontSize: 13, boxSizing: "border-box",
+              width: "100%",
+              padding: "8px 12px",
+              borderRadius: 8,
+              border: `1px solid ${border}`,
+              background: inputBg,
+              color: textColor,
+              fontSize: 13,
+              boxSizing: "border-box",
             }}
           />
+
         </div>
 
+        {/* SAVE BUTTON */}
         <button
           onClick={handleSave}
           style={{
-            marginTop: 16, padding: "10px 24px",
-            background: saved ? palette.green : palette.primary,
-            color: "#fff", border: "none", borderRadius: 8,
-            fontWeight: 600, cursor: "pointer", fontSize: 14,
+            marginTop: 16,
+            padding: "10px 24px",
+            background: saved
+              ? palette.green
+              : palette.primary,
+            color: "#fff",
+            border: "none",
+            borderRadius: 8,
+            fontWeight: 600,
+            cursor: "pointer",
+            fontSize: 14,
             transition: "background 0.3s",
           }}
         >
           {saved ? "✅ Saved!" : "💾 Save Profile"}
         </button>
+
       </Card>
 
-
-      {/* ── Appearance ────────────────────────────────────────────────── */}
+      {/* APPEARANCE */}
       <Card {...cardProps}>
-        <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16, color: textColor }}>
+
+        <div
+          style={{
+            fontWeight: 700,
+            fontSize: 16,
+            marginBottom: 16,
+            color: textColor,
+          }}
+        >
           🎨 Appearance
         </div>
+
         <Toggle
           label="Dark Mode"
           value={darkMode}
           onChange={() => setDarkMode((p) => !p)}
         />
+
       </Card>
 
     </div>

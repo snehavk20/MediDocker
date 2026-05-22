@@ -3,8 +3,51 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const sendEmail = require("../utils/sendEmail");
-
+const authMiddleware = require("../middleware/authMiddleware");
 const router = express.Router();
+
+
+router.get("/profile", authMiddleware, async (req, res) => {
+
+  try {
+
+    const user = await User.findById(req.user.userId)
+      .select("-password");
+
+    res.json(user);
+
+  } catch (err) {
+
+    res.status(500).json({
+      message: "Server error",
+    });
+
+  }
+});
+
+
+router.put("/profile", authMiddleware, async (req, res) => {
+
+  try {
+
+    const updatedUser = await User.findByIdAndUpdate(
+      req.user.userId,
+      req.body,
+      { new: true }
+    ).select("-password");
+
+    res.json(updatedUser);
+
+  } catch (err) {
+
+    res.status(500).json({
+      message: "Server error",
+    });
+
+  }
+});
+
+
 
 
 

@@ -12,7 +12,7 @@ async function login() {
   loginBtn.textContent = 'Logging in…';
  
   try {
-    const res = await fetch('http://localhost:5000/api/login', {
+    const res = await fetch('http://localhost:5000/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
@@ -22,6 +22,7 @@ async function login() {
  
     if (data.status === 'success') {
       localStorage.setItem('loggedIn', 'true');
+      localStorage.setItem('token', data.token);
       window.location.href = 'http://localhost:5173';  // → React dashboard
     } else {
       showError(data.message || 'Invalid email or password.');

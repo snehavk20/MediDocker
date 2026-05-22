@@ -1,6 +1,7 @@
 
 require("dotenv").config();
 
+
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -10,23 +11,25 @@ const jwt = require('jsonwebtoken');
 const prescriptionRoutes = require("./routes/prescriptionRoutes");
 const reportAnalysisRoutes = require("./routes/reportAnalysisRoutes");
 const chatbotRoutes = require("./routes/chatbotRoutes");
+const authRoutes = require("./routes/authRoutes");
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
+
 app.use("/api/prescription", prescriptionRoutes);
 app.use("/api/report", reportAnalysisRoutes);
 app.use("/api/chatbot", chatbotRoutes);
+app.use("/api/auth", authRoutes);
 
 // ---- CONNECT TO MONGODB ATLAS ----
-mongoose.connect("mongodb+srv://teamuser:team202122@medidockerdb.w9qracm.mongodb.net/MediDockerDB?retryWrites=true&w=majority")
+mongoose.connect(process.env.MONGO_URI)
   .then(() => console.log("MongoDB Connected"))
   .catch(err => {
     console.error("MongoDB Connection Error:", err);
-    process.exit(1); // Exit if DB fails
+    process.exit(1);
   });
-
 // ---- SIGNUP API ----
 app.post("/signup", async (req, res) => {
     const { username, email, password } = req.body;
@@ -110,7 +113,7 @@ const Prescription  = mongoose.model("Prescription",  withUser({ name: String, d
 const DoctorVisit   = mongoose.model("DoctorVisit",   withUser({ date: String, doctor: String, hospital: String, reason: String, contact: String, notes: String }));
 const CalendarEvent = mongoose.model("CalendarEvent", withUser({ date: Number, month: Number, year: Number, type: String, label: String, color: String }));
 const Report        = mongoose.model("Report",        withUser({ name: String, patient: Number, min: Number, max: Number, unit: String, date: String }));
-const UserProfile   = mongoose.model("UserProfile",   withUser({ age: Number, gender: String, bloodGroup: String, height: String, weight: String, bmi: String, allergies: [String], emergencyContact: String, chronicConditions: [String] }));
+// const UserProfile   = mongoose.model("UserProfile",   withUser({ age: Number, gender: String, bloodGroup: String, height: String, weight: String, bmi: String, allergies: [String], emergencyContact: String, chronicConditions: [String] }));
 
 // ─── EXPENSES ────────────────────────────────────────────────────────────────
 app.get   ("/api/expenses",     auth, wrap(async (req, res) => { res.json(await Expense.find({ userId: req.userId }).sort({ date: -1 })); }));
@@ -144,15 +147,15 @@ app.post  ("/api/reports",     auth, wrap(async (req, res) => { res.status(201).
 app.delete("/api/reports/:id", auth, wrap(async (req, res) => { await Report.findOneAndDelete({ _id: req.params.id, userId: req.userId }); res.json({ success: true }); }));
 
 // ─── USER PROFILE ─────────────────────────────────────────────────────────────
-app.get ("/api/profile", auth, wrap(async (req, res) => { res.json(await UserProfile.findOne({ userId: req.userId }) || {}); }));
-app.post("/api/profile", auth, wrap(async (req, res) => {
-  const profile = await UserProfile.findOneAndUpdate(
-    { userId: req.userId },
-    { ...req.body, userId: req.userId },
-    { upsert: true, new: true }
-  );
-  res.json(profile);
-}));
+// app.get ("/api/profile", auth, wrap(async (req, res) => { res.json(await UserProfile.findOne({ userId: req.userId }) || {}); }));
+// app.post("/api/profile", auth, wrap(async (req, res) => {
+//   const profile = await UserProfile.findOneAndUpdate(
+//     { userId: req.userId },
+//     { ...req.body, userId: req.userId },
+//     { upsert: true, new: true }
+//   );
+//   res.json(profile);
+// }));
 
 // Start server
 app.listen(5000, () => {
