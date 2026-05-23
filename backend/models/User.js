@@ -18,27 +18,27 @@ const userSchema = new mongoose.Schema({
     required: true,
   },
 
-  age: Number,
-  gender: String,
-  bloodGroup: String,
-  height: Number,
-  weight: Number,
-  bmi: Number,
+  // age: Number,
+  // gender: String,
+  // bloodGroup: String,
+  // height: Number,
+  // weight: Number,
+  // bmi: Number,
 
-  allergies: {
-    type: [String],
-    default: [],
-  },
+  // allergies: {
+  //   type: [String],
+  //   default: [],
+  // },
 
-  conditions: {
-    type: [String],
-    default: [],
-  },
+  // conditions: {
+  //   type: [String],
+  //   default: [],
+  // },
 
-  emergencyContact: {
-    type: String,
-    default: "",
-  },
+  // emergencyContact: {
+  //   type: String,
+  //   default: "",
+  // },
 
   isVerified: {
     type: Boolean,
