@@ -1,13 +1,15 @@
-
-import { palette} from "../data/constants.js";
+import { palette } from "../data/constants.js";
 import { Card, Tag } from "./SharedUI.jsx";
 import { useState, useEffect } from "react";
-import { getCalendarEvents, addCalendarEvent } from "../data/api.js";
-/**
- * CalendarPage
- * Props: darkMode
- */
+
+import {
+  getCalendarEvents,
+  addCalendarEvent,
+  deleteCalendarEvent,
+} from "../data/api.js";
+
 export default function CalendarPage({ darkMode }) {
+
   const textColor  = darkMode ? "#e2e8f0" : palette.text;
   const mutedColor = darkMode ? "#94a3b8" : palette.textMuted;
   const border     = darkMode ? "#334155" : palette.border;
@@ -15,49 +17,277 @@ export default function CalendarPage({ darkMode }) {
   const cardProps  = { darkMode };
 
   const [events, setEvents] = useState([]);
-  const now = new Date();
 
-  useEffect(() => {
-    getCalendarEvents(now.getMonth(), now.getFullYear())
-      .then(setEvents)
-      .catch(console.error);
-  }, []);
+  const [reminderPopup, setReminderPopup] = useState(null);
 
+  const today = new Date();
+
+  const [currentMonth, setCurrentMonth] = useState(
+    today.getMonth()
+  );
+
+  const [currentYear, setCurrentYear] = useState(
+    today.getFullYear()
+  );
 
   const [showModal, setShowModal] = useState(false);
+
+  const [editingId, setEditingId] = useState(null);
+
   const [newEvent, setNewEvent] = useState({
-    date: "", type: "appointment", label: "",
+    date: "",
+    type: "appointment",
+    label: "",
+    time: "",
   });
 
+  // EVENT TYPES
   const typeColors = {
-    appointment: palette.amber,
+    appointment: "#f59e0b",
+    medicine: "#22c55e",
+    test: "#3b82f6",
+    exercise: "#8b5cf6",
   };
 
-  const handleAddEvent = async () => {
-  if (!newEvent.date || !newEvent.label) return;
-  const payload = {
-    date:  parseInt(newEvent.date),
-    type:  newEvent.type,
-    label: newEvent.label,
-    color: typeColors[newEvent.type],
-    month: now.getMonth(),
-    year:  now.getFullYear(),
-  };
-  const saved = await addCalendarEvent(payload);
-  setEvents((prev) => [...prev, saved]);
-  setShowModal(false);
-  setNewEvent({ date: "", type: "appointment", label: "" });
-};
+  // MONTH NAME
+  const monthName = new Date(
+    currentYear,
+    currentMonth
+  ).toLocaleString("default", {
+    month: "long",
+  });
 
-  // March 2026 starts on Sunday (offset = 0)
-  const days = Array.from({ length: 31 }, (_, i) => i + 1);
-  const offset = 0; // Sunday
+  // FETCH EVENTS
+  useEffect(() => {
+
+    getCalendarEvents(currentMonth, currentYear)
+      .then(setEvents)
+      .catch(console.error);
+
+  }, [currentMonth, currentYear]);
+
+  // REMINDERS
+  useEffect(() => {
+
+    const checkReminders = () => {
+
+      const now = new Date();
+
+      const todayDate = now.getDate();
+
+      const currentMonthNow = now.getMonth();
+
+      const currentYearNow = now.getFullYear();
+
+      events.forEach((event) => {
+
+        if (event.type !== "appointment") return;
+
+        const eventDate = new Date(
+          event.year,
+          event.month,
+          event.date
+        );
+
+        const reminderDate = new Date(eventDate);
+
+        reminderDate.setDate(
+          reminderDate.getDate() - 1
+        );
+
+        const isReminderDay =
+
+          reminderDate.getDate() === todayDate &&
+
+          reminderDate.getMonth() === currentMonthNow &&
+
+          reminderDate.getFullYear() === currentYearNow;
+
+        if (!isReminderDay) return;
+
+        const key = `appointment-reminder-${event._id}`;
+
+        if (localStorage.getItem(key)) return;
+
+        setReminderPopup({
+          label: event.label,
+          date: event.date,
+          month: monthName,
+          time: event.time,
+        });
+
+        localStorage.setItem(key, "true");
+
+      });
+
+    };
+
+    checkReminders();
+
+    const interval = setInterval(
+      checkReminders,
+      60000
+    );
+
+    return () => clearInterval(interval);
+
+  }, [events]);
+
+  // SAVE EVENT
+  const handleSaveEvent = async () => {
+
+    if (!newEvent.date || !newEvent.label) return;
+
+    const payload = {
+
+      date: parseInt(newEvent.date),
+
+      type: newEvent.type,
+
+      label: newEvent.label,
+
+      time: newEvent.time,
+
+      color: typeColors[newEvent.type],
+
+      month: currentMonth,
+
+      year: currentYear,
+
+    };
+
+    const saved = await addCalendarEvent(payload);
+
+    setEvents((prev) => [...prev, saved]);
+
+    setShowModal(false);
+
+    setEditingId(null);
+
+    setNewEvent({
+      date: "",
+      type: "appointment",
+      label: "",
+      time: "",
+    });
+
+  };
+
+  // DYNAMIC MONTH
+  const daysInMonth = new Date(
+    currentYear,
+    currentMonth + 1,
+    0
+  ).getDate();
+
+  const days = Array.from(
+    { length: daysInMonth },
+    (_, i) => i + 1
+  );
+
+  const offset = new Date(
+    currentYear,
+    currentMonth,
+    1
+  ).getDay();
 
   return (
+
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
 
-      {/* ── Calendar Grid ─────────────────────────────────────────────── */}
+      {/* REMINDER POPUP */}
+      {reminderPopup && (
+
+        <div
+          style={{
+            position: "fixed",
+            top: 20,
+            right: 20,
+            width: 320,
+            background: darkMode ? "#1e293b" : "#fff",
+            borderRadius: 16,
+            padding: 20,
+            boxShadow: "0 8px 32px rgba(0,0,0,0.2)",
+            zIndex: 999,
+            borderLeft: `5px solid ${palette.amber}`,
+          }}
+        >
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: 12,
+            }}
+          >
+
+            <div
+              style={{
+                fontWeight: 700,
+                fontSize: 16,
+                color: textColor,
+              }}
+            >
+              📅 Appointment Reminder
+            </div>
+
+            <button
+              onClick={() => setReminderPopup(null)}
+              style={{
+                border: "none",
+                background: "transparent",
+                cursor: "pointer",
+                fontSize: 18,
+                color: mutedColor,
+              }}
+            >
+              ✕
+            </button>
+
+          </div>
+
+          <div
+            style={{
+              fontSize: 15,
+              fontWeight: 600,
+              color: textColor,
+              marginBottom: 8,
+            }}
+          >
+            {reminderPopup.label}
+          </div>
+
+          <div
+            style={{
+              fontSize: 13,
+              color: mutedColor,
+              marginBottom: 6,
+            }}
+          >
+            Tomorrow ({reminderPopup.date} {reminderPopup.month})
+          </div>
+
+          {reminderPopup.time && (
+
+            <div
+              style={{
+                fontSize: 13,
+                color: mutedColor,
+              }}
+            >
+              ⏰ {reminderPopup.time}
+            </div>
+
+          )}
+
+        </div>
+
+      )}
+
+      {/* CALENDAR */}
       <Card {...cardProps}>
+
         <div
           style={{
             display: "flex",
@@ -66,23 +296,112 @@ export default function CalendarPage({ darkMode }) {
             marginBottom: 20,
           }}
         >
-          <div style={{ fontWeight: 700, fontSize: 16, color: textColor }}>
-            📅 March 2026
+
+          {/* MONTH NAVIGATION */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
+              fontWeight: 700,
+              fontSize: 16,
+              color: textColor,
+            }}
+          >
+
+            <button
+              onClick={() => {
+
+                if (currentMonth === 0) {
+
+                  setCurrentMonth(11);
+
+                  setCurrentYear((y) => y - 1);
+
+                } else {
+
+                  setCurrentMonth((m) => m - 1);
+
+                }
+
+              }}
+              style={{
+                border: "none",
+                background: "transparent",
+                cursor: "pointer",
+                fontSize: 18,
+                color: textColor,
+              }}
+            >
+              ◀
+            </button>
+
+            <div>
+              📅 {monthName} {currentYear}
+            </div>
+
+            <button
+              onClick={() => {
+
+                if (currentMonth === 11) {
+
+                  setCurrentMonth(0);
+
+                  setCurrentYear((y) => y + 1);
+
+                } else {
+
+                  setCurrentMonth((m) => m + 1);
+
+                }
+
+              }}
+              style={{
+                border: "none",
+                background: "transparent",
+                cursor: "pointer",
+                fontSize: 18,
+                color: textColor,
+              }}
+            >
+              ▶
+            </button>
+
           </div>
+
+          {/* ADD EVENT */}
           <button
-            onClick={() => setShowModal(true)}
+            onClick={() => {
+
+              setEditingId(null);
+
+              setNewEvent({
+                date: "",
+                type: "appointment",
+                label: "",
+                time: "",
+              });
+
+              setShowModal(true);
+
+            }}
             style={{
               padding: "8px 18px",
-              background: palette.primary, color: "#fff",
-              border: "none", borderRadius: 8, fontWeight: 600,
-              cursor: "pointer", fontSize: 13,
+              background: palette.primary,
+              color: "#fff",
+              border: "none",
+              borderRadius: 8,
+              fontWeight: 600,
+              cursor: "pointer",
+              fontSize: 13,
             }}
           >
             + Add Event
           </button>
+
         </div>
 
-        {/* Day headers */}
+        {/* DAY HEADERS */}
         <div
           style={{
             display: "grid",
@@ -91,80 +410,177 @@ export default function CalendarPage({ darkMode }) {
             marginBottom: 6,
           }}
         >
+
           {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+
             <div
               key={d}
               style={{
-                textAlign: "center", fontSize: 11,
-                color: mutedColor, fontWeight: 700,
+                textAlign: "center",
+                fontSize: 11,
+                color: mutedColor,
+                fontWeight: 700,
                 paddingBottom: 4,
               }}
             >
               {d}
             </div>
+
           ))}
+
         </div>
 
-        {/* Day cells */}
+        {/* DAYS */}
         <div
-          style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 6 }}
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(7, 1fr)",
+            gap: 6,
+          }}
         >
+
           {Array.from({ length: offset }).map((_, i) => (
             <div key={`e${i}`} />
           ))}
+
           {days.map((d) => {
+
             const evts = events.filter((e) => e.date === d);
+
             const hasEvent = evts.length > 0;
+
+            const isToday =
+              d === today.getDate() &&
+              currentMonth === today.getMonth() &&
+              currentYear === today.getFullYear();
+
             return (
+
               <div
                 key={d}
+
+                onClick={() => {
+
+                  setNewEvent((prev) => ({
+                    ...prev,
+                    date: d,
+                  }));
+
+                  setEditingId(null);
+
+                  setShowModal(true);
+
+                }}
+
                 style={{
                   textAlign: "center",
                   padding: "8px 4px",
                   borderRadius: 8,
                   fontSize: 13,
-                  fontWeight: hasEvent ? 700 : 400,
-                  background: hasEvent ? evts[0].color + "20" : "transparent",
+
+                  fontWeight:
+                    hasEvent || isToday
+                      ? 700
+                      : 400,
+
+                  background: hasEvent
+                    ? evts[0].color + "20"
+                    : isToday
+                      ? palette.primary + "15"
+                      : "transparent",
+
                   border: hasEvent
                     ? `2px solid ${evts[0].color}`
-                    : `1px solid transparent`,
-                  color: hasEvent ? evts[0].color : textColor,
-                  cursor: hasEvent ? "pointer" : "default",
+                    : isToday
+                      ? `2px solid ${palette.primary}`
+                      : `1px solid transparent`,
+
+                  color: hasEvent
+                    ? evts[0].color
+                    : isToday
+                      ? palette.primary
+                      : textColor,
+
+                  cursor: "pointer",
+
                   position: "relative",
+
                   minHeight: 40,
                 }}
               >
+
                 {d}
+
                 {hasEvent && (
+
                   <div
                     style={{
-                      fontSize: 7, marginTop: 2,
-                      color: evts[0].color, lineHeight: 1,
+                      fontSize: 7,
+                      marginTop: 2,
+                      lineHeight: 1,
                     }}
                   >
-                    {"●".repeat(Math.min(evts.length, 3))}
+
+                    {evts.map((evt, idx) => (
+
+                      <span
+                        key={idx}
+                        style={{
+                          color: evt.color,
+                          marginRight: 2,
+                        }}
+                      >
+                        ●
+                      </span>
+
+                    ))}
+
                   </div>
+
                 )}
+
               </div>
+
             );
+
           })}
+
         </div>
+
       </Card>
 
-      {/* ── Upcoming Events ───────────────────────────────────────────── */}
+      {/* UPCOMING EVENTS */}
       <Card {...cardProps}>
-        <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16, color: textColor }}>
+
+        <div
+          style={{
+            fontWeight: 700,
+            fontSize: 16,
+            marginBottom: 16,
+            color: textColor,
+          }}
+        >
           📌 Upcoming Appointments
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 10,
+          }}
+        >
+
           {events
             .slice()
             .sort((a, b) => a.date - b.date)
             .map((e, i) => (
+
               <div
                 key={i}
                 style={{
                   display: "flex",
+                  justifyContent: "space-between",
                   alignItems: "center",
                   gap: 14,
                   padding: 14,
@@ -173,105 +589,325 @@ export default function CalendarPage({ darkMode }) {
                   borderLeft: `3px solid ${e.color}`,
                 }}
               >
-                <div style={{ fontWeight: 700, fontSize: 22, color: e.color, minWidth: 52 }}>
-                  March {e.date}
-                </div>
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: 13, color: textColor }}>
-                    {e.label}
+
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 14,
+                  }}
+                >
+
+                  <div
+                    style={{
+                      fontWeight: 700,
+                      fontSize: 22,
+                      color: e.color,
+                      minWidth: 90,
+                    }}
+                  >
+                    {monthName} {e.date}
                   </div>
-                  <Tag color={e.color}>{e.type}</Tag>
+
+                  <div>
+
+                    <div
+                      style={{
+                        fontWeight: 600,
+                        fontSize: 13,
+                        color: textColor,
+                      }}
+                    >
+                      {e.label}
+                    </div>
+
+                    {e.time && (
+
+                      <div
+                        style={{
+                          fontSize: 11,
+                          color: mutedColor,
+                          marginTop: 4,
+                        }}
+                      >
+                        ⏰ {e.time}
+                      </div>
+
+                    )}
+
+                    <Tag color={e.color}>
+                      {e.type}
+                    </Tag>
+
+                  </div>
+
                 </div>
+
+                {/* DELETE */}
+                <button
+                  onClick={async () => {
+
+                    await deleteCalendarEvent(e._id);
+
+                    setEvents((prev) =>
+                      prev.filter((x) => x._id !== e._id)
+                    );
+
+                  }}
+                  style={{
+                    border: "none",
+                    background: "transparent",
+                    cursor: "pointer",
+                    fontSize: 18,
+                  }}
+                >
+                  🗑
+                </button>
+
               </div>
+
             ))}
+
         </div>
+
       </Card>
 
-      {/* ── Add Event Modal ───────────────────────────────────────────── */}
+      {/* MODAL */}
       {showModal && (
+
         <div
           style={{
-            position: "fixed", inset: 0,
+            position: "fixed",
+            inset: 0,
             background: "rgba(0,0,0,0.5)",
-            display: "flex", alignItems: "center", justifyContent: "center",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
             zIndex: 200,
           }}
         >
+
           <div
             style={{
               background: darkMode ? "#1e293b" : "#fff",
-              borderRadius: 16, padding: 28, width: 360,
+              borderRadius: 16,
+              padding: 28,
+              width: 360,
               boxShadow: "0 8px 32px rgba(0,0,0,0.2)",
             }}
           >
-            <div style={{ fontWeight: 700, fontSize: 17, color: textColor, marginBottom: 20 }}>
-              ➕ Add Calendar Event
+
+            <div
+              style={{
+                fontWeight: 700,
+                fontSize: 17,
+                color: textColor,
+                marginBottom: 20,
+              }}
+            >
+              ➕ Add Event
             </div>
 
-            {[
-              { label: "Day (1-29)",  key: "date", placeholder: "" },
-              { label: "Event Label", key: "label", placeholder: "" },
-            ].map((f) => (
-              <div key={f.key} style={{ marginBottom: 14 }}>
-                <div style={{ fontSize: 12, color: mutedColor, marginBottom: 4 }}>{f.label}</div>
-                <input
-                  placeholder={f.placeholder}
-                  value={newEvent[f.key]}
-                  onChange={(e) => setNewEvent((p) => ({ ...p, [f.key]: e.target.value }))}
-                  style={{
-                    width: "100%", padding: "8px 12px", borderRadius: 8,
-                    border: `1px solid ${border}`, background: bgLight,
-                    color: textColor, fontSize: 13, boxSizing: "border-box",
-                  }}
-                />
-              </div>
-            ))}
+            {/* DAY */}
+            <div style={{ marginBottom: 14 }}>
 
-            {/* <div style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: 12, color: mutedColor, marginBottom: 4 }}>Type</div>
-              <select
-                value={newEvent.type}
-                onChange={(e) => setNewEvent((p) => ({ ...p, type: e.target.value }))}
+              <div
                 style={{
-                  width: "100%", padding: "8px 12px", borderRadius: 8,
-                  border: `1px solid ${border}`, background: bgLight,
-                  color: textColor, fontSize: 13,
+                  fontSize: 12,
+                  color: mutedColor,
+                  marginBottom: 4,
                 }}
               >
-                {["appointment"].map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-            </div> */}
+                Day
+              </div>
 
-            <div style={{ display: "flex", gap: 10 }}>
-              <button
-                onClick={handleAddEvent}
+              <input
+                value={newEvent.date}
+                onChange={(e) =>
+                  setNewEvent((p) => ({
+                    ...p,
+                    date: e.target.value,
+                  }))
+                }
                 style={{
-                  flex: 1, padding: "10px 0",
-                  background: palette.primary, color: "#fff",
-                  border: "none", borderRadius: 8, fontWeight: 600,
-                  cursor: "pointer", fontSize: 14,
+                  width: "100%",
+                  padding: "8px 12px",
+                  borderRadius: 8,
+                  border: `1px solid ${border}`,
+                  background: bgLight,
+                  color: textColor,
+                  fontSize: 13,
+                  boxSizing: "border-box",
+                }}
+              />
+
+            </div>
+
+            {/* LABEL */}
+            <div style={{ marginBottom: 14 }}>
+
+              <div
+                style={{
+                  fontSize: 12,
+                  color: mutedColor,
+                  marginBottom: 4,
+                }}
+              >
+                Event Label
+              </div>
+
+              <input
+                value={newEvent.label}
+                onChange={(e) =>
+                  setNewEvent((p) => ({
+                    ...p,
+                    label: e.target.value,
+                  }))
+                }
+                style={{
+                  width: "100%",
+                  padding: "8px 12px",
+                  borderRadius: 8,
+                  border: `1px solid ${border}`,
+                  background: bgLight,
+                  color: textColor,
+                  fontSize: 13,
+                  boxSizing: "border-box",
+                }}
+              />
+
+            </div>
+
+            {/* TIME */}
+            <div style={{ marginBottom: 14 }}>
+
+              <div
+                style={{
+                  fontSize: 12,
+                  color: mutedColor,
+                  marginBottom: 4,
+                }}
+              >
+                Time
+              </div>
+
+              <input
+                type="time"
+                value={newEvent.time}
+                onChange={(e) =>
+                  setNewEvent((p) => ({
+                    ...p,
+                    time: e.target.value,
+                  }))
+                }
+                style={{
+                  width: "100%",
+                  padding: "8px 12px",
+                  borderRadius: 8,
+                  border: `1px solid ${border}`,
+                  background: bgLight,
+                  color: textColor,
+                  fontSize: 13,
+                  boxSizing: "border-box",
+                }}
+              />
+
+            </div>
+
+            {/* TYPE */}
+            <div style={{ marginBottom: 20 }}>
+
+              <div
+                style={{
+                  fontSize: 12,
+                  color: mutedColor,
+                  marginBottom: 4,
+                }}
+              >
+                Type
+              </div>
+
+              <select
+                value={newEvent.type}
+                onChange={(e) =>
+                  setNewEvent((p) => ({
+                    ...p,
+                    type: e.target.value,
+                  }))
+                }
+                style={{
+                  width: "100%",
+                  padding: "8px 12px",
+                  borderRadius: 8,
+                  border: `1px solid ${border}`,
+                  background: bgLight,
+                  color: textColor,
+                  fontSize: 13,
+                }}
+              >
+
+                {Object.keys(typeColors).map((t) => (
+
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+
+                ))}
+
+              </select>
+
+            </div>
+
+            {/* BUTTONS */}
+            <div style={{ display: "flex", gap: 10 }}>
+
+              <button
+                onClick={handleSaveEvent}
+                style={{
+                  flex: 1,
+                  padding: "10px 0",
+                  background: palette.primary,
+                  color: "#fff",
+                  border: "none",
+                  borderRadius: 8,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  fontSize: 14,
                 }}
               >
                 Add Event
               </button>
+
               <button
-                onClick={() => setShowModal(false)}
+                onClick={() => {
+
+                  setShowModal(false);
+
+                }}
                 style={{
-                  flex: 1, padding: "10px 0",
-                  background: border, color: textColor,
-                  border: "none", borderRadius: 8, fontWeight: 600,
-                  cursor: "pointer", fontSize: 14,
+                  flex: 1,
+                  padding: "10px 0",
+                  background: border,
+                  color: textColor,
+                  border: "none",
+                  borderRadius: 8,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  fontSize: 14,
                 }}
               >
                 Cancel
               </button>
+
             </div>
+
           </div>
+
         </div>
+
       )}
 
     </div>
+
   );
 }
