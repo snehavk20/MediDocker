@@ -22,6 +22,7 @@ app.use("/api/prescription", prescriptionRoutes);
 app.use("/api/report", reportAnalysisRoutes);
 app.use("/api/chatbot", chatbotRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/uploads", express.static("uploads"));
 
 // ---- CONNECT TO MONGODB ATLAS ----
 mongoose.connect(process.env.MONGO_URI)
@@ -109,7 +110,6 @@ const withUser = (fields) =>
   );
 
 const Expense       = mongoose.model("Expense",       withUser({ amount: Number, category: String, reason: String, date: String }));
-const Prescription  = mongoose.model("Prescription",  withUser({ name: String, dosage: String, frequency: String, time: String, duration: String, category: String, important: Boolean }));
 const DoctorVisit   = mongoose.model("DoctorVisit",   withUser({ date: String, doctor: String, hospital: String, reason: String, contact: String, notes: String }));
 const CalendarEvent = mongoose.model("CalendarEvent", withUser({ date: Number, month: Number, year: Number, type: String, label: String, color: String }));
 const Report        = mongoose.model("Report",        withUser({ name: String, patient: Number, min: Number, max: Number, unit: String, date: String }));
@@ -121,10 +121,7 @@ app.post  ("/api/expenses",     auth, wrap(async (req, res) => { res.status(201)
 app.delete("/api/expenses/:id", auth, wrap(async (req, res) => { await Expense.findOneAndDelete({ _id: req.params.id, userId: req.userId }); res.json({ success: true }); }));
 
 // ─── PRESCRIPTIONS ───────────────────────────────────────────────────────────
-app.get   ("/api/prescriptions",     auth, wrap(async (req, res) => { res.json(await Prescription.find({ userId: req.userId }).sort({ createdAt: -1 })); }));
-app.post  ("/api/prescriptions",     auth, wrap(async (req, res) => { res.status(201).json(await Prescription.create({ ...req.body, userId: req.userId })); }));
-app.delete("/api/prescriptions/:id", auth, wrap(async (req, res) => { await Prescription.findOneAndDelete({ _id: req.params.id, userId: req.userId }); res.json({ success: true }); }));
-
+app.use("/api/prescription", prescriptionRoutes);
 // ─── DOCTOR VISITS ───────────────────────────────────────────────────────────
 app.get   ("/api/doctors",     auth, wrap(async (req, res) => { res.json(await DoctorVisit.find({ userId: req.userId }).sort({ date: -1 })); }));
 app.post  ("/api/doctors",     auth, wrap(async (req, res) => { res.status(201).json(await DoctorVisit.create({ ...req.body, userId: req.userId })); }));
