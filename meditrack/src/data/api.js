@@ -1,6 +1,6 @@
 // ─── src/data/api.js ─────────────────────────────────────────────────────────
 // All backend calls. Token is read from localStorage on every request.
-
+// const API = "http://localhost:5000/api/profile";
 const BASE = "http://localhost:5000/api";
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
@@ -55,7 +55,11 @@ export const addReport    = (data) => post(`${BASE}/reports`, data);
 export const deleteReport = (id)   => del(`${BASE}/reports/${id}`);
 
 // ─── USER PROFILE ────────────────────────────────────────────────────────────
+export const getProfile = () =>
+  get(`${BASE}/profile`);
 
+export const saveProfile = (profile) =>
+  post(`${BASE}/profile`, profile);
 
 // ─── CHATBOT ───────────────────────────────────────────────────────────────
 export const askChatbot = async (message) => {
@@ -72,40 +76,40 @@ export const askChatbot = async (message) => {
 
 
 
-import axios from "axios";
+// import axios from "axios";
 
-const API = "http://localhost:5000/api/auth";
+// const API = "http://localhost:5000/api/auth";
 
-export const getProfile = async () => {
+// export const getProfile = async () => {
 
-  const token = localStorage.getItem("token");
+//   const token = localStorage.getItem("token");
 
-  const response = await axios.get(
-    `${API}/profile`,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    }
-  );
+//   const response = await axios.get(
+//     `${API}/profile`,
+//     {
+//       headers: {
+//         Authorization: `Bearer ${token}`,
+//       },
+//     }
+//   );
 
-  return response.data;
-};
+//   return response.data;
+// };
 
 
-export const saveProfile = async (profile) => {
+// export const saveProfile = async (profile) => {
 
-  const token = localStorage.getItem("token");
+//   const token = localStorage.getItem("token");
 
-  const response = await axios.put(
-    `${API}/profile`,
-    profile,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    }
-  );
+//   const response = await axios.put(
+//     `${API}/profile`,
+//     profile,
+//     {
+//       headers: {
+//         Authorization: `Bearer ${token}`,
+//       },
+//     }
+//   );
 
-  return response.data;
-};
+//   return response.data;
+// };
