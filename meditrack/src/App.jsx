@@ -38,15 +38,30 @@ const getToken = () => localStorage.getItem("token");
 
 export default function App() {
 
-  const [activePage, setActivePage] = useState("dashboard");
-  const [collapsed, setCollapsed] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  // NOTIFICATIONS
+  const [notifications, setNotifications] =
+    useState([]);
+
+  const [showNotifications, setShowNotifications] =
+    useState(false);
+
+  // APP STATES
+  const [activePage, setActivePage] =
+    useState("dashboard");
+
+  const [collapsed, setCollapsed] =
+    useState(false);
+
+  const [darkMode, setDarkMode] =
+    useState(false);
 
   // GLOBAL PROFILE
-  const [userProfile, setUserProfile] = useState({});
+  const [userProfile, setUserProfile] =
+    useState({});
 
   // PROFILE LOADING
-  const [loadingProfile, setLoadingProfile] = useState(true);
+  const [loadingProfile, setLoadingProfile] =
+    useState(true);
 
   // LOGOUT
   const handleLogout = () => {
@@ -54,7 +69,9 @@ export default function App() {
     localStorage.removeItem("loggedIn");
     localStorage.removeItem("token");
 
-    window.location.replace("http://127.0.0.1:5500/login/index.html");
+    window.location.replace(
+      "http://127.0.0.1:5500/login/index.html"
+    );
 
   };
 
@@ -65,14 +82,18 @@ export default function App() {
 
     if (redirected.current) return;
 
-    const loggedIn = localStorage.getItem("loggedIn") === "true";
+    const loggedIn =
+      localStorage.getItem("loggedIn") === "true";
+
     const token = getToken();
 
     if (!loggedIn || !token) {
 
       redirected.current = true;
 
-      window.location.replace("/login/login.html");
+      window.location.replace(
+        "/login/login.html"
+      );
 
     }
 
@@ -105,7 +126,9 @@ export default function App() {
 
   }, []);
 
-  const loggedIn = localStorage.getItem("loggedIn") === "true";
+  const loggedIn =
+    localStorage.getItem("loggedIn") === "true";
+
   const token = getToken();
 
   if (!loggedIn || !token) return null;
@@ -141,18 +164,31 @@ export default function App() {
 
   }
 
-  const bg = darkMode ? "#0f172a" : palette.bg;
-  const textColor = darkMode ? "#e2e8f0" : palette.text;
+  const bg =
+    darkMode ? "#0f172a" : palette.bg;
+
+  const textColor =
+    darkMode ? "#e2e8f0" : palette.text;
 
   // GLOBAL PAGE PROPS
   const pageProps = {
+
     darkMode,
     setDarkMode,
+
     userProfile,
     setUserProfile,
+
+    notifications,
+    setNotifications,
+
+    showNotifications,
+    setShowNotifications,
+
   };
 
-  const PageComponent = PAGES[activePage];
+  const PageComponent =
+    PAGES[activePage];
 
   return (
 
@@ -161,7 +197,8 @@ export default function App() {
         display: "flex",
         minHeight: "100vh",
         background: bg,
-        fontFamily: "'Nunito', 'Segoe UI', system-ui, sans-serif",
+        fontFamily:
+          "'Nunito', 'Segoe UI', system-ui, sans-serif",
         color: textColor,
       }}
     >
@@ -188,12 +225,20 @@ export default function App() {
         }}
       >
 
+        {/* HEADER */}
         <TopHeader
           activePage={activePage}
           darkMode={darkMode}
           userProfile={userProfile}
+          notifications={notifications}
+          toggleNotifications={() =>
+            setShowNotifications(
+              !showNotifications
+            )
+          }
         />
 
+        {/* PAGE */}
         <div
           style={{
             flex: 1,
@@ -216,7 +261,9 @@ export default function App() {
               }}
             >
 
-              <div style={{ fontSize: 48 }}>🚧</div>
+              <div style={{ fontSize: 48 }}>
+                🚧
+              </div>
 
               <div
                 style={{
@@ -243,4 +290,5 @@ export default function App() {
     </div>
 
   );
+
 }

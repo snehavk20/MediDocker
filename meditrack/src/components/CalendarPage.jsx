@@ -8,31 +8,43 @@ import {
   deleteCalendarEvent,
 } from "../data/api.js";
 
-export default function CalendarPage({ darkMode }) {
+export default function CalendarPage({
+  darkMode,
+  notifications,
+  showNotifications,
+  setShowNotifications,
+  setNotifications,
+}) {
 
-  const textColor  = darkMode ? "#e2e8f0" : palette.text;
-  const mutedColor = darkMode ? "#94a3b8" : palette.textMuted;
-  const border     = darkMode ? "#334155" : palette.border;
-  const bgLight    = darkMode ? "#0f172a" : palette.bg;
-  const cardProps  = { darkMode };
+  const textColor =
+    darkMode ? "#e2e8f0" : palette.text;
 
-  const [events, setEvents] = useState([]);
+  const mutedColor =
+    darkMode ? "#94a3b8" : palette.textMuted;
 
-  const [reminderPopup, setReminderPopup] = useState(null);
+  const border =
+    darkMode ? "#334155" : palette.border;
+
+  const bgLight =
+    darkMode ? "#0f172a" : palette.bg;
+
+  const cardProps = { darkMode };
 
   const today = new Date();
 
-  const [currentMonth, setCurrentMonth] = useState(
-    today.getMonth()
-  );
+  const [events, setEvents] = useState([]);
 
-  const [currentYear, setCurrentYear] = useState(
-    today.getFullYear()
-  );
+  const [popupReminder, setPopupReminder] =
+    useState(null);
 
-  const [showModal, setShowModal] = useState(false);
+  const [currentMonth, setCurrentMonth] =
+    useState(today.getMonth());
 
-  const [editingId, setEditingId] = useState(null);
+  const [currentYear, setCurrentYear] =
+    useState(today.getFullYear());
+
+  const [showModal, setShowModal] =
+    useState(false);
 
   const [newEvent, setNewEvent] = useState({
     date: "",
@@ -41,11 +53,11 @@ export default function CalendarPage({ darkMode }) {
     time: "",
   });
 
-  // EVENT TYPES
+  // EVENT COLORS
   const typeColors = {
     appointment: "#f59e0b",
     medicine: "#22c55e",
-    test: "#3b82f6",
+    test: "#ec4899",
     exercise: "#8b5cf6",
   };
 
@@ -66,77 +78,102 @@ export default function CalendarPage({ darkMode }) {
 
   }, [currentMonth, currentYear]);
 
-  // REMINDERS
+  // REMINDER SYSTEM
   useEffect(() => {
 
-    const checkReminders = () => {
+    const now = new Date();
 
-      const now = new Date();
+    const generated = [];
 
-      const todayDate = now.getDate();
+    events.forEach((event) => {
 
-      const currentMonthNow = now.getMonth();
+      if (event.type !== "appointment") return;
 
-      const currentYearNow = now.getFullYear();
+      const eventDate = new Date(
+        event.year,
+        event.month,
+        event.date
+      );
 
-      events.forEach((event) => {
+      const diffTime =
+        eventDate.getTime() - now.getTime();
 
-        if (event.type !== "appointment") return;
+      const diffDays = Math.ceil(
+        diffTime / (1000 * 60 * 60 * 24)
+      );
 
-        const eventDate = new Date(
-          event.year,
-          event.month,
-          event.date
-        );
+      // SHOW IN BELL FROM 7 DAYS BEFORE
+      if (diffDays >= 0 && diffDays <= 7) {
 
-        const reminderDate = new Date(eventDate);
+        generated.push({
 
-        reminderDate.setDate(
-          reminderDate.getDate() - 1
-        );
+          id: event._id,
 
-        const isReminderDay =
-
-          reminderDate.getDate() === todayDate &&
-
-          reminderDate.getMonth() === currentMonthNow &&
-
-          reminderDate.getFullYear() === currentYearNow;
-
-        if (!isReminderDay) return;
-
-        const key = `appointment-reminder-${event._id}`;
-
-        if (localStorage.getItem(key)) return;
-
-        setReminderPopup({
           label: event.label,
+
           date: event.date,
-          month: monthName,
+
+          month: new Date(
+            event.year,
+            event.month
+          ).toLocaleString("default", {
+            month: "short",
+          }),
+
           time: event.time,
+
+          daysLeft: diffDays,
+
         });
 
-        localStorage.setItem(key, "true");
+      }
 
-      });
+      // POPUP ONLY 1 DAY BEFORE
+      if (diffDays === 1) {
 
-    };
+        const popupKey =
+          `popup-${event._id}`;
 
-    checkReminders();
+        if (!localStorage.getItem(popupKey)) {
 
-    const interval = setInterval(
-      checkReminders,
-      60000
-    );
+          setPopupReminder({
 
-    return () => clearInterval(interval);
+            label: event.label,
+
+            date: event.date,
+
+            month: new Date(
+              event.year,
+              event.month
+            ).toLocaleString("default", {
+              month: "short",
+            }),
+
+            time: event.time,
+
+          });
+
+          localStorage.setItem(
+            popupKey,
+            "true"
+          );
+
+        }
+
+      }
+
+    });
+
+    // UPDATE GLOBAL NOTIFICATIONS
+    setNotifications(generated);
 
   }, [events]);
 
   // SAVE EVENT
   const handleSaveEvent = async () => {
 
-    if (!newEvent.date || !newEvent.label) return;
+    if (!newEvent.date || !newEvent.label)
+      return;
 
     const payload = {
 
@@ -148,7 +185,8 @@ export default function CalendarPage({ darkMode }) {
 
       time: newEvent.time,
 
-      color: typeColors[newEvent.type],
+      color:
+        typeColors[newEvent.type],
 
       month: currentMonth,
 
@@ -156,13 +194,15 @@ export default function CalendarPage({ darkMode }) {
 
     };
 
-    const saved = await addCalendarEvent(payload);
+    const saved =
+      await addCalendarEvent(payload);
 
-    setEvents((prev) => [...prev, saved]);
+    setEvents((prev) => [
+      ...prev,
+      saved,
+    ]);
 
     setShowModal(false);
-
-    setEditingId(null);
 
     setNewEvent({
       date: "",
@@ -173,7 +213,7 @@ export default function CalendarPage({ darkMode }) {
 
   };
 
-  // DYNAMIC MONTH
+  // MONTH DATA
   const daysInMonth = new Date(
     currentYear,
     currentMonth + 1,
@@ -193,82 +233,52 @@ export default function CalendarPage({ darkMode }) {
 
   return (
 
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 20,
+        position: "relative",
+      }}
+    >
 
-      {/* REMINDER POPUP */}
-      {reminderPopup && (
+      {/* NOTIFICATION DROPDOWN */}
+      {showNotifications && (
 
         <div
           style={{
-            position: "fixed",
-            top: 20,
+            position: "absolute",
+            top: -10,
             right: 20,
+
             width: 320,
-            background: darkMode ? "#1e293b" : "#fff",
+
+            background: darkMode
+              ? "#1e293b"
+              : "#fff",
+
             borderRadius: 16,
-            padding: 20,
-            boxShadow: "0 8px 32px rgba(0,0,0,0.2)",
+
+            padding: 16,
+
+            boxShadow:
+              "0 8px 32px rgba(0,0,0,0.2)",
+
             zIndex: 999,
-            borderLeft: `5px solid ${palette.amber}`,
           }}
         >
 
           <div
             style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
+              fontWeight: 700,
               marginBottom: 12,
-            }}
-          >
-
-            <div
-              style={{
-                fontWeight: 700,
-                fontSize: 16,
-                color: textColor,
-              }}
-            >
-              📅 Appointment Reminder
-            </div>
-
-            <button
-              onClick={() => setReminderPopup(null)}
-              style={{
-                border: "none",
-                background: "transparent",
-                cursor: "pointer",
-                fontSize: 18,
-                color: mutedColor,
-              }}
-            >
-              ✕
-            </button>
-
-          </div>
-
-          <div
-            style={{
-              fontSize: 15,
-              fontWeight: 600,
               color: textColor,
-              marginBottom: 8,
             }}
           >
-            {reminderPopup.label}
+            Notifications
           </div>
 
-          <div
-            style={{
-              fontSize: 13,
-              color: mutedColor,
-              marginBottom: 6,
-            }}
-          >
-            Tomorrow ({reminderPopup.date} {reminderPopup.month})
-          </div>
-
-          {reminderPopup.time && (
+          {notifications.length === 0 ? (
 
             <div
               style={{
@@ -276,10 +286,157 @@ export default function CalendarPage({ darkMode }) {
                 color: mutedColor,
               }}
             >
-              ⏰ {reminderPopup.time}
+              No reminders
             </div>
 
+          ) : (
+
+            notifications.map((n) => (
+
+              <div
+                key={n.id}
+                style={{
+                  padding: 12,
+                  borderRadius: 12,
+
+                  background: darkMode
+                    ? "#334155"
+                    : "#f8fafc",
+
+                  marginBottom: 10,
+                }}
+              >
+
+                <div
+                  style={{
+                    fontWeight: 600,
+                    marginBottom: 4,
+                    color: textColor,
+                  }}
+                >
+                  📅 {n.label}
+                </div>
+
+                <div
+                  style={{
+                    fontSize: 13,
+                    color: mutedColor,
+                  }}
+                >
+                  {n.daysLeft === 0
+                    ? "Today"
+                    : `In ${n.daysLeft} day(s)`}
+                </div>
+
+                <div
+                  style={{
+                    fontSize: 12,
+                    marginTop: 4,
+                    color: mutedColor,
+                  }}
+                >
+                  {n.date} {n.month}
+
+                  {n.time &&
+                    ` • ${n.time}`}
+                </div>
+
+              </div>
+
+            ))
+
           )}
+
+        </div>
+
+      )}
+
+      {/* POPUP REMINDER */}
+      {popupReminder && (
+
+        <div
+          style={{
+            position: "fixed",
+            bottom: 20,
+            right: 20,
+
+            width: 320,
+
+            background: darkMode
+              ? "#1e293b"
+              : "#fff",
+
+            borderRadius: 16,
+
+            padding: 20,
+
+            boxShadow:
+              "0 8px 32px rgba(0,0,0,0.2)",
+
+            zIndex: 999,
+
+            borderLeft:
+              "5px solid #f59e0b",
+          }}
+        >
+
+          <div
+            style={{
+              fontWeight: 700,
+              marginBottom: 10,
+              color: textColor,
+            }}
+          >
+            📅 Appointment Tomorrow
+          </div>
+
+          <div
+            style={{
+              fontWeight: 600,
+              marginBottom: 6,
+              color: textColor,
+            }}
+          >
+            {popupReminder.label}
+          </div>
+
+          <div
+            style={{
+              fontSize: 13,
+              color: mutedColor,
+            }}
+          >
+            {popupReminder.date}
+            {" "}
+            {popupReminder.month}
+
+            {popupReminder.time &&
+              ` • ${popupReminder.time}`}
+          </div>
+
+          <button
+            onClick={() =>
+              setPopupReminder(null)
+            }
+            style={{
+              marginTop: 14,
+
+              border: "none",
+
+              background:
+                palette.primary,
+
+              color: "#fff",
+
+              padding: "8px 14px",
+
+              borderRadius: 8,
+
+              cursor: "pointer",
+            }}
+          >
+            Dismiss
+          </button>
 
         </div>
 
@@ -291,7 +448,8 @@ export default function CalendarPage({ darkMode }) {
         <div
           style={{
             display: "flex",
-            justifyContent: "space-between",
+            justifyContent:
+              "space-between",
             alignItems: "center",
             marginBottom: 20,
           }}
@@ -303,8 +461,10 @@ export default function CalendarPage({ darkMode }) {
               display: "flex",
               alignItems: "center",
               gap: 12,
+
               fontWeight: 700,
               fontSize: 16,
+
               color: textColor,
             }}
           >
@@ -316,11 +476,15 @@ export default function CalendarPage({ darkMode }) {
 
                   setCurrentMonth(11);
 
-                  setCurrentYear((y) => y - 1);
+                  setCurrentYear(
+                    (y) => y - 1
+                  );
 
                 } else {
 
-                  setCurrentMonth((m) => m - 1);
+                  setCurrentMonth(
+                    (m) => m - 1
+                  );
 
                 }
 
@@ -337,7 +501,9 @@ export default function CalendarPage({ darkMode }) {
             </button>
 
             <div>
-              📅 {monthName} {currentYear}
+              📅 {monthName}
+              {" "}
+              {currentYear}
             </div>
 
             <button
@@ -347,11 +513,15 @@ export default function CalendarPage({ darkMode }) {
 
                   setCurrentMonth(0);
 
-                  setCurrentYear((y) => y + 1);
+                  setCurrentYear(
+                    (y) => y + 1
+                  );
 
                 } else {
 
-                  setCurrentMonth((m) => m + 1);
+                  setCurrentMonth(
+                    (m) => m + 1
+                  );
 
                 }
 
@@ -373,8 +543,6 @@ export default function CalendarPage({ darkMode }) {
           <button
             onClick={() => {
 
-              setEditingId(null);
-
               setNewEvent({
                 date: "",
                 type: "appointment",
@@ -387,12 +555,20 @@ export default function CalendarPage({ darkMode }) {
             }}
             style={{
               padding: "8px 18px",
-              background: palette.primary,
+
+              background:
+                palette.primary,
+
               color: "#fff",
+
               border: "none",
+
               borderRadius: 8,
+
               fontWeight: 600,
+
               cursor: "pointer",
+
               fontSize: 13,
             }}
           >
@@ -405,13 +581,24 @@ export default function CalendarPage({ darkMode }) {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(7, 1fr)",
+            gridTemplateColumns:
+              "repeat(7, 1fr)",
+
             gap: 6,
+
             marginBottom: 6,
           }}
         >
 
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+          {[
+            "Sun",
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+          ].map((d) => (
 
             <div
               key={d}
@@ -434,25 +621,34 @@ export default function CalendarPage({ darkMode }) {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(7, 1fr)",
+            gridTemplateColumns:
+              "repeat(7, 1fr)",
+
             gap: 6,
           }}
         >
 
-          {Array.from({ length: offset }).map((_, i) => (
+          {Array.from({
+            length: offset,
+          }).map((_, i) => (
             <div key={`e${i}`} />
           ))}
 
           {days.map((d) => {
 
-            const evts = events.filter((e) => e.date === d);
+            const evts = events.filter(
+              (e) => e.date === d
+            );
 
-            const hasEvent = evts.length > 0;
+            const hasEvent =
+              evts.length > 0;
 
             const isToday =
               d === today.getDate() &&
-              currentMonth === today.getMonth() &&
-              currentYear === today.getFullYear();
+              currentMonth ===
+                today.getMonth() &&
+              currentYear ===
+                today.getFullYear();
 
             return (
 
@@ -461,12 +657,12 @@ export default function CalendarPage({ darkMode }) {
 
                 onClick={() => {
 
-                  setNewEvent((prev) => ({
-                    ...prev,
-                    date: d,
-                  }));
-
-                  setEditingId(null);
+                  setNewEvent(
+                    (prev) => ({
+                      ...prev,
+                      date: d,
+                    })
+                  );
 
                   setShowModal(true);
 
@@ -474,8 +670,11 @@ export default function CalendarPage({ darkMode }) {
 
                 style={{
                   textAlign: "center",
+
                   padding: "8px 4px",
+
                   borderRadius: 8,
+
                   fontSize: 13,
 
                   fontWeight:
@@ -486,7 +685,8 @@ export default function CalendarPage({ darkMode }) {
                   background: hasEvent
                     ? evts[0].color + "20"
                     : isToday
-                      ? palette.primary + "15"
+                      ? palette.primary +
+                        "15"
                       : "transparent",
 
                   border: hasEvent
@@ -503,8 +703,6 @@ export default function CalendarPage({ darkMode }) {
 
                   cursor: "pointer",
 
-                  position: "relative",
-
                   minHeight: 40,
                 }}
               >
@@ -517,23 +715,26 @@ export default function CalendarPage({ darkMode }) {
                     style={{
                       fontSize: 7,
                       marginTop: 2,
-                      lineHeight: 1,
                     }}
                   >
 
-                    {evts.map((evt, idx) => (
+                    {evts.map(
+                      (evt, idx) => (
 
-                      <span
-                        key={idx}
-                        style={{
-                          color: evt.color,
-                          marginRight: 2,
-                        }}
-                      >
-                        ●
-                      </span>
+                        <span
+                          key={idx}
+                          style={{
+                            color:
+                              evt.color,
 
-                    ))}
+                            marginRight: 2,
+                          }}
+                        >
+                          ●
+                        </span>
+
+                      )
+                    )}
 
                   </div>
 
@@ -573,20 +774,33 @@ export default function CalendarPage({ darkMode }) {
 
           {events
             .slice()
-            .sort((a, b) => a.date - b.date)
+            .sort(
+              (a, b) =>
+                a.date - b.date
+            )
             .map((e, i) => (
 
               <div
                 key={i}
                 style={{
                   display: "flex",
-                  justifyContent: "space-between",
+
+                  justifyContent:
+                    "space-between",
+
                   alignItems: "center",
+
                   gap: 14,
+
                   padding: 14,
-                  background: e.color + "10",
+
+                  background:
+                    e.color + "10",
+
                   borderRadius: 10,
-                  borderLeft: `3px solid ${e.color}`,
+
+                  borderLeft:
+                    `3px solid ${e.color}`,
                 }}
               >
 
@@ -606,7 +820,9 @@ export default function CalendarPage({ darkMode }) {
                       minWidth: 90,
                     }}
                   >
-                    {monthName} {e.date}
+                    {monthName}
+                    {" "}
+                    {e.date}
                   </div>
 
                   <div>
@@ -643,26 +859,65 @@ export default function CalendarPage({ darkMode }) {
 
                 </div>
 
-                {/* DELETE */}
-                <button
-                  onClick={async () => {
+{/* ACTIONS */}
+<div
+  style={{
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+  }}
+>
 
-                    await deleteCalendarEvent(e._id);
+  {/* EDIT */}
+  <button
+    onClick={() => {
 
-                    setEvents((prev) =>
-                      prev.filter((x) => x._id !== e._id)
-                    );
+      setNewEvent({
+        date: e.date,
+        type: e.type,
+        label: e.label,
+        time: e.time || "",
+      });
 
-                  }}
-                  style={{
-                    border: "none",
-                    background: "transparent",
-                    cursor: "pointer",
-                    fontSize: 18,
-                  }}
-                >
-                  🗑
-                </button>
+      setShowModal(true);
+
+    }}
+    style={{
+      border: "none",
+      background: "transparent",
+      cursor: "pointer",
+      fontSize: 18,
+    }}
+  >
+    ✏️
+  </button>
+
+  {/* DELETE */}
+  <button
+    onClick={async () => {
+
+      await deleteCalendarEvent(
+        e._id
+      );
+
+      setEvents((prev) =>
+        prev.filter(
+          (x) => x._id !== e._id
+        )
+      );
+
+    }}
+    style={{
+      border: "none",
+      background: "transparent",
+      cursor: "pointer",
+      fontSize: 18,
+    }}
+  >
+    🗑
+  </button>
+
+</div>
 
               </div>
 
@@ -672,28 +927,42 @@ export default function CalendarPage({ darkMode }) {
 
       </Card>
 
-      {/* MODAL */}
+      {/* ADD EVENT MODAL */}
       {showModal && (
 
         <div
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0,0,0,0.5)",
+
+            background:
+              "rgba(0,0,0,0.5)",
+
             display: "flex",
+
             alignItems: "center",
-            justifyContent: "center",
+
+            justifyContent:
+              "center",
+
             zIndex: 200,
           }}
         >
 
           <div
             style={{
-              background: darkMode ? "#1e293b" : "#fff",
+              background: darkMode
+                ? "#1e293b"
+                : "#fff",
+
               borderRadius: 16,
+
               padding: 28,
+
               width: 360,
-              boxShadow: "0 8px 32px rgba(0,0,0,0.2)",
+
+              boxShadow:
+                "0 8px 32px rgba(0,0,0,0.2)",
             }}
           >
 
@@ -709,7 +978,11 @@ export default function CalendarPage({ darkMode }) {
             </div>
 
             {/* DAY */}
-            <div style={{ marginBottom: 14 }}>
+            <div
+              style={{
+                marginBottom: 14,
+              }}
+            >
 
               <div
                 style={{
@@ -724,27 +997,45 @@ export default function CalendarPage({ darkMode }) {
               <input
                 value={newEvent.date}
                 onChange={(e) =>
-                  setNewEvent((p) => ({
-                    ...p,
-                    date: e.target.value,
-                  }))
+                  setNewEvent(
+                    (p) => ({
+                      ...p,
+                      date:
+                        e.target.value,
+                    })
+                  )
                 }
                 style={{
                   width: "100%",
-                  padding: "8px 12px",
+
+                  padding:
+                    "8px 12px",
+
                   borderRadius: 8,
-                  border: `1px solid ${border}`,
-                  background: bgLight,
+
+                  border:
+                    `1px solid ${border}`,
+
+                  background:
+                    bgLight,
+
                   color: textColor,
+
                   fontSize: 13,
-                  boxSizing: "border-box",
+
+                  boxSizing:
+                    "border-box",
                 }}
               />
 
             </div>
 
             {/* LABEL */}
-            <div style={{ marginBottom: 14 }}>
+            <div
+              style={{
+                marginBottom: 14,
+              }}
+            >
 
               <div
                 style={{
@@ -759,27 +1050,45 @@ export default function CalendarPage({ darkMode }) {
               <input
                 value={newEvent.label}
                 onChange={(e) =>
-                  setNewEvent((p) => ({
-                    ...p,
-                    label: e.target.value,
-                  }))
+                  setNewEvent(
+                    (p) => ({
+                      ...p,
+                      label:
+                        e.target.value,
+                    })
+                  )
                 }
                 style={{
                   width: "100%",
-                  padding: "8px 12px",
+
+                  padding:
+                    "8px 12px",
+
                   borderRadius: 8,
-                  border: `1px solid ${border}`,
-                  background: bgLight,
+
+                  border:
+                    `1px solid ${border}`,
+
+                  background:
+                    bgLight,
+
                   color: textColor,
+
                   fontSize: 13,
-                  boxSizing: "border-box",
+
+                  boxSizing:
+                    "border-box",
                 }}
               />
 
             </div>
 
             {/* TIME */}
-            <div style={{ marginBottom: 14 }}>
+            <div
+              style={{
+                marginBottom: 14,
+              }}
+            >
 
               <div
                 style={{
@@ -795,27 +1104,45 @@ export default function CalendarPage({ darkMode }) {
                 type="time"
                 value={newEvent.time}
                 onChange={(e) =>
-                  setNewEvent((p) => ({
-                    ...p,
-                    time: e.target.value,
-                  }))
+                  setNewEvent(
+                    (p) => ({
+                      ...p,
+                      time:
+                        e.target.value,
+                    })
+                  )
                 }
                 style={{
                   width: "100%",
-                  padding: "8px 12px",
+
+                  padding:
+                    "8px 12px",
+
                   borderRadius: 8,
-                  border: `1px solid ${border}`,
-                  background: bgLight,
+
+                  border:
+                    `1px solid ${border}`,
+
+                  background:
+                    bgLight,
+
                   color: textColor,
+
                   fontSize: 13,
-                  boxSizing: "border-box",
+
+                  boxSizing:
+                    "border-box",
                 }}
               />
 
             </div>
 
             {/* TYPE */}
-            <div style={{ marginBottom: 20 }}>
+            <div
+              style={{
+                marginBottom: 20,
+              }}
+            >
 
               <div
                 style={{
@@ -830,25 +1157,42 @@ export default function CalendarPage({ darkMode }) {
               <select
                 value={newEvent.type}
                 onChange={(e) =>
-                  setNewEvent((p) => ({
-                    ...p,
-                    type: e.target.value,
-                  }))
+                  setNewEvent(
+                    (p) => ({
+                      ...p,
+                      type:
+                        e.target.value,
+                    })
+                  )
                 }
                 style={{
                   width: "100%",
-                  padding: "8px 12px",
+
+                  padding:
+                    "8px 12px",
+
                   borderRadius: 8,
-                  border: `1px solid ${border}`,
-                  background: bgLight,
+
+                  border:
+                    `1px solid ${border}`,
+
+                  background:
+                    bgLight,
+
                   color: textColor,
+
                   fontSize: 13,
                 }}
               >
 
-                {Object.keys(typeColors).map((t) => (
+                {Object.keys(
+                  typeColors
+                ).map((t) => (
 
-                  <option key={t} value={t}>
+                  <option
+                    key={t}
+                    value={t}
+                  >
                     {t}
                   </option>
 
@@ -859,19 +1203,36 @@ export default function CalendarPage({ darkMode }) {
             </div>
 
             {/* BUTTONS */}
-            <div style={{ display: "flex", gap: 10 }}>
+            <div
+              style={{
+                display: "flex",
+                gap: 10,
+              }}
+            >
 
               <button
-                onClick={handleSaveEvent}
+                onClick={
+                  handleSaveEvent
+                }
                 style={{
                   flex: 1,
-                  padding: "10px 0",
-                  background: palette.primary,
+
+                  padding:
+                    "10px 0",
+
+                  background:
+                    palette.primary,
+
                   color: "#fff",
+
                   border: "none",
+
                   borderRadius: 8,
+
                   fontWeight: 600,
+
                   cursor: "pointer",
+
                   fontSize: 14,
                 }}
               >
@@ -879,20 +1240,28 @@ export default function CalendarPage({ darkMode }) {
               </button>
 
               <button
-                onClick={() => {
-
-                  setShowModal(false);
-
-                }}
+                onClick={() =>
+                  setShowModal(false)
+                }
                 style={{
                   flex: 1,
-                  padding: "10px 0",
-                  background: border,
+
+                  padding:
+                    "10px 0",
+
+                  background:
+                    border,
+
                   color: textColor,
+
                   border: "none",
+
                   borderRadius: 8,
+
                   fontWeight: 600,
+
                   cursor: "pointer",
+
                   fontSize: 14,
                 }}
               >
@@ -908,6 +1277,5 @@ export default function CalendarPage({ darkMode }) {
       )}
 
     </div>
-
   );
 }
