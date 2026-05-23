@@ -1,166 +1,122 @@
 const express = require("express");
 const router = express.Router();
-
 const multer = require("multer");
 const fs = require("fs");
+const jwt = require("jsonwebtoken");
+
+const Report = require("../models/Report");
 
 const { GoogleGenerativeAI } = require("@google/generative-ai");
-
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
+// ─── AUTH ─────────────────────────────
+const auth = (req, res, next) => {
+  const header = req.headers.authorization;
+  if (!header?.startsWith("Bearer "))
+    return res.status(401).json({ error: "No token" });
 
-// ─── STORAGE ─────────────────────────────────────────────
+  try {
+    const payload = jwt.verify(header.split(" ")[1], "supersecretkey");
+    req.userId = payload.userId;
+    next();
+  } catch {
+    return res.status(401).json({ error: "Invalid token" });
+  }
+};
+
+// ─── MULTER ─────────────────────────────
 const storage = multer.diskStorage({
-
-    destination: function (req, file, cb) {
-        cb(null, "uploads/");
-    },
-
-    filename: function (req, file, cb) {
-        cb(null, Date.now() + "-" + file.originalname);
-    },
-
+  destination: (req, file, cb) => cb(null, "uploads/"),
+  filename: (req, file, cb) =>
+    cb(null, Date.now() + "-" + file.originalname),
 });
 
 const upload = multer({ storage });
 
+/* ─────────────────────────────────────────────
+   GET ALL REPORTS (Dashboard)
+──────────────────────────────────────────── */
+router.get("/", auth, async (req, res) => {
+  try {
+    const reports = await Report.find({ userId: req.userId }).sort({
+      createdAt: -1,
+    });
 
-// ─── ROUTE ───────────────────────────────────────────────
-router.post(
-    "/analyze",
-    upload.single("file"),
+    res.json(reports);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
-    async (req, res) => {
+/* ─────────────────────────────────────────────
+   UPLOAD ONLY (NO AI HERE)
+──────────────────────────────────────────── */
+router.post("/upload", auth, upload.single("file"), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ message: "No file" });
 
-        try {
+    const saved = await Report.create({
+      userId: req.userId,
+      filePath: req.file.path,
+      fileName: req.body.name || req.file.originalname,
+      mimeType: req.file.mimetype,
+    });
 
-            if (!req.file) {
-                return res.status(400).json({
-                    message: "No file uploaded",
-                });
-            }
+    res.json(saved);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
-            const imagePath = req.file.path;
+/* ─────────────────────────────────────────────
+   AI ANALYSIS (DO NOT SAVE ANYTHING HERE)
+──────────────────────────────────────────── */
+router.post("/analyze", auth, async (req, res) => {
+  try {
+    const { filePath, mimeType } = req.body;
 
-            // READ IMAGE
-            const imageData = fs.readFileSync(imagePath);
+    const imageData = fs.readFileSync(filePath);
 
-            // GEMINI MODEL
-            const model = genAI.getGenerativeModel({
-                model: "gemini-2.5-flash",
-            });
+    const model = genAI.getGenerativeModel({
+      model: "gemini-2.5-flash",
+    });
 
-            // PROMPT
-            const prompt = `
-You are an expert medical blood report analyzer.
-
-Analyze the uploaded CBC blood report carefully.
-
-IMPORTANT RULES:
-- Return ONLY raw JSON
-- Do NOT use markdown
-- Do NOT use \`\`\`json
-- Do NOT explain anything
-- Do NOT add extra text
-
-Return format:
-
+    const prompt = `
+Return ONLY JSON:
 {
   "summary": "",
-
-  "parameters": [
-    {
-      "name": "Hemoglobin",
-      "patient": 11.2,
-      "min": 13,
-      "max": 17,
-      "unit": "g/dL",
-      "status": "low"
-    }
-  ],
-
-  "alerts": [
-    {
-      "label": "Low Hemoglobin",
-      "tips": [
-        "Increase iron rich foods",
-        "Drink more water",
-        "Consult doctor if symptoms continue"
-      ],
-      "severity": "high"
-    }
-  ]
+  "riskLevel": "Low",
+  "possibleConditions": [],
+  "alerts": [],
+  "parameters": []
 }
-
-GENERAL CBC NORMAL RANGES:
-
-Hemoglobin: 13-17 g/dL
-RBC: 4.5-5.9 million/uL
-WBC: 4000-11000 /uL
-Platelets: 150000-450000 /uL
-Hematocrit: 40-50%
-MCV: 80-100 fL
-MCH: 27-33 pg
-MCHC: 32-36 g/dL
-Neutrophils: 40-70%
-Lymphocytes: 20-40%
-Monocytes: 2-8%
-Eosinophils: 1-4%
-Basophils: 0-1%
-
-If any parameter is missing in report, skip it.
-
-Detect:
-- low
-- high
-- normal
-
-based on normal ranges.
 `;
 
-            // GEMINI REQUEST
-            const result = await model.generateContent([
-                prompt,
+    const result = await model.generateContent([
+      prompt,
+      {
+        inlineData: {
+          mimeType,
+          data: imageData.toString("base64"),
+        },
+      },
+    ]);
 
-                {
-                    inlineData: {
-                        mimeType: req.file.mimetype,
-                        data: imageData.toString("base64"),
-                    },
-                },
-            ]);
+    let text = result.response.text();
+    text = text.replace(/```json|```/g, "").trim();
 
-            // RESPONSE
-            const text = result.response.text();
+    const parsed = JSON.parse(text);
 
-            console.log("RAW GEMINI RESPONSE:");
-            console.log(text);
+    // ❌ DO NOT SAVE TO DB
+    fs.unlinkSync(filePath);
 
-            // CLEAN RESPONSE
-            const cleanText = text
-                .replace(/```json/g, "")
-                .replace(/```/g, "")
-                .trim();
-
-            // PARSE JSON
-            const parsedData = JSON.parse(cleanText);
-
-            // DELETE IMAGE AFTER PROCESS
-            fs.unlinkSync(imagePath);
-
-            // SEND RESPONSE
-            res.json(parsedData);
-
-        } catch (error) {
-
-            console.log(error);
-
-            res.status(500).json({
-                message: "Error analyzing report",
-                error: error.message,
-            });
-        }
-    }
-);
+    res.json({
+      analysis: parsed,
+    });
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ error: err.message });
+  }
+});
 
 module.exports = router;

@@ -112,7 +112,6 @@ const withUser = (fields) =>
 const Expense       = mongoose.model("Expense",       withUser({ amount: Number, category: String, reason: String, date: String }));
 const DoctorVisit   = mongoose.model("DoctorVisit",   withUser({ date: String, doctor: String, hospital: String, reason: String, contact: String, notes: String }));
 const CalendarEvent = mongoose.model("CalendarEvent", withUser({ date: Number, month: Number, year: Number, type: String, label: String, color: String }));
-const Report        = mongoose.model("Report",        withUser({ name: String, patient: Number, min: Number, max: Number, unit: String, date: String }));
 const UserProfile = mongoose.model(
   "UserProfile",
   withUser({
@@ -153,10 +152,7 @@ app.post  ("/api/calendar",     auth, wrap(async (req, res) => { res.status(201)
 app.delete("/api/calendar/:id", auth, wrap(async (req, res) => { await CalendarEvent.findOneAndDelete({ _id: req.params.id, userId: req.userId }); res.json({ success: true }); }));
 
 // ─── REPORTS ─────────────────────────────────────────────────────────────────
-app.get   ("/api/reports",     auth, wrap(async (req, res) => { res.json(await Report.find({ userId: req.userId }).sort({ createdAt: -1 })); }));
-app.post  ("/api/reports",     auth, wrap(async (req, res) => { res.status(201).json(await Report.create({ ...req.body, userId: req.userId })); }));
-app.delete("/api/reports/:id", auth, wrap(async (req, res) => { await Report.findOneAndDelete({ _id: req.params.id, userId: req.userId }); res.json({ success: true }); }));
-
+app.use("/api/report", reportAnalysisRoutes);
 // ─── USER PROFILE ─────────────────────────────────────────────────────────────
 // ─── USER PROFILE ─────────────────────────────────────────────
 
