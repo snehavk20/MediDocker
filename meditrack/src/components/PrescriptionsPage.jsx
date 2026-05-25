@@ -1,32 +1,50 @@
 import { palette } from "../data/constants.js";
 import { useEffect, useState } from "react";
 import axios from "axios";
+
 import {
   Upload,
   FileText,
   Sparkles,
   Eye,
   Pill,
+  Pencil,
+  Trash2,
+  Save,
+  X,
 } from "lucide-react";
 
 export default function PrescriptionsPage({ darkMode }) {
+
   const cardBg = darkMode ? "#111827" : "#ffffff";
   const textColor = darkMode ? "#f1f5f9" : "#0f172a";
   const mutedColor = darkMode ? "#94a3b8" : "#64748b";
   const border = darkMode ? "#1e293b" : "#e2e8f0";
 
   const [file, setFile] = useState(null);
+
   const [name, setName] = useState("");
+
   const [medicines, setMedicines] = useState([]);
+
   const [loading, setLoading] = useState(false);
 
   const [list, setList] = useState([]);
+
   const [selectedImage, setSelectedImage] = useState(null);
+
+  // NEW STATES
+  const [editingId, setEditingId] = useState(null);
+
+  const [editName, setEditName] = useState("");
 
   const token = localStorage.getItem("token");
 
+  // FETCH PRESCRIPTIONS
   const fetchPrescriptions = async () => {
+
     try {
+
       const res = await axios.get(
         "http://localhost:5000/api/prescription",
         {
@@ -37,26 +55,40 @@ export default function PrescriptionsPage({ darkMode }) {
       );
 
       setList(res.data);
+
     } catch (err) {
+
       console.log(err);
+
     }
+
   };
 
   useEffect(() => {
+
     fetchPrescriptions();
+
   }, []);
 
+  // UPLOAD
   const handleUpload = async () => {
+
     if (!file || !name) {
+
       alert("Please select file and enter name");
+
       return;
+
     }
 
     const formData = new FormData();
+
     formData.append("file", file);
+
     formData.append("name", name);
 
     try {
+
       await axios.post(
         "http://localhost:5000/api/prescription/upload",
         formData,
@@ -68,17 +100,26 @@ export default function PrescriptionsPage({ darkMode }) {
       );
 
       setFile(null);
+
       setName("");
 
       fetchPrescriptions();
+
     } catch (err) {
+
       console.log(err);
+
       alert("Upload failed");
+
     }
+
   };
 
+  // SIMPLIFY
   const handleSimplify = async (id) => {
+
     try {
+
       setLoading(true);
 
       const res = await axios.post(
@@ -98,14 +139,95 @@ export default function PrescriptionsPage({ darkMode }) {
       const parsed = JSON.parse(raw);
 
       setMedicines(parsed);
+
       setLoading(false);
+
     } catch (err) {
+
       console.log(err);
+
       setLoading(false);
+
       alert("Simplify failed");
+
     }
+
   };
 
+  // DELETE
+  const handleDelete = async (id) => {
+
+    const confirmDelete = window.confirm(
+      "Delete this prescription?"
+    );
+
+    if (!confirmDelete) return;
+
+    try {
+
+      await axios.delete(
+        `http://localhost:5000/api/prescription/${id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      fetchPrescriptions();
+
+    } catch (err) {
+
+      console.log(err);
+
+      alert("Delete failed");
+
+    }
+
+  };
+
+  // EDIT SAVE
+  const handleEditSave = async (id) => {
+
+    if (!editName.trim()) {
+
+      alert("Prescription name required");
+
+      return;
+
+    }
+
+    try {
+
+      await axios.put(
+        `http://localhost:5000/api/prescription/${id}`,
+        {
+          name: editName,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setEditingId(null);
+
+      setEditName("");
+
+      fetchPrescriptions();
+
+    } catch (err) {
+
+      console.log(err);
+
+      alert("Update failed");
+
+    }
+
+  };
+
+  // BUTTON STYLE
   const buttonStyle = {
     border: "none",
     borderRadius: 10,
@@ -117,6 +239,7 @@ export default function PrescriptionsPage({ darkMode }) {
   };
 
   return (
+
     <div
       style={{
         display: "flex",
@@ -125,8 +248,10 @@ export default function PrescriptionsPage({ darkMode }) {
         paddingBottom: 20,
       }}
     >
+
       {/* HEADER */}
       <div>
+
         <h1
           style={{
             color: textColor,
@@ -146,6 +271,7 @@ export default function PrescriptionsPage({ darkMode }) {
         >
           Upload and simplify prescriptions
         </p>
+
       </div>
 
       {/* UPLOAD SECTION */}
@@ -157,6 +283,7 @@ export default function PrescriptionsPage({ darkMode }) {
           padding: 24,
         }}
       >
+
         <div
           style={{
             display: "flex",
@@ -165,12 +292,14 @@ export default function PrescriptionsPage({ darkMode }) {
             marginBottom: 20,
           }}
         >
+
           <div
             style={{
               width: 40,
               height: 40,
               borderRadius: 12,
-              background: "linear-gradient(135deg,#2563eb,#06b6d4)",
+              background:
+                "linear-gradient(135deg,#2563eb,#06b6d4)",
               display: "flex",
               justifyContent: "center",
               alignItems: "center",
@@ -180,6 +309,7 @@ export default function PrescriptionsPage({ darkMode }) {
           </div>
 
           <div>
+
             <div
               style={{
                 color: textColor,
@@ -198,7 +328,9 @@ export default function PrescriptionsPage({ darkMode }) {
             >
               Add prescription image for medicine extraction
             </div>
+
           </div>
+
         </div>
 
         <input
@@ -227,6 +359,7 @@ export default function PrescriptionsPage({ darkMode }) {
             flexWrap: "wrap",
           }}
         >
+
           {/* FILE BUTTON */}
           <label
             style={{
@@ -239,12 +372,17 @@ export default function PrescriptionsPage({ darkMode }) {
               fontWeight: 500,
             }}
           >
+
             Choose File
+
             <input
               type="file"
               hidden
-              onChange={(e) => setFile(e.target.files[0])}
+              onChange={(e) =>
+                setFile(e.target.files[0])
+              }
             />
+
           </label>
 
           {/* UPLOAD BUTTON */}
@@ -260,6 +398,7 @@ export default function PrescriptionsPage({ darkMode }) {
           </button>
 
           {file && (
+
             <span
               style={{
                 color: mutedColor,
@@ -268,8 +407,11 @@ export default function PrescriptionsPage({ darkMode }) {
             >
               {file.name}
             </span>
+
           )}
+
         </div>
+
       </div>
 
       {/* PRESCRIPTION LIST */}
@@ -281,6 +423,7 @@ export default function PrescriptionsPage({ darkMode }) {
           padding: 24,
         }}
       >
+
         <div
           style={{
             display: "flex",
@@ -289,6 +432,7 @@ export default function PrescriptionsPage({ darkMode }) {
             marginBottom: 18,
           }}
         >
+
           <FileText size={20} color="#06b6d4" />
 
           <div
@@ -300,6 +444,7 @@ export default function PrescriptionsPage({ darkMode }) {
           >
             My Prescriptions
           </div>
+
         </div>
 
         <div
@@ -309,16 +454,20 @@ export default function PrescriptionsPage({ darkMode }) {
             gap: 14,
           }}
         >
+
           {list.map((p) => (
+
             <div
               key={p._id}
               style={{
                 padding: 18,
                 borderRadius: 16,
                 border: `1px solid ${border}`,
-                background: darkMode ? "#0f172a" : "#f8fafc",
+                background:
+                  darkMode ? "#0f172a" : "#f8fafc",
               }}
             >
+
               <div
                 style={{
                   display: "flex",
@@ -326,6 +475,7 @@ export default function PrescriptionsPage({ darkMode }) {
                   gap: 10,
                 }}
               >
+
                 <div
                   style={{
                     width: 38,
@@ -342,15 +492,41 @@ export default function PrescriptionsPage({ darkMode }) {
                 </div>
 
                 <div>
-                  <div
-                    style={{
-                      color: textColor,
-                      fontWeight: 700,
-                      fontSize: 16,
-                    }}
-                  >
-                    {p.name}
-                  </div>
+
+                  {editingId === p._id ? (
+
+                    <input
+                      value={editName}
+                      onChange={(e) =>
+                        setEditName(e.target.value)
+                      }
+                      style={{
+                        padding: 8,
+                        borderRadius: 8,
+                        border: `1px solid ${border}`,
+                        background:
+                          darkMode
+                            ? "#1e293b"
+                            : "#fff",
+                        color: textColor,
+                        outline: "none",
+                        fontSize: 14,
+                      }}
+                    />
+
+                  ) : (
+
+                    <div
+                      style={{
+                        color: textColor,
+                        fontWeight: 700,
+                        fontSize: 16,
+                      }}
+                    >
+                      {p.name}
+                    </div>
+
+                  )}
 
                   <div
                     style={{
@@ -360,18 +536,26 @@ export default function PrescriptionsPage({ darkMode }) {
                   >
                     Prescription Record
                   </div>
+
                 </div>
+
               </div>
 
+              {/* BUTTONS */}
               <div
                 style={{
                   display: "flex",
                   gap: 10,
                   marginTop: 16,
+                  flexWrap: "wrap",
                 }}
               >
+
+                {/* VIEW */}
                 <button
-                  onClick={() => setSelectedImage(p.imageUrl)}
+                  onClick={() =>
+                    setSelectedImage(p.imageUrl)
+                  }
                   style={{
                     ...buttonStyle,
                     background:
@@ -385,8 +569,11 @@ export default function PrescriptionsPage({ darkMode }) {
                   View
                 </button>
 
+                {/* SIMPLIFY */}
                 <button
-                  onClick={() => handleSimplify(p._id)}
+                  onClick={() =>
+                    handleSimplify(p._id)
+                  }
                   style={{
                     ...buttonStyle,
                     background:
@@ -399,14 +586,106 @@ export default function PrescriptionsPage({ darkMode }) {
                   <Sparkles size={15} />
                   Simplify
                 </button>
+
+                {/* EDIT */}
+                {editingId === p._id ? (
+
+                  <>
+                    <button
+                      onClick={() =>
+                        handleEditSave(p._id)
+                      }
+                      style={{
+                        ...buttonStyle,
+                        background:
+                          "linear-gradient(135deg,#16a34a,#22c55e)",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 6,
+                      }}
+                    >
+                      <Save size={15} />
+                      Save
+                    </button>
+
+                    <button
+                      onClick={() => {
+
+                        setEditingId(null);
+
+                        setEditName("");
+
+                      }}
+                      style={{
+                        ...buttonStyle,
+                        background:
+                          "linear-gradient(135deg,#64748b,#475569)",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 6,
+                      }}
+                    >
+                      <X size={15} />
+                      Cancel
+                    </button>
+                  </>
+
+                ) : (
+
+                  <button
+                    onClick={() => {
+
+                      setEditingId(p._id);
+
+                      setEditName(p.name);
+
+                    }}
+                    style={{
+                      ...buttonStyle,
+                      background:
+                        "linear-gradient(135deg,#f59e0b,#f97316)",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                    }}
+                  >
+                    <Pencil size={15} />
+                    Edit
+                  </button>
+
+                )}
+
+                {/* DELETE */}
+                <button
+                  onClick={() =>
+                    handleDelete(p._id)
+                  }
+                  style={{
+                    ...buttonStyle,
+                    background:
+                      "linear-gradient(135deg,#ef4444,#dc2626)",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                  }}
+                >
+                  <Trash2 size={15} />
+                  Delete
+                </button>
+
               </div>
+
             </div>
+
           ))}
+
         </div>
+
       </div>
 
       {/* LOADING */}
       {loading && (
+
         <div
           style={{
             background: cardBg,
@@ -420,10 +699,12 @@ export default function PrescriptionsPage({ darkMode }) {
         >
           Analyzing Prescription...
         </div>
+
       )}
 
       {/* TABLE */}
       {medicines.length > 0 && (
+
         <div
           style={{
             background: cardBg,
@@ -432,6 +713,7 @@ export default function PrescriptionsPage({ darkMode }) {
             padding: 24,
           }}
         >
+
           <div
             style={{
               color: textColor,
@@ -444,18 +726,25 @@ export default function PrescriptionsPage({ darkMode }) {
           </div>
 
           <div style={{ overflowX: "auto" }}>
+
             <table
               style={{
                 width: "100%",
                 borderCollapse: "collapse",
               }}
             >
+
               <thead>
+
                 <tr
                   style={{
-                    background: darkMode ? "#0f172a" : "#f1f5f9",
+                    background:
+                      darkMode
+                        ? "#0f172a"
+                        : "#f1f5f9",
                   }}
                 >
+
                   <th
                     style={{
                       padding: 14,
@@ -485,17 +774,23 @@ export default function PrescriptionsPage({ darkMode }) {
                   >
                     Category
                   </th>
+
                 </tr>
+
               </thead>
 
               <tbody>
+
                 {medicines.map((m, i) => (
+
                   <tr
                     key={i}
                     style={{
-                      borderBottom: `1px solid ${border}`,
+                      borderBottom:
+                        `1px solid ${border}`,
                     }}
                   >
+
                     <td
                       style={{
                         padding: 14,
@@ -522,18 +817,28 @@ export default function PrescriptionsPage({ darkMode }) {
                     >
                       {m.Category}
                     </td>
+
                   </tr>
+
                 ))}
+
               </tbody>
+
             </table>
+
           </div>
+
         </div>
+
       )}
 
       {/* IMAGE MODAL */}
       {selectedImage && (
+
         <div
-          onClick={() => setSelectedImage(null)}
+          onClick={() =>
+            setSelectedImage(null)
+          }
           style={{
             position: "fixed",
             inset: 0,
@@ -544,6 +849,7 @@ export default function PrescriptionsPage({ darkMode }) {
             zIndex: 999,
           }}
         >
+
           <img
             src={`http://localhost:5000/${selectedImage}`}
             alt=""
@@ -553,8 +859,12 @@ export default function PrescriptionsPage({ darkMode }) {
               borderRadius: 14,
             }}
           />
+
         </div>
+
       )}
+
     </div>
+
   );
 }

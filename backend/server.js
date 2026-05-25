@@ -129,17 +129,151 @@ const UserProfile = mongoose.model(
 );
 
 // ─── EXPENSES ────────────────────────────────────────────────────────────────
-app.get   ("/api/expenses",     auth, wrap(async (req, res) => { res.json(await Expense.find({ userId: req.userId }).sort({ date: -1 })); }));
-app.post  ("/api/expenses",     auth, wrap(async (req, res) => { res.status(201).json(await Expense.create({ ...req.body, userId: req.userId })); }));
-app.delete("/api/expenses/:id", auth, wrap(async (req, res) => { await Expense.findOneAndDelete({ _id: req.params.id, userId: req.userId }); res.json({ success: true }); }));
+// ─── EXPENSES ────────────────────────────────────────────────────────────────
 
+app.get(
+  "/api/expenses",
+  auth,
+  wrap(async (req, res) => {
+
+    const data = await Expense.find({
+      userId: req.userId,
+    }).sort({ date: -1 });
+
+    res.json(data);
+
+  })
+);
+
+app.post(
+  "/api/expenses",
+  auth,
+  wrap(async (req, res) => {
+
+    const saved = await Expense.create({
+      ...req.body,
+      userId: req.userId,
+    });
+
+    res.status(201).json(saved);
+
+  })
+);
+
+app.put(
+  "/api/expenses/:id",
+  auth,
+  wrap(async (req, res) => {
+
+    const updated = await Expense.findOneAndUpdate(
+
+      {
+        _id: req.params.id,
+        userId: req.userId,
+      },
+
+      req.body,
+
+      {
+        new: true,
+      }
+    );
+
+    res.json(updated);
+
+  })
+);
+
+app.delete(
+  "/api/expenses/:id",
+  auth,
+  wrap(async (req, res) => {
+
+    await Expense.findOneAndDelete({
+
+      _id: req.params.id,
+      userId: req.userId,
+    });
+
+    res.json({
+      success: true,
+    });
+
+  })
+);
 // ─── PRESCRIPTIONS ───────────────────────────────────────────────────────────
 app.use("/api/prescription", prescriptionRoutes);
 // ─── DOCTOR VISITS ───────────────────────────────────────────────────────────
-app.get   ("/api/doctors",     auth, wrap(async (req, res) => { res.json(await DoctorVisit.find({ userId: req.userId }).sort({ date: -1 })); }));
-app.post  ("/api/doctors",     auth, wrap(async (req, res) => { res.status(201).json(await DoctorVisit.create({ ...req.body, userId: req.userId })); }));
-app.delete("/api/doctors/:id", auth, wrap(async (req, res) => { await DoctorVisit.findOneAndDelete({ _id: req.params.id, userId: req.userId }); res.json({ success: true }); }));
+app.get(
+  "/api/doctors",
+  auth,
+  wrap(async (req, res) => {
 
+    const visits = await DoctorVisit.find({
+      userId: req.userId,
+    }).sort({ date: -1 });
+
+    res.json(visits);
+
+  })
+);
+
+app.post(
+  "/api/doctors",
+  auth,
+  wrap(async (req, res) => {
+
+    const saved = await DoctorVisit.create({
+      ...req.body,
+      userId: req.userId,
+    });
+
+    res.status(201).json(saved);
+
+  })
+);
+
+app.put(
+  "/api/doctors/:id",
+  auth,
+  wrap(async (req, res) => {
+
+    const updated = await DoctorVisit.findOneAndUpdate(
+
+      {
+        _id: req.params.id,
+        userId: req.userId,
+      },
+
+      req.body,
+
+      {
+        new: true,
+      }
+    );
+
+    res.json(updated);
+
+  })
+);
+
+app.delete(
+  "/api/doctors/:id",
+  auth,
+  wrap(async (req, res) => {
+
+    await DoctorVisit.findOneAndDelete({
+
+      _id: req.params.id,
+      userId: req.userId,
+    });
+
+    res.json({
+      success: true,
+    });
+
+  })
+);
 // ─── CALENDAR ────────────────────────────────────────────────────────────────
 app.get   ("/api/calendar",     auth, wrap(async (req, res) => {
   const { month, year } = req.query;

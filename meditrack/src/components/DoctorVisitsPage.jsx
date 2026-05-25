@@ -9,6 +9,8 @@ from "../data/constants.js";
 import {
   getDoctorVisits,
   addDoctorVisit,
+  updateDoctorVisit,
+  deleteDoctorVisit,
 } from "../data/api.js";
 
 import {
@@ -20,8 +22,6 @@ import {
 export default function DoctorVisitsPage({
   darkMode,
 }) {
-
-  /* COLORS */
 
   const textColor =
     darkMode
@@ -50,11 +50,11 @@ export default function DoctorVisitsPage({
 
   const cardProps = { darkMode };
 
-
-  /* STATES */
-
   const [visits, setVisits] =
     useState([]);
+
+  const [editingId, setEditingId] =
+    useState(null);
 
   const [form, setForm] =
     useState({
@@ -69,8 +69,6 @@ export default function DoctorVisitsPage({
     });
 
 
-  /* FETCH VISITS */
-
   useEffect(() => {
 
     getDoctorVisits()
@@ -80,8 +78,6 @@ export default function DoctorVisitsPage({
   }, []);
 
 
-  /* ADD VISIT */
-
   const handleAdd = async () => {
 
     if (
@@ -89,9 +85,8 @@ export default function DoctorVisitsPage({
       !form.hospital ||
       !form.reason
     ) {
-      alert(
-        "Please fill all fields"
-      );
+
+      alert("Please fill all fields");
 
       return;
     }
@@ -109,15 +104,34 @@ export default function DoctorVisitsPage({
             .split("T")[0],
       };
 
-      const saved =
-        await addDoctorVisit(payload);
+      if (editingId) {
 
-      setVisits((prev) => [
-        saved,
-        ...prev,
-      ]);
+        const updated =
+          await updateDoctorVisit(
+            editingId,
+            payload
+          );
 
-      // RESET FORM
+        setVisits((prev) =>
+          prev.map((v) =>
+            v._id === editingId
+              ? updated
+              : v
+          )
+        );
+
+        setEditingId(null);
+
+      } else {
+
+        const saved =
+          await addDoctorVisit(payload);
+
+        setVisits((prev) => [
+          saved,
+          ...prev,
+        ]);
+      }
 
       setForm({
 
@@ -134,9 +148,7 @@ export default function DoctorVisitsPage({
 
       console.log(error);
 
-      alert(
-        "Error saving visit"
-      );
+      alert("Error saving visit");
     }
   };
 
@@ -150,8 +162,6 @@ export default function DoctorVisitsPage({
         gap: 20,
       }}
     >
-
-      {/* ADD VISIT */}
 
       <Card {...cardProps}>
 
@@ -177,268 +187,76 @@ export default function DoctorVisitsPage({
           }}
         >
 
-          {/* DOCTOR */}
-
-          <div>
-
-            <div
-              style={{
-                fontSize: 12,
-                color: mutedColor,
-                marginBottom: 6,
-              }}
-            >
-              Doctor Name
-            </div>
-
-            <input
-              type="text"
-
-              placeholder="Dr. Sharma"
-
-              value={form.doctor}
-
-              onChange={(e) =>
-                setForm((prev) => ({
-
-                  ...prev,
-
-                  doctor:
-                    e.target.value,
-                }))
-              }
-
-              style={{
-                width: "100%",
-
-                padding:
-                  "10px 12px",
-
-                borderRadius: 8,
-
-                border:
-                  `1px solid ${border}`,
-
-                background:
-                  inputBg,
-
-                color: textColor,
-
-                fontSize: 13,
-
-                boxSizing:
-                  "border-box",
-              }}
-            />
-
-          </div>
-
-
-          {/* HOSPITAL */}
-
-          <div>
-
-            <div
-              style={{
-                fontSize: 12,
-                color: mutedColor,
-                marginBottom: 6,
-              }}
-            >
-              Hospital Name
-            </div>
-
-            <input
-              type="text"
-
-              placeholder="Apollo Hospital"
-
-              value={form.hospital}
-
-              onChange={(e) =>
-                setForm((prev) => ({
-
-                  ...prev,
-
-                  hospital:
-                    e.target.value,
-                }))
-              }
-
-              style={{
-                width: "100%",
-
-                padding:
-                  "10px 12px",
-
-                borderRadius: 8,
-
-                border:
-                  `1px solid ${border}`,
-
-                background:
-                  inputBg,
-
-                color: textColor,
-
-                fontSize: 13,
-
-                boxSizing:
-                  "border-box",
-              }}
-            />
-
-          </div>
-
-
-          {/* REASON */}
-
-          <div>
-
-            <div
-              style={{
-                fontSize: 12,
-                color: mutedColor,
-                marginBottom: 6,
-              }}
-            >
-              Reason
-            </div>
-
-            <input
-              type="text"
-
-              placeholder="Fever / Diabetes / Checkup"
-
-              value={form.reason}
-
-              onChange={(e) =>
-                setForm((prev) => ({
-
-                  ...prev,
-
-                  reason:
-                    e.target.value,
-                }))
-              }
-
-              style={{
-                width: "100%",
-
-                padding:
-                  "10px 12px",
-
-                borderRadius: 8,
-
-                border:
-                  `1px solid ${border}`,
-
-                background:
-                  inputBg,
-
-                color: textColor,
-
-                fontSize: 13,
-
-                boxSizing:
-                  "border-box",
-              }}
-            />
-
-          </div>
-
-
-          {/* DATE */}
-
-          <div>
-
-            <div
-              style={{
-                fontSize: 12,
-                color: mutedColor,
-                marginBottom: 6,
-              }}
-            >
-              Visit Date
-            </div>
-
-            <input
-              type="date"
-
-              value={form.date}
-
-              onChange={(e) =>
-                setForm((prev) => ({
-
-                  ...prev,
-
-                  date:
-                    e.target.value,
-                }))
-              }
-
-              style={{
-                width: "100%",
-
-                padding:
-                  "10px 12px",
-
-                borderRadius: 8,
-
-                border:
-                  `1px solid ${border}`,
-
-                background:
-                  inputBg,
-
-                color: textColor,
-
-                fontSize: 13,
-
-                boxSizing:
-                  "border-box",
-              }}
-            />
-
-          </div>
+          <input
+            type="text"
+            placeholder="Doctor"
+            value={form.doctor}
+            onChange={(e) =>
+              setForm((prev) => ({
+                ...prev,
+                doctor: e.target.value,
+              }))
+            }
+          />
+
+          <input
+            type="text"
+            placeholder="Hospital"
+            value={form.hospital}
+            onChange={(e) =>
+              setForm((prev) => ({
+                ...prev,
+                hospital: e.target.value,
+              }))
+            }
+          />
+
+          <input
+            type="text"
+            placeholder="Reason"
+            value={form.reason}
+            onChange={(e) =>
+              setForm((prev) => ({
+                ...prev,
+                reason: e.target.value,
+              }))
+            }
+          />
+
+          <input
+            type="date"
+            value={form.date}
+            onChange={(e) =>
+              setForm((prev) => ({
+                ...prev,
+                date: e.target.value,
+              }))
+            }
+          />
 
         </div>
 
-
-        {/* BUTTON */}
-
         <button
           onClick={handleAdd}
-
           style={{
             marginTop: 18,
-
-            padding:
-              "10px 24px",
-
-            background:
-              palette.primary,
-
+            padding: "10px 24px",
+            background: palette.primary,
             color: "#fff",
-
             border: "none",
-
             borderRadius: 8,
-
             fontWeight: 600,
-
             cursor: "pointer",
-
             fontSize: 14,
           }}
         >
-          + Save Visit
+          {editingId
+            ? "Update Visit"
+            : "+ Save Visit"}
         </button>
 
       </Card>
 
-
-      {/* VISIT HISTORY */}
 
       <Card {...cardProps}>
 
@@ -497,7 +315,6 @@ export default function DoctorVisitsPage({
                     style={{
                       fontWeight: 700,
                       color: textColor,
-                      fontSize: 14,
                     }}
                   >
                     👨‍⚕️ {v.doctor}
@@ -506,8 +323,6 @@ export default function DoctorVisitsPage({
                   <div
                     style={{
                       color: mutedColor,
-                      fontSize: 12,
-                      marginTop: 4,
                     }}
                   >
                     🏥 {v.hospital}
@@ -516,8 +331,6 @@ export default function DoctorVisitsPage({
                   <div
                     style={{
                       color: mutedColor,
-                      fontSize: 12,
-                      marginTop: 2,
                     }}
                   >
                     📅 {v.date}
@@ -525,9 +338,54 @@ export default function DoctorVisitsPage({
 
                 </div>
 
-                <Tag color={palette.primary}>
-                  {v.reason}
-                </Tag>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                  }}
+                >
+
+                  <Tag color={palette.primary}>
+                    {v.reason}
+                  </Tag>
+
+                  <button
+                    onClick={() => {
+
+                      setEditingId(v._id);
+
+                      setForm({
+
+                        doctor: v.doctor,
+
+                        hospital: v.hospital,
+
+                        reason: v.reason,
+
+                        date: v.date,
+                      });
+                    }}
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    onClick={async () => {
+
+                      await deleteDoctorVisit(v._id);
+
+                      setVisits((prev) =>
+                        prev.filter(
+                          (x) => x._id !== v._id
+                        )
+                      );
+                    }}
+                  >
+                    Delete
+                  </button>
+
+                </div>
 
               </div>
 
