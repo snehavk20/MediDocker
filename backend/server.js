@@ -23,6 +23,7 @@ app.use("/api/report", reportAnalysisRoutes);
 app.use("/api/chatbot", chatbotRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/uploads", express.static("uploads"));
+app.use("/uploads1", express.static("uploads1"));
 
 // ---- CONNECT TO MONGODB ATLAS ----
 mongoose.connect(process.env.MONGO_URI)
