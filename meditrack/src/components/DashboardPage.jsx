@@ -1,6 +1,4 @@
 import {
-  LineChart,
-  Line,
   BarChart,
   Bar,
   XAxis,
@@ -21,101 +19,52 @@ import {
   getCalendarEvents,
 } from "../data/api.js";
 
-/**
- * DashboardPage
- * Props: darkMode, userProfile
- */
-export default function DashboardPage({
-  darkMode,
-  userProfile = {},
-}) {
-
-  const textColor  = darkMode ? "#e2e8f0" : palette.text;
+export default function DashboardPage({ darkMode, userProfile = {} }) {
+  const textColor = darkMode ? "#e2e8f0" : palette.text;
   const mutedColor = darkMode ? "#94a3b8" : palette.textMuted;
-  const border     = darkMode ? "#334155" : palette.border;
+  const border = darkMode ? "#334155" : palette.border;
 
-  const cardProps  = { darkMode };
-
-  // ─────────────────────────────────────────────
-  // STATES
-  // ─────────────────────────────────────────────
+  const cardProps = { darkMode };
 
   const [expenses, setExpenses] = useState([]);
-
   const [doctorVisits, setDoctorVisits] = useState([]);
-  const [calendarEvents, setCalendarEvents] =
-  useState([]);
-
-  // ─────────────────────────────────────────────
-  // FETCH DATA
-  // ─────────────────────────────────────────────
+  const [calendarEvents, setCalendarEvents] = useState([]);
 
   useEffect(() => {
-
     loadDashboardData();
-
-    // auto refresh every 5 sec
-    const interval = setInterval(() => {
-
-      loadDashboardData();
-
-    }, 5000);
-
+    const interval = setInterval(loadDashboardData, 5000);
     return () => clearInterval(interval);
-
   }, []);
 
-const loadDashboardData = async () => {
+  const loadDashboardData = async () => {
+    try {
+      const expenseRes = await getExpenses();
+      const doctorRes = await getDoctorVisits();
 
-  try {
-
-    const expenseRes =
-      await getExpenses();
-
-    const doctorRes =
-      await getDoctorVisits();
-
-    const today = new Date();
-
-    const calendarRes =
-      await getCalendarEvents(
+      const today = new Date();
+      const calendarRes = await getCalendarEvents(
         today.getMonth(),
         today.getFullYear()
       );
 
-    setExpenses(expenseRes || []);
+      setExpenses(expenseRes || []);
+      setDoctorVisits(doctorRes || []);
+      setCalendarEvents(calendarRes || []);
+    } catch (err) {
+      console.log(err);
+    }
+  };
 
-    setDoctorVisits(doctorRes || []);
+  const name = userProfile.name || "User";
+  const age = userProfile.age || "—";
+  const gender = userProfile.gender || "—";
+  const bloodGroup = userProfile.bloodGroup || "—";
 
-    setCalendarEvents(
-      calendarRes || []
-    );
-
-  } catch (err) {
-
-    console.log(err);
-
-  }
-
-};
-
-  // ─────────────────────────────────────────────
-  // PROFILE VALUES
-  // ─────────────────────────────────────────────
-
-  const name             = userProfile.name || "User";
-
-  const age              = userProfile.age || "—";
-
-  const gender           = userProfile.gender || "—";
-
-  const bloodGroup       = userProfile.bloodGroup || "—";
-
-  const weight           = userProfile.weight
+  const weight = userProfile.weight
     ? `${userProfile.weight} kg`
     : "—";
 
-  const height           = userProfile.height
+  const height = userProfile.height
     ? `${userProfile.height} cm`
     : "—";
 
@@ -130,10 +79,6 @@ const loadDashboardData = async () => {
     ? userProfile.chronicConditions
     : [];
 
-  // ─────────────────────────────────────────────
-  // BMI
-  // ─────────────────────────────────────────────
-
   const bmi =
     userProfile.weight && userProfile.height
       ? (
@@ -142,323 +87,173 @@ const loadDashboardData = async () => {
         ).toFixed(1)
       : "—";
 
-  // ─────────────────────────────────────────────
-  // NEXT APPOINTMENT
-  // ─────────────────────────────────────────────
-
-const nextAppointment =
-  calendarEvents
-
-    .filter(
-      (event) =>
-        event.type ===
-          "appointment" &&
-
-        new Date(
-          event.year,
-          event.month,
-          event.date
-        ) >= new Date()
-    )
-
-    .sort((a, b) => {
-
-      const dateA = new Date(
-        a.year,
-        a.month,
-        a.date
-      );
-
-      const dateB = new Date(
-        b.year,
-        b.month,
-        b.date
-      );
-
-      return dateA - dateB;
-
-    })[0] || null;
-  // ─────────────────────────────────────────────
-  // TOTAL MONTHLY SPEND
-  // ─────────────────────────────────────────────
+  const nextAppointment =
+    calendarEvents
+      .filter(
+        (event) =>
+          event.type === "appointment" &&
+          new Date(event.year, event.month, event.date) >= new Date()
+      )
+      .sort((a, b) => {
+        return (
+          new Date(a.year, a.month, a.date) -
+          new Date(b.year, b.month, b.date)
+        );
+      })[0] || null;
 
   const totalExpense = expenses.reduce(
-
     (sum, e) => sum + Number(e.amount || 0),
-
     0
   );
 
-  // ─────────────────────────────────────────────
-  // EXPENSE TREND
-  // ─────────────────────────────────────────────
-
-  const expenseData = expenses
-    .slice(-6)
-    .map((e, i) => ({
-
-      month: `#${i + 1}`,
-
-      amount: Number(e.amount || 0),
-
-    }));
-
-  // ─────────────────────────────────────────────
-  // WEIGHT TREND
-  // ─────────────────────────────────────────────
-
-  const weightTrend = userProfile.weight
-    ? [
-        {
-          month: "Current",
-          weight: Number(userProfile.weight),
-        },
-      ]
-    : [];
-
-  // ─────────────────────────────────────────────
-  // SUMMARY WIDGETS
-  // ─────────────────────────────────────────────
+  const expenseData = expenses.slice(-6).map((e, i) => ({
+    month: `#${i + 1}`,
+    amount: Number(e.amount || 0),
+  }));
 
   const summaryWidgets = [
-
     {
       icon: "📅",
-
       label: "Next Appointment",
-
-value: nextAppointment
-  ? nextAppointment.label
-  : "None",
-
-sub: nextAppointment
-  ? `${nextAppointment.date}/${
-      nextAppointment.month + 1
-    }/${nextAppointment.year}`
-  : "No appointments",
-
+      value: nextAppointment ? nextAppointment.label : "None",
+      sub: nextAppointment
+        ? `${nextAppointment.date}/${nextAppointment.month + 1}/${nextAppointment.year}`
+        : "No appointments",
       color: palette.primary,
     },
-
     {
       icon: "💰",
-
       label: "Monthly Spend",
-
       value: `₹${totalExpense}`,
-
       sub: `${expenses.length} expenses`,
-
       color: palette.amber,
     },
-
   ];
 
   return (
-
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 20,
-      }}
-    >
-
-      {/* HERO CARD */}
+    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      {/* HERO */}
       <Card
         {...cardProps}
         style={{
           background: `linear-gradient(135deg, ${palette.primary}, ${palette.teal})`,
           color: "#fff",
           border: "none",
+          padding: 20,
         }}
       >
-
         <div
           style={{
             display: "flex",
             justifyContent: "space-between",
-            alignItems: "flex-start",
             flexWrap: "wrap",
-            gap: 16,
+            gap: 18,
           }}
         >
-
           {/* LEFT */}
-          <div
-            style={{
-              display: "flex",
-              gap: 20,
-              alignItems: "center",
-            }}
-          >
-
+          <div style={{ display: "flex", gap: 18, alignItems: "center" }}>
             <div
               style={{
-                width: 72,
-                height: 72,
+                width: 70,
+                height: 70,
                 borderRadius: "50%",
                 background: "rgba(255,255,255,0.2)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: 32,
+                fontSize: 30,
               }}
             >
               👤
             </div>
 
             <div>
-
-              <div
-                style={{
-                  fontSize: 22,
-                  fontWeight: 700,
-                }}
-              >
+              <div style={{ fontSize: 24, fontWeight: 700 }}>
                 {name}
+              </div>
+
+              <div style={{ fontSize: 15, marginTop: 4, opacity: 0.9 }}>
+                {age} yrs • {gender}
               </div>
 
               <div
                 style={{
-                  opacity: 0.85,
-                  fontSize: 14,
+                  marginTop: 10,
+                  fontSize: 15,
+                  fontWeight: 600,
                 }}
               >
-                {age} yrs • {gender} • Blood Group: {bloodGroup}
+                🩸 Blood Group: {bloodGroup}
               </div>
 
               <div
                 style={{
                   display: "flex",
                   gap: 8,
-                  marginTop: 8,
+                  marginTop: 10,
                   flexWrap: "wrap",
                 }}
               >
-
-                <Tag color="#fff">
-                  Height: {height}
-                </Tag>
-
-                <Tag color="#fff">
-                  Weight: {weight}
-                </Tag>
-
-                <Tag color="#fff">
-                  BMI: {bmi}
-                </Tag>
-
+                <Tag color="#fff">Height: {height}</Tag>
+                <Tag color="#fff">Weight: {weight}</Tag>
+                <Tag color="#fff">BMI: {bmi}</Tag>
               </div>
 
               {conditions.length > 0 && (
-
-                <div
-                  style={{
-                    marginTop: 8,
-                    fontSize: 13,
-                    opacity: 0.9,
-                  }}
-                >
+                <div style={{ marginTop: 10, fontSize: 14, opacity: 0.9 }}>
                   🏥 {conditions.join(", ")}
                 </div>
-
               )}
-
             </div>
-
           </div>
 
           {/* RIGHT */}
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 8,
-            }}
-          >
-
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 240 }}>
             <div
               style={{
                 background: "rgba(255,255,255,0.15)",
                 borderRadius: 12,
-                padding: "10px 16px",
+                padding: "10px 14px",
               }}
             >
-
-              <div
-                style={{
-                  fontSize: 12,
-                  opacity: 0.8,
-                  marginBottom: 4,
-                }}
-              >
-                ⚠️ Allergies
-              </div>
-
-              <div style={{ fontWeight: 600 }}>
-                {allergies.join(", ")}
-              </div>
-
+              <div style={{ fontSize: 13, opacity: 0.8 }}>⚠️ Allergies</div>
+              <div style={{ fontSize: 15 }}>{allergies.join(", ")}</div>
             </div>
 
             <div
               style={{
                 background: "rgba(255,255,255,0.15)",
                 borderRadius: 12,
-                padding: "10px 16px",
+                padding: "10px 14px",
               }}
             >
-
-              <div
-                style={{
-                  fontSize: 12,
-                  opacity: 0.8,
-                }}
-              >
+              <div style={{ fontSize: 13, opacity: 0.8 }}>
                 🆘 Emergency Contact
               </div>
-
-              <div
-                style={{
-                  fontWeight: 600,
-                  fontSize: 14,
-                }}
-              >
-                {emergencyContact}
-              </div>
-
+              <div style={{ fontSize: 15 }}>{emergencyContact}</div>
             </div>
-
           </div>
-
         </div>
-
       </Card>
 
       {/* SUMMARY */}
       <div
         style={{
           display: "grid",
-          gridTemplateColumns:
-            "repeat(auto-fit, minmax(180px, 1fr))",
-          gap: 16,
+          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+          gap: 14,
         }}
       >
-
         {summaryWidgets.map((w, i) => (
-
           <Card
             key={i}
             {...cardProps}
             style={{
-              borderTop: `3px solid ${w.color}`,
+              borderTop: `4px solid ${w.color}`,
+              padding: 18,
             }}
           >
-
-            <div style={{ fontSize: 28 }}>
-              {w.icon}
-            </div>
+            <div style={{ fontSize: 28 }}>{w.icon}</div>
 
             <div
               style={{
@@ -471,152 +266,51 @@ sub: nextAppointment
               {w.value}
             </div>
 
-            <div
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: textColor,
-              }}
-            >
+            <div style={{ fontSize: 15, fontWeight: 600, marginTop: 4 }}>
               {w.label}
             </div>
 
-            <div
-              style={{
-                fontSize: 12,
-                color: mutedColor,
-                marginTop: 2,
-              }}
-            >
+            <div style={{ fontSize: 13, color: mutedColor, marginTop: 2 }}>
               {w.sub}
             </div>
-
           </Card>
-
         ))}
-
       </div>
 
-      {/* CHARTS */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 16,
-        }}
-      >
+      {/* CHART */}
+      <Card {...cardProps}>
+        <div
+          style={{
+            fontWeight: 700,
+            fontSize: 18,
+            marginBottom: 18,
+            color: textColor,
+          }}
+        >
+          💰 Expense Trend (₹)
+        </div>
 
-        {/* WEIGHT */}
-        <Card {...cardProps}>
+        <ResponsiveContainer width="100%" height={260}>
+          <BarChart data={expenseData}>
+            <CartesianGrid strokeDasharray="3 3" stroke={border} />
 
-          <div
-            style={{
-              fontWeight: 700,
-              fontSize: 15,
-              marginBottom: 16,
-              color: textColor,
-            }}
-          >
-            ⚖️ Weight Trend (kg)
-          </div>
+            <XAxis
+              dataKey="month"
+              tick={{ fontSize: 12, fill: mutedColor }}
+            />
 
-          <ResponsiveContainer width="100%" height={160}>
+            <YAxis tick={{ fontSize: 12, fill: mutedColor }} />
 
-            <LineChart data={weightTrend}>
+            <Tooltip formatter={(v) => `₹${v}`} />
 
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke={border}
-              />
-
-              <XAxis
-                dataKey="month"
-                tick={{
-                  fontSize: 11,
-                  fill: mutedColor,
-                }}
-              />
-
-              <YAxis
-                tick={{
-                  fontSize: 11,
-                  fill: mutedColor,
-                }}
-              />
-
-              <Tooltip />
-
-              <Line
-                type="monotone"
-                dataKey="weight"
-                stroke={palette.teal}
-                strokeWidth={3}
-              />
-
-            </LineChart>
-
-          </ResponsiveContainer>
-
-        </Card>
-
-        {/* EXPENSE */}
-        <Card {...cardProps}>
-
-          <div
-            style={{
-              fontWeight: 700,
-              fontSize: 15,
-              marginBottom: 16,
-              color: textColor,
-            }}
-          >
-            💰 Expense Trend (₹)
-          </div>
-
-          <ResponsiveContainer width="100%" height={160}>
-
-            <BarChart data={expenseData}>
-
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke={border}
-              />
-
-              <XAxis
-                dataKey="month"
-                tick={{
-                  fontSize: 11,
-                  fill: mutedColor,
-                }}
-              />
-
-              <YAxis
-                tick={{
-                  fontSize: 11,
-                  fill: mutedColor,
-                }}
-              />
-
-              <Tooltip
-                formatter={(v) => `₹${v}`}
-              />
-
-              <Bar
-                dataKey="amount"
-                fill={palette.primary}
-                radius={[4, 4, 0, 0]}
-              />
-
-            </BarChart>
-
-          </ResponsiveContainer>
-
-        </Card>
-
-      </div>
-
+            <Bar
+              dataKey="amount"
+              fill={palette.primary}
+              radius={[6, 6, 0, 0]}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </Card>
     </div>
-
   );
-
 }

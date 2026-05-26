@@ -22,556 +22,292 @@ import {
   deleteExpense,
 } from "../data/api.js";
 
-import {
-  Card,
-  Tag,
-} from "./SharedUI.jsx";
-
+import { Card, Tag } from "./SharedUI.jsx";
 
 export default function ExpensesPage({ darkMode }) {
-
-  const textColor =
-    darkMode ? "#e2e8f0" : palette.text;
-
-  const mutedColor =
-    darkMode ? "#94a3b8" : palette.textMuted;
-
-  const border =
-    darkMode ? "#334155" : palette.border;
-
-  const inputBg =
-    darkMode ? "#0f172a" : palette.bg;
-
+  const textColor = darkMode ? "#e2e8f0" : palette.text;
+  const mutedColor = darkMode ? "#94a3b8" : palette.textMuted;
+  const border = darkMode ? "#334155" : palette.border;
   const cardProps = { darkMode };
 
-  const [expenses, setExpenses] =
-    useState([]);
+  const [expenses, setExpenses] = useState([]);
+  const [editingId, setEditingId] = useState(null);
 
-  const [editingId, setEditingId] =
-    useState(null);
-
-  const [form, setForm] =
-    useState({
-
-      amount: "",
-
-      category: "Medicines",
-
-      reason: "",
-
-      date: "",
-    });
-
-
-  // ─── FETCH EXPENSES ─────────────────────────────────
+  const [form, setForm] = useState({
+    amount: "",
+    category: "Medicines",
+    reason: "",
+    date: "",
+  });
 
   useEffect(() => {
-
-    getExpenses()
-      .then(setExpenses)
-      .catch(console.error);
-
+    getExpenses().then(setExpenses).catch(console.error);
   }, []);
 
-
-  // ─── ADD / UPDATE EXPENSE ──────────────────────────
+  const inputStyle = {
+    padding: "12px 14px",
+    fontSize: 14,
+    borderRadius: 10,
+    border: darkMode
+      ? "1px solid #334155"
+      : "1px solid #d1d5db",
+    background: darkMode ? "#0f172a" : "#ffffff",
+    color: darkMode ? "#e2e8f0" : "#111827",
+    outline: "none",
+  };
 
   const handleAdd = async () => {
-
     if (!form.amount || !form.reason) {
-
       alert("Please fill all fields");
-
       return;
     }
 
     const payload = {
-
       ...form,
-
       amount: Number(form.amount),
-
       date:
         form.date ||
-        new Date()
-          .toISOString()
-          .split("T")[0],
+        new Date().toISOString().split("T")[0],
     };
 
     try {
-
-      // UPDATE
-
       if (editingId) {
-
-        const updated =
-          await updateExpense(
-            editingId,
-            payload
-          );
+        const updated = await updateExpense(
+          editingId,
+          payload
+        );
 
         setExpenses((prev) =>
           prev.map((e) =>
-            e._id === editingId
-              ? updated
-              : e
+            e._id === editingId ? updated : e
           )
         );
 
         setEditingId(null);
-
+      } else {
+        const saved = await addExpense(payload);
+        setExpenses((prev) => [saved, ...prev]);
       }
-
-      // ADD
-
-      else {
-
-        const saved =
-          await addExpense(payload);
-
-        setExpenses((prev) => [
-          saved,
-          ...prev,
-        ]);
-      }
-
-      // RESET FORM
 
       setForm({
-
         amount: "",
-
         category: "Medicines",
-
         reason: "",
-
         date: "",
       });
-
     } catch (err) {
-
       console.log(err);
-
       alert("Error saving expense");
     }
   };
 
-
-  // ─── TOTAL SPEND ───────────────────────────────────
-
   const totalSpend = useMemo(
-
     () =>
       expenses.reduce(
         (s, e) => s + Number(e.amount),
         0
       ),
-
     [expenses]
   );
 
-
-  // ─── MONTH STATS ───────────────────────────────────
-
-  const currentMonth =
-    new Date()
-      .toISOString()
-      .slice(0, 7);
+  const currentMonth = new Date()
+    .toISOString()
+    .slice(0, 7);
 
   const prevMonth = (() => {
-
     const d = new Date();
-
     d.setMonth(d.getMonth() - 1);
-
     return d.toISOString().slice(0, 7);
-
   })();
 
-
   const thisMonthSpend = useMemo(
-
     () =>
       expenses
-
         .filter((e) =>
           e.date?.startsWith(currentMonth)
         )
-
-        .reduce(
-          (s, e) =>
-            s + Number(e.amount),
-          0
-        ),
-
+        .reduce((s, e) => s + Number(e.amount), 0),
     [expenses]
   );
 
-
   const prevMonthSpend = useMemo(
-
     () =>
       expenses
-
         .filter((e) =>
           e.date?.startsWith(prevMonth)
         )
-
-        .reduce(
-          (s, e) =>
-            s + Number(e.amount),
-          0
-        ),
-
+        .reduce((s, e) => s + Number(e.amount), 0),
     [expenses]
   );
-
 
   const trend =
     prevMonthSpend === 0
       ? null
       : Math.round(
-          (
-            (
-              thisMonthSpend -
-              prevMonthSpend
-            ) /
-            prevMonthSpend
-          ) * 100
+          ((thisMonthSpend - prevMonthSpend) /
+            prevMonthSpend) *
+            100
         );
-
-
-  // ─── BAR CHART DATA ────────────────────────────────
 
   const barData = useMemo(() => {
-
-    const monthMap = {};
+    const map = {};
 
     expenses.forEach((e) => {
-
       if (!e.date) return;
 
-      const month =
-        new Date(e.date).toLocaleString(
-          "en-US",
-          {
-            month: "short",
-            year: "2-digit",
-          }
-        );
+      const month = new Date(e.date).toLocaleString(
+        "en-US",
+        {
+          month: "short",
+          year: "2-digit",
+        }
+      );
 
-      monthMap[month] =
-        (monthMap[month] || 0) +
-        Number(e.amount);
+      map[month] =
+        (map[month] || 0) + Number(e.amount);
     });
 
-    return Object.entries(monthMap).map(
+    return Object.entries(map).map(
       ([month, amount]) => ({
         month,
         amount,
       })
     );
-
   }, [expenses]);
 
-
-  // ─── PIE CHART DATA ────────────────────────────────
-
   const pieData = useMemo(() => {
-
-    const catTotals = {};
+    const cat = {};
 
     expenses.forEach((e) => {
-
-      catTotals[e.category] =
-        (catTotals[e.category] || 0) +
+      cat[e.category] =
+        (cat[e.category] || 0) +
         Number(e.amount);
     });
 
     const total =
-      Object.values(catTotals).reduce(
+      Object.values(cat).reduce(
         (a, b) => a + b,
         0
       ) || 1;
 
     const colorMap = {
-
-      "Doctor Visit":
-        palette.primary,
-
-      Medicines:
-        palette.teal,
-
-      Diagnostics:
-        palette.purple,
-
-      Emergency:
-        palette.red,
-
-      Other:
-        palette.amber,
+      "Doctor Visit": palette.primary,
+      Medicines: palette.teal,
+      Diagnostics: palette.purple,
+      Emergency: palette.red,
+      Other: palette.amber,
     };
 
-    return Object.entries(catTotals).map(
+    return Object.entries(cat).map(
       ([name, value]) => ({
-
         name,
-
-        value:
-          Math.round(
-            (value / total) * 100
-          ),
-
+        value: Math.round((value / total) * 100),
         color:
           colorMap[name] ||
           palette.textMuted,
       })
     );
-
   }, [expenses]);
 
-
-  // ─── CATEGORY COLORS ───────────────────────────────
-
   const catColor = {
-
-    "Doctor Visit":
-      palette.primary,
-
-    Medicines:
-      palette.teal,
-
-    Diagnostics:
-      palette.purple,
-
-    Emergency:
-      palette.red,
-
-    Other:
-      palette.amber,
+    "Doctor Visit": palette.primary,
+    Medicines: palette.teal,
+    Diagnostics: palette.purple,
+    Emergency: palette.red,
+    Other: palette.amber,
   };
 
-
   return (
-
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 20,
-      }}
-    >
-
-      {/* ─── CHARTS ───────────────────────────── */}
-
+    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      {/* CHARTS */}
       <div
         style={{
           display: "grid",
           gridTemplateColumns: "2fr 1fr",
-          gap: 20,
+          gap: 18,
         }}
       >
-
-        {/* BAR CHART */}
-
         <Card {...cardProps}>
-
-          <div
-            style={{
-              fontWeight: 700,
-              fontSize: 16,
-              marginBottom: 16,
-              color: textColor,
-            }}
-          >
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
             💰 Monthly Medical Expenses
           </div>
 
-          <ResponsiveContainer
-            width="100%"
-            height={220}
-          >
-
+          <ResponsiveContainer width="100%" height={220}>
             <BarChart data={barData}>
-
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke={border}
-              />
-
+              <CartesianGrid strokeDasharray="3 3" stroke={border} />
               <XAxis
                 dataKey="month"
-                tick={{
-                  fontSize: 12,
-                  fill: mutedColor,
-                }}
+                tick={{ fontSize: 12, fill: mutedColor }}
               />
-
               <YAxis
-                tick={{
-                  fontSize: 12,
-                  fill: mutedColor,
-                }}
+                tick={{ fontSize: 12, fill: mutedColor }}
               />
-
-              <Tooltip
-                formatter={(v) => `₹${v}`}
-              />
-
+              <Tooltip formatter={(v) => `₹${v}`} />
               <Bar
                 dataKey="amount"
                 fill={palette.primary}
                 radius={[6, 6, 0, 0]}
               />
-
             </BarChart>
-
           </ResponsiveContainer>
-
         </Card>
 
-
-        {/* PIE CHART */}
-
         <Card {...cardProps}>
-
-          <div
-            style={{
-              fontWeight: 700,
-              fontSize: 16,
-              marginBottom: 16,
-              color: textColor,
-            }}
-          >
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
             By Category
           </div>
 
-          <ResponsiveContainer
-            width="100%"
-            height={160}
-          >
-
+          <ResponsiveContainer width="100%" height={160}>
             <PieChart>
-
               <Pie
                 data={pieData}
                 cx="50%"
                 cy="50%"
                 outerRadius={65}
                 dataKey="value"
-                label={({ value }) =>
-                  `${value}%`
-                }
+                label={({ value }) => `${value}%`}
                 labelLine={false}
                 fontSize={10}
               >
-
-                {
-                  pieData.map((e, i) => (
-
-                    <Cell
-                      key={i}
-                      fill={e.color}
-                    />
-
-                  ))
-                }
-
+                {pieData.map((e, i) => (
+                  <Cell key={i} fill={e.color} />
+                ))}
               </Pie>
 
-              <Tooltip
-                formatter={(v) => `${v}%`}
-              />
-
+              <Tooltip formatter={(v) => `${v}%`} />
             </PieChart>
-
           </ResponsiveContainer>
-
         </Card>
-
       </div>
 
-
-      {/* ─── TOTAL BANNER ────────────────────── */}
-
+      {/* TOTAL */}
       <Card {...cardProps}>
-
-        <div
-          style={{
-            display: "flex",
-            gap: 32,
-            flexWrap: "wrap",
-          }}
-        >
-
+        <div style={{ display: "flex", gap: 30, flexWrap: "wrap" }}>
           <div>
-
-            <div
-              style={{
-                fontSize: 12,
-                color: mutedColor,
-              }}
-            >
-              TOTAL SPEND
+            <div style={{ fontSize: 12, color: mutedColor }}>
+              TOTAL
             </div>
-
-            <div
-              style={{
-                fontSize: 28,
-                fontWeight: 800,
-                color: palette.primary,
-              }}
-            >
-              ₹
-              {totalSpend.toLocaleString(
-                "en-IN"
-              )}
+            <div style={{ fontSize: 24, fontWeight: 800 }}>
+              ₹{totalSpend.toLocaleString("en-IN")}
             </div>
-
           </div>
 
-
           <div>
-
-            <div
-              style={{
-                fontSize: 12,
-                color: mutedColor,
-              }}
-            >
+            <div style={{ fontSize: 12, color: mutedColor }}>
               THIS MONTH
             </div>
-
-            <div
-              style={{
-                fontSize: 28,
-                fontWeight: 800,
-                color: palette.teal,
-              }}
-            >
-              ₹
-              {thisMonthSpend.toLocaleString(
-                "en-IN"
-              )}
+            <div style={{ fontSize: 24, fontWeight: 800 }}>
+              ₹{thisMonthSpend.toLocaleString("en-IN")}
             </div>
-
           </div>
 
-
           <div>
-
-            <div
-              style={{
-                fontSize: 12,
-                color: mutedColor,
-              }}
-            >
+            <div style={{ fontSize: 12, color: mutedColor }}>
               TREND
             </div>
-
             <div
               style={{
-                fontSize: 28,
+                fontSize: 24,
                 fontWeight: 800,
                 color:
                   trend > 0
@@ -579,49 +315,29 @@ export default function ExpensesPage({ darkMode }) {
                     : palette.green,
               }}
             >
-              {
-                trend === null
-                  ? "N/A"
-                  : `${trend}%`
-              }
+              {trend === null ? "N/A" : `${trend}%`}
             </div>
-
           </div>
-
         </div>
-
       </Card>
 
-
-      {/* ─── ADD EXPENSE FORM ───────────────── */}
-
+      {/* FORM */}
       <Card {...cardProps}>
-
-        <div
-          style={{
-            fontWeight: 700,
-            fontSize: 16,
-            marginBottom: 16,
-            color: textColor,
-          }}
-        >
-          ➕ Add New Expense
+        <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
+          ➕ Add Expense
         </div>
 
         <div
           style={{
             display: "grid",
-
             gridTemplateColumns:
-              "repeat(auto-fit, minmax(180px, 1fr))",
-
+              "repeat(auto-fit, minmax(200px, 1fr))",
             gap: 12,
           }}
         >
-
           <input
+            placeholder="💰 Amount"
             type="number"
-            placeholder="Amount"
             value={form.amount}
             onChange={(e) =>
               setForm((p) => ({
@@ -629,6 +345,7 @@ export default function ExpensesPage({ darkMode }) {
                 amount: e.target.value,
               }))
             }
+            style={inputStyle}
           />
 
           <input
@@ -640,11 +357,11 @@ export default function ExpensesPage({ darkMode }) {
                 date: e.target.value,
               }))
             }
+            style={inputStyle}
           />
 
           <input
-            type="text"
-            placeholder="Reason"
+            placeholder="📝 Reason"
             value={form.reason}
             onChange={(e) =>
               setForm((p) => ({
@@ -652,6 +369,7 @@ export default function ExpensesPage({ darkMode }) {
                 reason: e.target.value,
               }))
             }
+            style={inputStyle}
           />
 
           <select
@@ -662,232 +380,110 @@ export default function ExpensesPage({ darkMode }) {
                 category: e.target.value,
               }))
             }
+            style={inputStyle}
           >
-
-            {
-              [
-                "Medicines",
-                "Doctor Visit",
-                "Diagnostics",
-                "Emergency",
-                "Other",
-              ].map((c) => (
-
-                <option key={c}>
-                  {c}
-                </option>
-
-              ))
-            }
-
+            {[
+              "Medicines",
+              "Doctor Visit",
+              "Diagnostics",
+              "Emergency",
+              "Other",
+            ].map((c) => (
+              <option key={c}>{c}</option>
+            ))}
           </select>
-
         </div>
-
 
         <button
           onClick={handleAdd}
-
           style={{
-            marginTop: 16,
-            padding: "10px 24px",
+            marginTop: 14,
+            padding: "12px 18px",
+            border: "none",
+            borderRadius: 10,
             background: palette.primary,
             color: "#fff",
-            border: "none",
-            borderRadius: 8,
-            fontWeight: 600,
+            fontWeight: 700,
             cursor: "pointer",
-            fontSize: 14,
           }}
         >
-          {
-            editingId
-              ? "Update Expense"
-              : "+ Add Expense"
-          }
+          {editingId ? "Update Expense" : "+ Add Expense"}
         </button>
-
       </Card>
 
-
-      {/* ─── EXPENSE LOG ─────────────────────── */}
-
+      {/* LOG */}
       <Card {...cardProps}>
-
-        <div
-          style={{
-            fontWeight: 700,
-            fontSize: 16,
-            marginBottom: 16,
-            color: textColor,
-          }}
-        >
+        <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
           🧾 Expense Log
         </div>
 
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 10,
-          }}
-        >
-
-          {
-            expenses.map((e, i) => (
-
-              <div
-                key={i}
-
-                style={{
-                  display: "flex",
-
-                  alignItems: "center",
-
-                  justifyContent:
-                    "space-between",
-
-                  padding: "12px 16px",
-
-                  borderRadius: 10,
-
-                  background:
-                    darkMode
-                      ? "#1e293b"
-                      : palette.bg,
-
-                  borderLeft:
-                    `3px solid ${
-                      catColor[e.category]
-                    }`,
-                }}
-              >
-
-                <div>
-
-                  <div
-                    style={{
-                      fontWeight: 600,
-                      color: textColor,
-                    }}
-                  >
-                    {e.reason}
-                  </div>
-
-                  <div
-                    style={{
-                      color: mutedColor,
-                      fontSize: 12,
-                    }}
-                  >
-                    {e.date}
-                  </div>
-
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {expenses.map((e) => (
+            <div
+              key={e._id}
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                padding: "12px 14px",
+                borderRadius: 10,
+                background: darkMode ? "#1e293b" : palette.bg,
+                borderLeft: `3px solid ${catColor[e.category]}`,
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 600 }}>{e.reason}</div>
+                <div style={{ fontSize: 12, color: mutedColor }}>
+                  {e.date}
                 </div>
-
-
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                  }}
-                >
-
-                  <Tag
-                    color={
-                      catColor[e.category]
-                    }
-                  >
-                    {e.category}
-                  </Tag>
-
-                  <span
-                    style={{
-                      fontWeight: 700,
-                      color: palette.primary,
-                    }}
-                  >
-                    ₹{e.amount}
-                  </span>
-
-
-                  {/* EDIT */}
-
-                  <button
-                    onClick={() => {
-
-                      setEditingId(e._id);
-
-                      setForm({
-
-                        amount: e.amount,
-
-                        category:
-                          e.category,
-
-                        reason:
-                          e.reason,
-
-                        date: e.date,
-                      });
-                    }}
-
-                    style={{
-                      padding: "6px 12px",
-                      border: "none",
-                      borderRadius: 6,
-                      background:
-                        palette.teal,
-                      color: "#fff",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Edit
-                  </button>
-
-
-                  {/* DELETE */}
-
-                  <button
-                    onClick={async () => {
-
-                      await deleteExpense(
-                        e._id
-                      );
-
-                      setExpenses((prev) =>
-                        prev.filter(
-                          (x) =>
-                            x._id !== e._id
-                        )
-                      );
-                    }}
-
-                    style={{
-                      padding: "6px 12px",
-                      border: "none",
-                      borderRadius: 6,
-                      background:
-                        palette.red,
-                      color: "#fff",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Delete
-                  </button>
-
-                </div>
-
               </div>
 
-            ))
-          }
+              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                <Tag color={catColor[e.category]}>
+                  {e.category}
+                </Tag>
 
+                <b>₹{e.amount}</b>
+
+                <button
+                  onClick={() => {
+                    setEditingId(e._id);
+                    setForm(e);
+                  }}
+                  style={{
+                    background: palette.teal,
+                    color: "#fff",
+                    border: "none",
+                    padding: "6px 10px",
+                    borderRadius: 6,
+                    cursor: "pointer",
+                  }}
+                >
+                  Edit
+                </button>
+
+                <button
+                  onClick={async () => {
+                    await deleteExpense(e._id);
+                    setExpenses((p) =>
+                      p.filter((x) => x._id !== e._id)
+                    );
+                  }}
+                  style={{
+                    background: palette.red,
+                    color: "#fff",
+                    border: "none",
+                    padding: "6px 10px",
+                    borderRadius: 6,
+                    cursor: "pointer",
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
-
       </Card>
-
     </div>
   );
 }
