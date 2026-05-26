@@ -1,63 +1,80 @@
 const express = require("express");
+
 const router = express.Router();
 
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const {
+  GoogleGenerativeAI,
+} = require("@google/generative-ai");
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+const genAI = new GoogleGenerativeAI(
+  process.env.GEMINI_API_KEY
+);
 
 router.post("/ask", async (req, res) => {
+  try {
+    const { message } = req.body;
 
-    try {
+    if (!message) {
+      return res.status(400).json({
+        reply: "No message provided",
+      });
+    }
 
-        const { message } = req.body;
+    const model =
+      genAI.getGenerativeModel({
+        model: "gemini-1.5-flash",
+      });
 
-        const model = genAI.getGenerativeModel({
-            model: "gemini-2.5-flash",
-        });
+    const prompt = `
+You are a professional AI medical assistant.
 
-        const prompt = `
-You are an intelligent medical assistant.
+The user describes symptoms.
 
-The user will describe symptoms.
-
-Your job:
-1. Suggest the MOST RELEVANT medical specialist.
-2. Explain WHY briefly.
-3. Mention if situation may be urgent.
-4. Keep response conversational.
-5. DO NOT diagnose diseases confidently.
-6. DO NOT prescribe medicines.
-7. Keep answer under 50 words.
+Your task:
+1. Suggest the BEST doctor specialist.
+2. Explain briefly why.
+3. Mention if urgent.
+4. Keep response short.
+5. Never prescribe medicine.
+6. Never confirm diseases.
 
 Examples:
-
-Shoulder pain → Orthopedic specialist
+Chest pain → Cardiologist
 Skin rash → Dermatologist
 Eye blur → Ophthalmologist
-Chest pain → Cardiologist
-Anxiety/stress → Psychiatrist
+Stress/anxiety → Psychiatrist
 Stomach pain → Gastroenterologist
 
 User symptoms:
 ${message}
 `;
 
-        const result = await model.generateContent(prompt);
+    const result =
+      await model.generateContent(
+        prompt
+      );
 
-        const reply = result.response.text();
+    const response =
+      await result.response;
 
-        res.json({
-            reply,
-        });
+    const text = response.text();
 
-    } catch (error) {
+    res.json({
+      reply:
+        text ||
+        "Unable to analyze symptoms.",
+    });
+  } catch (error) {
+    console.log(
+      "CHATBOT ERROR:",
+      error
+    );
 
-        console.log(error);
-
-        res.status(500).json({
-            message: "Chatbot error",
-        });
-    }
+    res.status(500).json({
+      reply:
+        "Unable to analyze symptoms currently.",
+    });
+  }
 });
 
 module.exports = router;
