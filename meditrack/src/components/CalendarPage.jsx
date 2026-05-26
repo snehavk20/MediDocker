@@ -2,6 +2,7 @@ import { palette } from "../data/constants.js";
 import { Card, Tag } from "./SharedUI.jsx";
 import { useState, useEffect } from "react";
 
+
 import {
   getCalendarEvents,
   addCalendarEvent,
@@ -165,7 +166,7 @@ export default function CalendarPage({
     });
 
     // UPDATE GLOBAL NOTIFICATIONS
-    setNotifications(generated);
+    
 
   }, [events]);
 
@@ -242,114 +243,6 @@ export default function CalendarPage({
       }}
     >
 
-      {/* NOTIFICATION DROPDOWN */}
-      {showNotifications && (
-
-        <div
-          style={{
-            position: "absolute",
-            top: -10,
-            right: 20,
-
-            width: 320,
-
-            background: darkMode
-              ? "#1e293b"
-              : "#fff",
-
-            borderRadius: 16,
-
-            padding: 16,
-
-            boxShadow:
-              "0 8px 32px rgba(0,0,0,0.2)",
-
-            zIndex: 999,
-          }}
-        >
-
-          <div
-            style={{
-              fontWeight: 700,
-              marginBottom: 12,
-              color: textColor,
-            }}
-          >
-            Notifications
-          </div>
-
-          {notifications.length === 0 ? (
-
-            <div
-              style={{
-                fontSize: 13,
-                color: mutedColor,
-              }}
-            >
-              No reminders
-            </div>
-
-          ) : (
-
-            notifications.map((n) => (
-
-              <div
-                key={n.id}
-                style={{
-                  padding: 12,
-                  borderRadius: 12,
-
-                  background: darkMode
-                    ? "#334155"
-                    : "#f8fafc",
-
-                  marginBottom: 10,
-                }}
-              >
-
-                <div
-                  style={{
-                    fontWeight: 600,
-                    marginBottom: 4,
-                    color: textColor,
-                  }}
-                >
-                  📅 {n.label}
-                </div>
-
-                <div
-                  style={{
-                    fontSize: 13,
-                    color: mutedColor,
-                  }}
-                >
-                  {n.daysLeft === 0
-                    ? "Today"
-                    : `In ${n.daysLeft} day(s)`}
-                </div>
-
-                <div
-                  style={{
-                    fontSize: 12,
-                    marginTop: 4,
-                    color: mutedColor,
-                  }}
-                >
-                  {n.date} {n.month}
-
-                  {n.time &&
-                    ` • ${n.time}`}
-                </div>
-
-              </div>
-
-            ))
-
-          )}
-
-        </div>
-
-      )}
 
       {/* POPUP REMINDER */}
       {popupReminder && (

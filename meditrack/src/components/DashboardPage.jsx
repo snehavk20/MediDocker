@@ -19,7 +19,11 @@ import {
   getCalendarEvents,
 } from "../data/api.js";
 
-export default function DashboardPage({ darkMode, userProfile = {} }) {
+export default function DashboardPage({
+  darkMode,
+  userProfile = {},
+  setNotifications,
+}) {
   const textColor = darkMode ? "#e2e8f0" : palette.text;
   const mutedColor = darkMode ? "#94a3b8" : palette.textMuted;
   const border = darkMode ? "#334155" : palette.border;
@@ -36,6 +40,36 @@ export default function DashboardPage({ darkMode, userProfile = {} }) {
     return () => clearInterval(interval);
   }, []);
 
+  const generateNotifications = (events) => {
+    const now = new Date();
+    const generated = [];
+
+    events.forEach((event) => {
+      if (event.type !== "appointment") return;
+
+      const eventDate = new Date(event.year, event.month, event.date);
+
+      const diffTime = eventDate.getTime() - now.getTime();
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+      if (diffDays >= 0 && diffDays <= 7) {
+        generated.push({
+          id: event._id,
+          label: event.label,
+          date: event.date,
+          month: new Date(event.year, event.month).toLocaleString(
+            "default",
+            { month: "short" }
+          ),
+          time: event.time,
+          daysLeft: diffDays,
+        });
+      }
+    });
+
+    return generated;
+  };
+
   const loadDashboardData = async () => {
     try {
       const expenseRes = await getExpenses();
@@ -47,9 +81,14 @@ export default function DashboardPage({ darkMode, userProfile = {} }) {
         today.getFullYear()
       );
 
+      const events = calendarRes || [];
+
       setExpenses(expenseRes || []);
       setDoctorVisits(doctorRes || []);
-      setCalendarEvents(calendarRes || []);
+      setCalendarEvents(events);
+
+      const notifications = generateNotifications(events);
+
     } catch (err) {
       console.log(err);
     }
@@ -132,7 +171,6 @@ export default function DashboardPage({ darkMode, userProfile = {} }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      {/* HERO */}
       <Card
         {...cardProps}
         style={{
@@ -142,58 +180,18 @@ export default function DashboardPage({ darkMode, userProfile = {} }) {
           padding: 20,
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: 18,
-          }}
-        >
-          {/* LEFT */}
+        <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 18 }}>
           <div style={{ display: "flex", gap: 18, alignItems: "center" }}>
-            <div
-              style={{
-                width: 70,
-                height: 70,
-                borderRadius: "50%",
-                background: "rgba(255,255,255,0.2)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 30,
-              }}
-            >
+            <div style={{ width: 70, height: 70, borderRadius: "50%", background: "rgba(255,255,255,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30 }}>
               👤
             </div>
 
             <div>
-              <div style={{ fontSize: 24, fontWeight: 700 }}>
-                {name}
-              </div>
+              <div style={{ fontSize: 24, fontWeight: 700 }}>{name}</div>
+              <div style={{ fontSize: 15, marginTop: 4, opacity: 0.9 }}>{age} yrs • {gender}</div>
+              <div style={{ marginTop: 10, fontSize: 15, fontWeight: 600 }}>🩸 Blood Group: {bloodGroup}</div>
 
-              <div style={{ fontSize: 15, marginTop: 4, opacity: 0.9 }}>
-                {age} yrs • {gender}
-              </div>
-
-              <div
-                style={{
-                  marginTop: 10,
-                  fontSize: 15,
-                  fontWeight: 600,
-                }}
-              >
-                🩸 Blood Group: {bloodGroup}
-              </div>
-
-              <div
-                style={{
-                  display: "flex",
-                  gap: 8,
-                  marginTop: 10,
-                  flexWrap: "wrap",
-                }}
-              >
+              <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
                 <Tag color="#fff">Height: {height}</Tag>
                 <Tag color="#fff">Weight: {weight}</Tag>
                 <Tag color="#fff">BMI: {bmi}</Tag>
@@ -207,107 +205,45 @@ export default function DashboardPage({ darkMode, userProfile = {} }) {
             </div>
           </div>
 
-          {/* RIGHT */}
           <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 240 }}>
-            <div
-              style={{
-                background: "rgba(255,255,255,0.15)",
-                borderRadius: 12,
-                padding: "10px 14px",
-              }}
-            >
+            <div style={{ background: "rgba(255,255,255,0.15)", borderRadius: 12, padding: "10px 14px" }}>
               <div style={{ fontSize: 13, opacity: 0.8 }}>⚠️ Allergies</div>
               <div style={{ fontSize: 15 }}>{allergies.join(", ")}</div>
             </div>
 
-            <div
-              style={{
-                background: "rgba(255,255,255,0.15)",
-                borderRadius: 12,
-                padding: "10px 14px",
-              }}
-            >
-              <div style={{ fontSize: 13, opacity: 0.8 }}>
-                🆘 Emergency Contact
-              </div>
+            <div style={{ background: "rgba(255,255,255,0.15)", borderRadius: 12, padding: "10px 14px" }}>
+              <div style={{ fontSize: 13, opacity: 0.8 }}>🆘 Emergency Contact</div>
               <div style={{ fontSize: 15 }}>{emergencyContact}</div>
             </div>
           </div>
         </div>
       </Card>
 
-      {/* SUMMARY */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: 14,
-        }}
-      >
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
         {summaryWidgets.map((w, i) => (
-          <Card
-            key={i}
-            {...cardProps}
-            style={{
-              borderTop: `4px solid ${w.color}`,
-              padding: 18,
-            }}
-          >
+          <Card key={i} {...cardProps} style={{ borderTop: `4px solid ${w.color}`, padding: 18 }}>
             <div style={{ fontSize: 28 }}>{w.icon}</div>
-
-            <div
-              style={{
-                fontSize: 22,
-                fontWeight: 700,
-                color: w.color,
-                marginTop: 8,
-              }}
-            >
+            <div style={{ fontSize: 22, fontWeight: 700, color: w.color, marginTop: 8 }}>
               {w.value}
             </div>
-
-            <div style={{ fontSize: 15, fontWeight: 600, marginTop: 4 }}>
-              {w.label}
-            </div>
-
-            <div style={{ fontSize: 13, color: mutedColor, marginTop: 2 }}>
-              {w.sub}
-            </div>
+            <div style={{ fontSize: 15, fontWeight: 600, marginTop: 4 }}>{w.label}</div>
+            <div style={{ fontSize: 13, color: mutedColor, marginTop: 2 }}>{w.sub}</div>
           </Card>
         ))}
       </div>
 
-      {/* CHART */}
       <Card {...cardProps}>
-        <div
-          style={{
-            fontWeight: 700,
-            fontSize: 18,
-            marginBottom: 18,
-            color: textColor,
-          }}
-        >
+        <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 18, color: textColor }}>
           💰 Expense Trend (₹)
         </div>
 
         <ResponsiveContainer width="100%" height={260}>
           <BarChart data={expenseData}>
             <CartesianGrid strokeDasharray="3 3" stroke={border} />
-
-            <XAxis
-              dataKey="month"
-              tick={{ fontSize: 12, fill: mutedColor }}
-            />
-
+            <XAxis dataKey="month" tick={{ fontSize: 12, fill: mutedColor }} />
             <YAxis tick={{ fontSize: 12, fill: mutedColor }} />
-
             <Tooltip formatter={(v) => `₹${v}`} />
-
-            <Bar
-              dataKey="amount"
-              fill={palette.primary}
-              radius={[6, 6, 0, 0]}
-            />
+            <Bar dataKey="amount" fill={palette.primary} radius={[6, 6, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </Card>

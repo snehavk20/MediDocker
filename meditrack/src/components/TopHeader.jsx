@@ -1,20 +1,11 @@
 import { pageTitles, palette } from "../data/constants.js";
 
-/**
- * TopHeader
- * Props:
- * activePage
- * darkMode
- * userProfile
- * notifications
- * toggleNotifications
- */
-
 export default function TopHeader({
   activePage,
   darkMode,
   userProfile = {},
   notifications = [],
+  showNotifications = false,
   toggleNotifications = () => {},
 }) {
 
@@ -30,7 +21,6 @@ export default function TopHeader({
   const muted =
     darkMode ? "#94a3b8" : palette.textMuted;
 
-  // USER INITIALS
   const initials = userProfile.name
     ? userProfile.name
         .trim()
@@ -41,7 +31,6 @@ export default function TopHeader({
         .join("")
     : "?";
 
-  // GREETING
   const hour = new Date().getHours();
 
   const greeting =
@@ -52,7 +41,6 @@ export default function TopHeader({
         : "Good evening";
 
   return (
-
     <div
       style={{
         padding: "16px 28px",
@@ -63,7 +51,7 @@ export default function TopHeader({
         justifyContent: "space-between",
         position: "sticky",
         top: 0,
-        zIndex: 10,
+        zIndex: 1000,
       }}
     >
 
@@ -77,8 +65,7 @@ export default function TopHeader({
             color: textColor,
           }}
         >
-          {pageTitles[activePage] ??
-            "MediDocker"}
+          {pageTitles[activePage] ?? "MediDocker"}
         </div>
 
         {userProfile.name && (
@@ -91,8 +78,7 @@ export default function TopHeader({
             }}
           >
             {greeting},{" "}
-            {userProfile.name.split(" ")[0]}
-            {" "}👋
+            {userProfile.name.split(" ")[0]} 👋
           </div>
 
         )}
@@ -105,30 +91,145 @@ export default function TopHeader({
           display: "flex",
           gap: 10,
           alignItems: "center",
+          position: "relative",
         }}
       >
 
+        {/* NOTIFICATION DROPDOWN */}
+        {showNotifications && (
+
+          <div
+            style={{
+              position: "absolute",
+              top: 55,
+              right: 0,
+
+              width: 320,
+
+              background:
+                darkMode ? "#1e293b" : "#fff",
+
+              borderRadius: 16,
+
+              padding: 16,
+
+              boxShadow:
+                "0 8px 32px rgba(0,0,0,0.2)",
+
+              zIndex: 9999,
+            }}
+          >
+
+            <div
+              style={{
+                fontWeight: 700,
+                marginBottom: 12,
+                color: textColor,
+              }}
+            >
+              Notifications
+            </div>
+
+            {notifications.length === 0 ? (
+
+              <div
+                style={{
+                  fontSize: 13,
+                  color: muted,
+                }}
+              >
+                No reminders
+              </div>
+
+            ) : (
+
+              notifications.map((n) => (
+
+                <div
+                  key={n.id}
+                  style={{
+                    padding: 12,
+                    borderRadius: 12,
+
+                    background:
+                      darkMode
+                        ? "#334155"
+                        : "#f8fafc",
+
+                    marginBottom: 10,
+                  }}
+                >
+
+                  <div
+                    style={{
+                      fontWeight: 600,
+                      marginBottom: 4,
+                      color: textColor,
+                    }}
+                  >
+                    📅 {n.label}
+                  </div>
+
+                  <div
+                    style={{
+                      fontSize: 13,
+                      color: muted,
+                    }}
+                  >
+                    {n.daysLeft === 0
+                      ? "Today"
+                      : `In ${n.daysLeft} day(s)`}
+                  </div>
+
+                  <div
+                    style={{
+                      fontSize: 12,
+                      marginTop: 4,
+                      color: muted,
+                    }}
+                  >
+                    {n.date} {n.month}
+
+                    {n.time &&
+                      ` • ${n.time}`}
+                  </div>
+
+                </div>
+
+              ))
+
+            )}
+
+          </div>
+
+        )}
+
         {/* BELL */}
         <div
-          onClick={toggleNotifications}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleNotifications();
+          }}
           style={{
             cursor: "pointer",
             position: "relative",
 
-            width: 38,
-            height: 38,
+            width: 48,
+            height: 48,
 
             borderRadius: "50%",
 
-            background: darkMode
-              ? "#334155"
-              : "#f1f5f9",
+            background:
+              darkMode
+                ? "#334155"
+                : "#f1f5f9",
 
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
 
             fontSize: 18,
+            userSelect: "none",
           }}
         >
 
@@ -139,11 +240,11 @@ export default function TopHeader({
             <div
               style={{
                 position: "absolute",
-                top: 8,
-                right: 8,
+                top: 6,
+                right: 6,
 
-                width: 10,
-                height: 10,
+                width: 14,
+                height: 14,
 
                 borderRadius: "50%",
 
@@ -157,9 +258,7 @@ export default function TopHeader({
 
         {/* AVATAR */}
         <div
-          title={
-            userProfile.name || "Profile"
-          }
+          title={userProfile.name || "Profile"}
           style={{
             width: 36,
             height: 36,
@@ -190,8 +289,6 @@ export default function TopHeader({
         </div>
 
       </div>
-
     </div>
-
   );
 }
