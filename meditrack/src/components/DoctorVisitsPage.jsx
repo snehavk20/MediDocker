@@ -56,18 +56,14 @@ export default function DoctorVisitsPage({
   const [editingId, setEditingId] =
     useState(null);
 
-  const [form, setForm] =
-    useState({
-
-      doctor: "",
-
-      hospital: "",
-
-      reason: "",
-
-      date: "",
-    });
-
+const [form, setForm] = useState({
+  doctor: "",
+  doctorPhone: "",
+  hospital: "",
+  hospitalPhone: "",
+  reason: "",
+  date: "",
+});
 
   useEffect(() => {
 
@@ -133,16 +129,20 @@ export default function DoctorVisitsPage({
         ]);
       }
 
-      setForm({
+  setForm({
 
-        doctor: "",
+  doctor: "",
 
-        hospital: "",
+  doctorPhone: "",
 
-        reason: "",
+  hospital: "",
 
-        date: "",
-      });
+  hospitalPhone: "",
+
+  reason: "",
+
+  date: "",
+});
 
     } catch (error) {
 
@@ -210,6 +210,29 @@ export default function DoctorVisitsPage({
               }))
             }
           />
+          
+          <input
+  placeholder="Doctor Contact No."
+  value={form.doctorPhone}
+  onChange={(e) =>
+    setForm({
+      ...form,
+      doctorPhone: e.target.value,
+    })
+  }
+/>
+
+          <input
+  placeholder="Hospital Contact No."
+  value={form.hospitalPhone}
+  onChange={(e) =>
+    setForm({
+      ...form,
+      hospitalPhone: e.target.value,
+    })
+  }
+/>
+
 
           <input
             type="text"
@@ -336,6 +359,23 @@ export default function DoctorVisitsPage({
                     📅 {v.date}
                   </div>
 
+                  <div
+  style={{
+    color: mutedColor,
+    marginTop: 4,
+  }}
+>
+  📞 Doctor: {v.doctorPhone || "N/A"}
+</div>
+
+<div
+  style={{
+    color: mutedColor,
+  }}
+>
+  ☎️ Hospital: {v.hospitalPhone || "N/A"}
+</div>
+
                 </div>
 
                 <div
@@ -355,18 +395,25 @@ export default function DoctorVisitsPage({
 
                       setEditingId(v._id);
 
-                      setForm({
+                     setForm({
 
-                        doctor: v.doctor,
+  doctor: v.doctor,
 
-                        hospital: v.hospital,
+  doctorPhone:
+    v.doctorPhone || "",
 
-                        reason: v.reason,
+  hospital: v.hospital,
 
-                        date: v.date,
-                      });
+  hospitalPhone:
+    v.hospitalPhone || "",
+
+  reason: v.reason,
+
+  date: v.date,
+});
                     }}
                   >
+
                     Edit
                   </button>
 

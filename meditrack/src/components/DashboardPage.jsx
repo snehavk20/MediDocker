@@ -18,6 +18,7 @@ import { Card, Tag } from "./SharedUI.jsx";
 import {
   getExpenses,
   getDoctorVisits,
+  getCalendarEvents,
 } from "../data/api.js";
 
 /**
@@ -42,6 +43,8 @@ export default function DashboardPage({
   const [expenses, setExpenses] = useState([]);
 
   const [doctorVisits, setDoctorVisits] = useState([]);
+  const [calendarEvents, setCalendarEvents] =
+  useState([]);
 
   // ─────────────────────────────────────────────
   // FETCH DATA
@@ -62,25 +65,39 @@ export default function DashboardPage({
 
   }, []);
 
-  const loadDashboardData = async () => {
+const loadDashboardData = async () => {
 
-    try {
+  try {
 
-      const expenseRes = await getExpenses();
+    const expenseRes =
+      await getExpenses();
 
-      const doctorRes = await getDoctorVisits();
+    const doctorRes =
+      await getDoctorVisits();
 
-      setExpenses(expenseRes || []);
+    const today = new Date();
 
-      setDoctorVisits(doctorRes || []);
+    const calendarRes =
+      await getCalendarEvents(
+        today.getMonth(),
+        today.getFullYear()
+      );
 
-    } catch (err) {
+    setExpenses(expenseRes || []);
 
-      console.log(err);
+    setDoctorVisits(doctorRes || []);
 
-    }
+    setCalendarEvents(
+      calendarRes || []
+    );
 
-  };
+  } catch (err) {
+
+    console.log(err);
+
+  }
+
+};
 
   // ─────────────────────────────────────────────
   // PROFILE VALUES
@@ -129,11 +146,38 @@ export default function DashboardPage({
   // NEXT APPOINTMENT
   // ─────────────────────────────────────────────
 
-  const nextAppointment =
-    doctorVisits.length > 0
-      ? doctorVisits[0]
-      : null;
+const nextAppointment =
+  calendarEvents
 
+    .filter(
+      (event) =>
+        event.type ===
+          "appointment" &&
+
+        new Date(
+          event.year,
+          event.month,
+          event.date
+        ) >= new Date()
+    )
+
+    .sort((a, b) => {
+
+      const dateA = new Date(
+        a.year,
+        a.month,
+        a.date
+      );
+
+      const dateB = new Date(
+        b.year,
+        b.month,
+        b.date
+      );
+
+      return dateA - dateB;
+
+    })[0] || null;
   // ─────────────────────────────────────────────
   // TOTAL MONTHLY SPEND
   // ─────────────────────────────────────────────
@@ -183,13 +227,15 @@ export default function DashboardPage({
 
       label: "Next Appointment",
 
-      value: nextAppointment
-        ? nextAppointment.doctor
-        : "None",
+value: nextAppointment
+  ? nextAppointment.label
+  : "None",
 
-      sub: nextAppointment
-        ? nextAppointment.date
-        : "No appointments",
+sub: nextAppointment
+  ? `${nextAppointment.date}/${
+      nextAppointment.month + 1
+    }/${nextAppointment.year}`
+  : "No appointments",
 
       color: palette.primary,
     },
