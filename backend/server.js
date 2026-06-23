@@ -33,25 +33,30 @@ mongoose.connect(process.env.MONGO_URI)
   });
 // ---- SIGNUP API ----
 app.post("/signup", async (req, res) => {
-    const { username, email, password } = req.body;
-    
-    console.log("Signup attempt:", { username, email }); // Debug log
+    const { username, name, email, password } = req.body;
+    const fullName = name || username;
+
+    console.log("Signup attempt:", { fullName, email }); // Debug log
+
+    if (!fullName || !email || !password) {
+        return res.status(400).json({ status: "error", message: "Name, email, and password are required." });
+    }
 
     try {
         const exists = await User.findOne({ email });
         if (exists) {
             console.log("Email already exists");
-            return res.json({ status: "error", message: "Email already exists" });
+            return res.status(400).json({ status: "error", message: "Email already exists" });
         }
 
-        const newUser = await User.create({ username, email, password });
+        const newUser = await User.create({ name: fullName, email, password });
         console.log("User created:", newUser._id);
         
-        res.json({ status: "success", message: "Account created successfully!" });
+        res.status(201).json({ status: "success", message: "Account created successfully!" });
 
     } catch (err) {
         console.error("Signup error:", err);
-        res.json({ status: "error", message: err.message });
+        res.status(500).json({ status: "error", message: err.message });
     }
 });
 
