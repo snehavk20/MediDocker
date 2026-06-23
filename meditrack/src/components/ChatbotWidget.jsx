@@ -1,105 +1,207 @@
-import { useState } from "react";
+import {
+  useEffect,
+  useState,
+} from "react";
+
 import { palette } from "../data/constants.js";
+
 import { askChatbot } from "../data/api.js";
 
-/**
- * ChatbotWidget — floating bottom-right chatbot
- * Props: darkMode
- */
-export default function ChatbotWidget({ darkMode }) {
-  const [open, setOpen]       = useState(false);
-  const [messages, setMessages] = useState([
-    {
-      from: "bot",
-      text: "Hi! I'm your health assistant 🩺 Describe your symptoms and I'll suggest which specialist to visit.",
-    },
-  ]);
-  const [input, setInput] = useState("");
+export default function ChatbotWidget({
+  darkMode,
+}) {
+  const [open, setOpen] =
+    useState(false);
 
-  const cardBg    = darkMode ? "#1e293b" : "#ffffff";
-  const textColor = darkMode ? "#e2e8f0" : palette.text;
-  const border    = darkMode ? "#334155" : palette.border;
-  const bgLight   = darkMode ? "#0f172a" : "#f1f5f9";
+  const [showIntro, setShowIntro] =
+    useState(true);
+
+  const [loading, setLoading] =
+    useState(false);
+
+  const [messages, setMessages] =
+    useState([
+      {
+        from: "bot",
+        text: "Hello 👋 I'm your AI Health Assistant. Describe symptoms and I’ll suggest which specialist doctor you should consult.",
+      },
+    ]);
+
+  const [input, setInput] =
+    useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowIntro(false);
+    }, 6000);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  const cardBg = darkMode
+    ? "#111827"
+    : "#ffffff";
+
+  const textColor = darkMode
+    ? "#e2e8f0"
+    : "#0f172a";
+
+  const border = darkMode
+    ? "#334155"
+    : "#e2e8f0";
+
+  const bgLight = darkMode
+    ? "#1e293b"
+    : "#f8fafc";
 
   const send = async () => {
+    if (!input.trim()) return;
 
-  if (!input.trim()) return;
-
-  const userMessage = input;
-
-  setMessages((prev) => [
-    ...prev,
-    { from: "user", text: userMessage },
-  ]);
-
-  setInput("");
-
-  try {
-
-    const response = await askChatbot(userMessage);
+    const userMessage = input;
 
     setMessages((prev) => [
       ...prev,
       {
-        from: "bot",
-        text: response.reply,
+        from: "user",
+        text: userMessage,
       },
     ]);
 
-  } catch (err) {
+    setInput("");
 
-    setMessages((prev) => [
-      ...prev,
-      {
-        from: "bot",
-        text: "Unable to analyze symptoms currently.",
-      },
-    ]);
-  }
-};
+    setLoading(true);
+
+    try {
+      const response =
+        await askChatbot(
+          userMessage
+        );
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          from: "bot",
+          text: response.reply,
+        },
+      ]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          from: "bot",
+          text: "Unable to analyze symptoms currently.",
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div style={{ position: "fixed", bottom: 24, right: 24, zIndex: 100 }}>
-      {/* Chat Window */}
+    <>
+      {/* INTRO POPUP */}
+      {showIntro && !open && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: 120,
+            right: 24,
+            width: 300,
+            padding: 18,
+            borderRadius: 18,
+            background:
+              "linear-gradient(135deg,#2563eb,#06b6d4)",
+            color: "white",
+            zIndex: 1000,
+            boxShadow:
+              "0 10px 30px rgba(0,0,0,0.25)",
+            animation:
+              "fadeIn 0.5s ease",
+          }}
+        >
+          <div
+            style={{
+              fontWeight: 700,
+              fontSize: 16,
+              marginBottom: 8,
+            }}
+          >
+            🩺 AI Health Assistant
+          </div>
+
+          <div
+            style={{
+              fontSize: 14,
+              lineHeight: 1.6,
+            }}
+          >
+            Describe your symptoms and
+            I’ll help suggest the right
+            medical specialist.
+          </div>
+        </div>
+      )}
+
+      {/* CHAT WINDOW */}
       {open && (
         <div
           style={{
-            position: "absolute",
-            bottom: 68,
-            right: 0,
-            width: 320,
+            position: "fixed",
+            bottom: 110,
+            right: 24,
+            width: 380,
+            height: 560,
             background: cardBg,
-            borderRadius: 16,
-            boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
+            borderRadius: 24,
+            overflow: "hidden",
             border: `1px solid ${border}`,
+            boxShadow:
+              "0 15px 50px rgba(0,0,0,0.25)",
+            zIndex: 1000,
             display: "flex",
             flexDirection: "column",
-            overflow: "hidden",
           }}
         >
-          {/* Header */}
+          {/* HEADER */}
           <div
             style={{
-              background: `linear-gradient(135deg, ${palette.primary}, ${palette.teal})`,
-              padding: "14px 16px",
-              color: "#fff",
+              padding: 20,
+              background:
+                "linear-gradient(135deg,#2563eb,#06b6d4)",
+              color: "white",
             }}
           >
-            <div style={{ fontWeight: 700, fontSize: 15 }}>🤖 Health Assistant</div>
-            <div style={{ fontSize: 11, opacity: 0.85 }}>
-              Symptom checker &amp; specialist guide
+            <div
+              style={{
+                fontSize: 20,
+                fontWeight: 700,
+              }}
+            >
+              🤖 Health Assistant
+            </div>
+
+            <div
+              style={{
+                opacity: 0.9,
+                marginTop: 4,
+                fontSize: 13,
+              }}
+            >
+              Symptom guidance &
+              specialist suggestions
             </div>
           </div>
 
-          {/* Messages */}
+          {/* MESSAGES */}
           <div
             style={{
-              height: 260,
+              flex: 1,
               overflowY: "auto",
-              padding: 12,
+              padding: 16,
               display: "flex",
               flexDirection: "column",
-              gap: 8,
+              gap: 12,
+              background: bgLight,
             }}
           >
             {messages.map((m, i) => (
@@ -107,64 +209,100 @@ export default function ChatbotWidget({ darkMode }) {
                 key={i}
                 style={{
                   display: "flex",
-                  justifyContent: m.from === "user" ? "flex-end" : "flex-start",
+                  justifyContent:
+                    m.from === "user"
+                      ? "flex-end"
+                      : "flex-start",
                 }}
               >
                 <div
                   style={{
                     maxWidth: "80%",
-                    padding: "8px 12px",
-                    borderRadius:
-                      m.from === "user"
-                        ? "12px 12px 2px 12px"
-                        : "12px 12px 12px 2px",
+                    padding:
+                      "12px 16px",
+                    borderRadius: 18,
                     background:
-                      m.from === "user" ? palette.primary : bgLight,
-                    color: m.from === "user" ? "#fff" : textColor,
-                    fontSize: 12,
-                    lineHeight: 1.55,
+                      m.from === "user"
+                        ? "#2563eb"
+                        : cardBg,
+                    color:
+                      m.from === "user"
+                        ? "#fff"
+                        : textColor,
+                    lineHeight: 1.7,
+                    fontSize: 14,
+                    boxShadow:
+                      "0 2px 8px rgba(0,0,0,0.05)",
                   }}
                 >
                   {m.text}
                 </div>
               </div>
             ))}
+
+            {/* LOADING */}
+            {loading && (
+              <div
+                style={{
+                  display: "flex",
+                  gap: 6,
+                  paddingLeft: 8,
+                }}
+              >
+                <div style={dot()} />
+                <div style={dot()} />
+                <div style={dot()} />
+              </div>
+            )}
           </div>
 
-          {/* Input */}
+          {/* INPUT */}
           <div
             style={{
-              padding: 10,
+              padding: 14,
               borderTop: `1px solid ${border}`,
               display: "flex",
-              gap: 8,
+              gap: 10,
+              background: cardBg,
             }}
           >
             <input
               value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && send()}
-              placeholder="Describe your symptoms…"
+              onChange={(e) =>
+                setInput(
+                  e.target.value
+                )
+              }
+              onKeyDown={(e) =>
+                e.key === "Enter" &&
+                send()
+              }
+              placeholder="Describe symptoms..."
               style={{
                 flex: 1,
-                padding: "8px 12px",
-                borderRadius: 8,
+                padding:
+                  "14px 16px",
+                borderRadius: 14,
                 border: `1px solid ${border}`,
-                background: bgLight,
+                background:
+                  bgLight,
                 color: textColor,
-                fontSize: 12,
+                outline: "none",
+                fontSize: 14,
               }}
             />
+
             <button
               onClick={send}
               style={{
-                padding: "8px 14px",
-                background: palette.primary,
-                color: "#fff",
+                width: 52,
+                borderRadius: 14,
                 border: "none",
-                borderRadius: 8,
+                background:
+                  "#2563eb",
+                color: "white",
+                fontSize: 18,
                 cursor: "pointer",
-                fontWeight: 700,
               }}
             >
               ➤
@@ -173,26 +311,62 @@ export default function ChatbotWidget({ darkMode }) {
         </div>
       )}
 
-      {/* Floating Button */}
+      {/* FLOATING BUTTON */}
       <button
-        onClick={() => setOpen((p) => !p)}
+        onClick={() =>
+          setOpen((p) => !p)
+        }
         style={{
-          width: 56,
-          height: 56,
+          position: "fixed",
+          bottom: 24,
+          right: 24,
+          width: 82,
+          height: 82,
           borderRadius: "50%",
-          background: `linear-gradient(135deg, ${palette.primary}, ${palette.teal})`,
           border: "none",
-          color: "#fff",
-          fontSize: 24,
+          background:
+            "linear-gradient(135deg,#2563eb,#06b6d4)",
+          color: "white",
+          fontSize: 36,
           cursor: "pointer",
-          boxShadow: "0 4px 16px rgba(14,165,233,0.4)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
+          zIndex: 1000,
+          boxShadow:
+            "0 10px 30px rgba(37,99,235,0.5)",
         }}
       >
         {open ? "✕" : "🤖"}
       </button>
-    </div>
+
+      {/* ANIMATION */}
+      <style>
+        {`
+          @keyframes bounce {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+            100% { transform: translateY(0px); }
+          }
+
+          @keyframes fadeIn {
+            from {
+              opacity: 0;
+              transform: translateY(20px);
+            }
+
+            to {
+              opacity: 1;
+              transform: translateY(0px);
+            }
+          }
+        `}
+      </style>
+    </>
   );
 }
+
+const dot = () => ({
+  width: 10,
+  height: 10,
+  borderRadius: "50%",
+  background: "#2563eb",
+  animation: "bounce 1s infinite",
+});

@@ -23,6 +23,7 @@ app.use("/api/report", reportAnalysisRoutes);
 app.use("/api/chatbot", chatbotRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/uploads", express.static("uploads"));
+app.use("/uploads1", express.static("uploads1"));
 
 // ---- CONNECT TO MONGODB ATLAS ----
 mongoose.connect(process.env.MONGO_URI)
@@ -115,7 +116,28 @@ const withUser = (fields) =>
   );
 
 const Expense       = mongoose.model("Expense",       withUser({ amount: Number, category: String, reason: String, date: String }));
-const DoctorVisit   = mongoose.model("DoctorVisit",   withUser({ date: String, doctor: String, hospital: String, reason: String, contact: String, notes: String }));
+const DoctorVisit = mongoose.model(
+  "DoctorVisit",
+  withUser({
+
+    date: String,
+
+    doctor: String,
+
+    doctorPhone: String,
+
+    hospital: String,
+
+    hospitalPhone: String,
+
+    reason: String,
+
+    contact: String,
+
+    notes: String,
+
+  })
+);
 const CalendarEvent = mongoose.model("CalendarEvent", withUser({ date: Number, month: Number, year: Number, type: String, label: String, color: String }));
 const UserProfile = mongoose.model(
   "UserProfile",

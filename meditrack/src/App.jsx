@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { getProfile } from "./data/api.js";
+import { getProfile, getCalendarEvents } from "./data/api.js";
 
 // Layout
 import Sidebar from "./components/Sidebar.jsx";
@@ -33,165 +33,149 @@ const PAGES = {
   settings: (props) => <SettingsPage {...props} />,
 };
 
-// Helper
 const getToken = () => localStorage.getItem("token");
 
 export default function App() {
+  // ---------------- GLOBAL NOTIFICATIONS ----------------
+  const [notifications, setNotifications] = useState([]);
+  const [showNotifications, setShowNotifications] = useState(false);
 
-  // NOTIFICATIONS
-  const [notifications, setNotifications] =
-    useState([]);
+  // ---------------- UI STATE ----------------
+  const [activePage, setActivePage] = useState("dashboard");
+  const [collapsed, setCollapsed] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
 
-  const [showNotifications, setShowNotifications] =
-    useState(false);
+  // ---------------- USER ----------------
+  const [userProfile, setUserProfile] = useState({});
+  const [loadingProfile, setLoadingProfile] = useState(true);
 
-  // APP STATES
-  const [activePage, setActivePage] =
-    useState("dashboard");
-
-  const [collapsed, setCollapsed] =
-    useState(false);
-
-  const [darkMode, setDarkMode] =
-    useState(false);
-
-  // GLOBAL PROFILE
-  const [userProfile, setUserProfile] =
-    useState({});
-
-  // PROFILE LOADING
-  const [loadingProfile, setLoadingProfile] =
-    useState(true);
-
-  // LOGOUT
-  const handleLogout = () => {
-
-    localStorage.removeItem("loggedIn");
-    localStorage.removeItem("token");
-
-    window.location.replace(
-      "http://127.0.0.1:5500/login/index.html"
-    );
-
-  };
-
-  // AUTH GUARD
   const redirected = useRef(false);
 
+  // ---------------- AUTH ----------------
   useEffect(() => {
-
     if (redirected.current) return;
 
-    const loggedIn =
-      localStorage.getItem("loggedIn") === "true";
-
+    const loggedIn = localStorage.getItem("loggedIn") === "true";
     const token = getToken();
 
     if (!loggedIn || !token) {
-
       redirected.current = true;
-
-      window.location.replace(
-        "/login/login.html"
-      );
-
+      window.location.replace("/login/login.html");
     }
-
   }, []);
 
-  // FETCH PROFILE
+  // ---------------- PROFILE ----------------
   useEffect(() => {
-
     const fetchProfile = async () => {
-
       try {
-
         const data = await getProfile();
-
         setUserProfile(data || {});
-
       } catch (err) {
-
         console.error(err);
-
       } finally {
-
         setLoadingProfile(false);
-
       }
-
     };
 
     fetchProfile();
-
   }, []);
 
-  const loggedIn =
-    localStorage.getItem("loggedIn") === "true";
+  // ---------------- NOTIFICATION ENGINE ----------------
+  const refreshNotifications = async () => {
+    try {
+      const today = new Date();
 
+      const events = await getCalendarEvents(
+        today.getMonth(),
+        today.getFullYear()
+      );
+
+      if (!Array.isArray(events)) {
+        setNotifications([]);
+        return;
+      }
+
+      const now = new Date();
+      const generated = [];
+
+      events.forEach((event) => {
+        if (event.type !== "appointment") return;
+
+        const eventDate = new Date(
+          event.year,
+          event.month,
+          event.date
+        );
+
+        const diffDays = Math.ceil(
+          (eventDate.getTime() - now.getTime()) /
+            (1000 * 60 * 60 * 24)
+        );
+
+        if (diffDays >= 0 && diffDays <= 7) {
+          generated.push({
+            id: event._id,
+            label: event.label,
+            date: event.date,
+            month: new Date(event.year, event.month).toLocaleString(
+              "default",
+              { month: "short" }
+            ),
+            time: event.time,
+            daysLeft: diffDays,
+          });
+        }
+      });
+
+      setNotifications(generated);
+    } catch (err) {
+      console.log(err);
+    }
+  };
+
+  // run once + on page change
+  useEffect(() => {
+    refreshNotifications();
+  }, [activePage]);
+
+  // ---------------- GUARDS ----------------
+  const loggedIn = localStorage.getItem("loggedIn") === "true";
   const token = getToken();
 
   if (!loggedIn || !token) return null;
+  if (loadingProfile) return null;
 
-  // WAIT FOR PROFILE
-  if (loadingProfile) {
-    return null;
-  }
-
-  // FIRST-TIME USER CHECK
   const profileExists =
-    userProfile &&
-    (
-      userProfile.name ||
-      userProfile.age ||
-      userProfile.gender
-    );
+    userProfile?.name || userProfile?.age || userProfile?.gender;
 
-  // SHOW ONBOARDING ONLY FIRST TIME
   if (!profileExists) {
-
     return (
-
       <OnboardingPage
-        onComplete={(profile) => {
-
-          setUserProfile(profile);
-
-        }}
+        onComplete={(profile) => setUserProfile(profile)}
       />
-
     );
-
   }
 
-  const bg =
-    darkMode ? "#0f172a" : palette.bg;
+  const bg = darkMode ? "#0f172a" : palette.bg;
+  const textColor = darkMode ? "#e2e8f0" : palette.text;
 
-  const textColor =
-    darkMode ? "#e2e8f0" : palette.text;
-
-  // GLOBAL PAGE PROPS
   const pageProps = {
-
     darkMode,
     setDarkMode,
-
     userProfile,
     setUserProfile,
 
+    // IMPORTANT: global notifications only
     notifications,
     setNotifications,
 
     showNotifications,
     setShowNotifications,
-
   };
 
-  const PageComponent =
-    PAGES[activePage];
+  const PageComponent = PAGES[activePage];
 
   return (
-
     <div
       style={{
         display: "flex",
@@ -202,8 +186,6 @@ export default function App() {
         color: textColor,
       }}
     >
-
-      {/* SIDEBAR */}
       <Sidebar
         activePage={activePage}
         setActivePage={setActivePage}
@@ -212,33 +194,31 @@ export default function App() {
         darkMode={darkMode}
         setDarkMode={setDarkMode}
         userProfile={userProfile}
-        onLogout={handleLogout}
+        onLogout={() => {
+          localStorage.removeItem("loggedIn");
+          localStorage.removeItem("token");
+          window.location.replace("/login/login.html");
+        }}
       />
 
-      {/* MAIN */}
       <div
         style={{
           flex: 1,
           display: "flex",
           flexDirection: "column",
-          minWidth: 0,
         }}
       >
-
-        {/* HEADER */}
         <TopHeader
           activePage={activePage}
           darkMode={darkMode}
           userProfile={userProfile}
           notifications={notifications}
+          showNotifications={showNotifications}
           toggleNotifications={() =>
-            setShowNotifications(
-              !showNotifications
-            )
+            setShowNotifications((prev) => !prev)
           }
         />
 
-        {/* PAGE */}
         <div
           style={{
             flex: 1,
@@ -246,13 +226,9 @@ export default function App() {
             overflowY: "auto",
           }}
         >
-
           {PageComponent ? (
-
             PageComponent(pageProps)
-
           ) : (
-
             <Card
               darkMode={darkMode}
               style={{
@@ -260,14 +236,9 @@ export default function App() {
                 padding: 60,
               }}
             >
-
-              <div style={{ fontSize: 48 }}>
-                🚧
-              </div>
-
+              <div style={{ fontSize: 48 }}>🚧</div>
               <div
                 style={{
-                  color: textColor,
                   fontSize: 18,
                   fontWeight: 600,
                   marginTop: 12,
@@ -275,20 +246,12 @@ export default function App() {
               >
                 Coming Soon
               </div>
-
             </Card>
-
           )}
-
         </div>
-
       </div>
 
-      {/* CHATBOT */}
       <ChatbotWidget darkMode={darkMode} />
-
     </div>
-
   );
-
 }

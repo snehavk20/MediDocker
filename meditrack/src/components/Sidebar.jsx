@@ -53,11 +53,11 @@ export default function Sidebar({
             style={{
               color: "#fff",
               fontWeight: 800,
-              fontSize: 16,
+              fontSize: 20,
               whiteSpace: "nowrap",
             }}
           >
-            MediTrack
+            MediDocker
           </span>
         )}
         <button

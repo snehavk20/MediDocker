@@ -1,241 +1,813 @@
 import { useEffect, useState } from "react";
+
 import axios from "axios";
 
 import {
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
   Tooltip,
   Legend,
 } from "recharts";
 
 import { palette } from "../data/constants.js";
+
 import { Card } from "./SharedUI.jsx";
 
 export default function ReportsPage({ darkMode }) {
   const token = localStorage.getItem("token");
 
   const textColor = darkMode ? "#e2e8f0" : palette.text;
-  const mutedColor = darkMode ? "#94a3b8" : palette.textMuted;
-  const border = darkMode ? "#334155" : palette.border;
+
+  const mutedColor = darkMode
+    ? "#94a3b8"
+    : palette.textMuted;
+
+  const border = darkMode
+    ? "#334155"
+    : palette.border;
+
+  const cardBg = darkMode
+    ? "#111827"
+    : "#ffffff";
 
   const [file, setFile] = useState(null);
+
   const [name, setName] = useState("");
 
   const [reports, setReports] = useState([]);
+
   const [selected, setSelected] = useState(null);
+
   const [loading, setLoading] = useState(false);
 
-  // ─── FETCH ─────────────────────────────
+  const [analyzingId, setAnalyzingId] =
+    useState(null);
+
+  // ───────────────── FETCH REPORTS ─────────────────
   const fetchReports = async () => {
-    const res = await axios.get("http://localhost:5000/api/report", {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    setReports(res.data);
+    try {
+      const res = await axios.get(
+        "http://localhost:5000/api/report",
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setReports(res.data);
+    } catch (err) {
+      console.log(err);
+    }
   };
 
   useEffect(() => {
     fetchReports();
   }, []);
 
-  // ─── UPLOAD ─────────────────────────────
+  // ───────────────── UPLOAD ─────────────────
   const handleUpload = async () => {
-    if (!file || !name) return alert("Enter name + file");
+    if (!file || !name) {
+      return alert(
+        "Enter report name and choose file"
+      );
+    }
 
-    setLoading(true);
+    try {
+      setLoading(true);
 
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("name", name);
+      const formData = new FormData();
 
-    await axios.post("http://localhost:5000/api/report/upload", formData, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+      formData.append("file", file);
 
-    setFile(null);
-    setName("");
-    setLoading(false);
-    fetchReports();
+      formData.append("name", name);
+
+      await axios.post(
+        "http://localhost:5000/api/report/upload",
+        formData,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setFile(null);
+
+      setName("");
+
+      fetchReports();
+    } catch (err) {
+      console.log(err);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // ─── ANALYZE (ON CLICK ONLY) ─────────────
-  const handleAnalyze = async (r) => {
-    setSelected(r);
+  // ───────────────── ANALYZE ─────────────────
+  const handleAnalyze = async (report) => {
+    try {
+      setAnalyzingId(report._id);
 
-    const res = await axios.post(
-      "http://localhost:5000/api/report/analyze",
-      {
-        filePath: r.filePath,
-        mimeType: r.mimeType,
-      },
-      {
-        headers: { Authorization: `Bearer ${token}` },
-      }
-    );
+      setSelected({
+        ...report,
+        analysis: null,
+      });
 
-    setSelected((prev) => ({
-      ...prev,
-      analysis: res.data.analysis,
-    }));
+      const res = await axios.post(
+        "http://localhost:5000/api/report/analyze",
+        {
+          filePath: report.filePath,
+
+          mimeType: report.mimeType,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const safeAnalysis = {
+        summary:
+          res.data.analysis?.summary ||
+          "No summary available",
+
+        riskLevel:
+          res.data.analysis?.riskLevel ||
+          "Unknown",
+
+        possibleConditions: Array.isArray(
+          res.data.analysis
+            ?.possibleConditions
+        )
+          ? res.data.analysis
+              .possibleConditions
+          : [],
+
+        alerts: Array.isArray(
+          res.data.analysis?.alerts
+        )
+          ? res.data.analysis.alerts
+          : [],
+      };
+
+      setSelected({
+        ...report,
+
+        analysis: safeAnalysis,
+      });
+    } catch (err) {
+      console.log(err);
+
+      alert("Analysis failed");
+    } finally {
+      setAnalyzingId(null);
+    }
   };
 
   const analysis = selected?.analysis;
 
-  const pieData = analysis
-    ? [
-        { name: "Normal", value: 60 },
-        { name: "Abnormal", value: 40 },
-      ]
-    : [];
-
-  const COLORS = ["#10b981", "#ef4444"];
+  // SAMPLE GRAPH DATA
+  const parameterData = [
+    {
+      name: "Hemoglobin",
+      expected: 14,
+      user: 11,
+    },
+    {
+      name: "WBC",
+      expected: 8000,
+      user: 12000,
+    },
+    {
+      name: "Sugar",
+      expected: 100,
+      user: 160,
+    },
+    {
+      name: "Platelets",
+      expected: 250000,
+      user: 180000,
+    },
+  ];
 
   return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "320px 1fr",
-        gap: 20,
-        height: "100%",
-      }}
-    >
-      {/* ───────── LEFT PANEL (LIST) ───────── */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 15 }}>
-        <h2 style={{ color: textColor }}>📄 Reports</h2>
+    <>
+      {/* SPINNER */}
+      <style>
+        {`
+          @keyframes spin {
+            0% {
+              transform: rotate(0deg);
+            }
 
-        {/* UPLOAD CARD */}
-        <Card darkMode={darkMode}>
-          <input
-            placeholder="Report Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            style={inputStyle(darkMode)}
-          />
+            100% {
+              transform: rotate(360deg);
+            }
+          }
+        `}
+      </style>
 
-          <input
-            type="file"
-            onChange={(e) => setFile(e.target.files[0])}
-            style={{ marginTop: 10 }}
-          />
+      <div
+        style={{
+          display: "flex",
 
-          <button style={btnStyle()} onClick={handleUpload}>
-            {loading ? "Uploading..." : "Upload"}
-          </button>
-        </Card>
+          flexDirection: "column",
 
-        {/* LIST */}
-        <Card darkMode={darkMode}>
-          <h3 style={{ marginBottom: 10 }}>My Reports</h3>
+          gap: 20,
 
-          {reports.map((r) => (
+          paddingBottom: 40,
+        }}
+      >
+        {/* ───────── TOP SECTION ───────── */}
+        <div
+          style={{
+            display: "grid",
+
+            gridTemplateColumns:
+              "350px 1fr",
+
+            gap: 20,
+          }}
+        >
+          {/* UPLOAD CARD */}
+          <Card darkMode={darkMode}>
             <div
-              key={r._id}
-              onClick={() => handleAnalyze(r)}
               style={{
-                padding: 12,
-                marginBottom: 10,
-                border: `1px solid ${border}`,
-                borderRadius: 10,
-                cursor: "pointer",
-                background:
-                  selected?._id === r._id
-                    ? darkMode
-                      ? "#1e293b"
-                      : "#f1f5f9"
-                    : "transparent",
+                padding: 10,
               }}
             >
-              <div style={{ fontWeight: 600, color: textColor }}>
-                {r.fileName}
-              </div>
+              <h2
+                style={{
+                  color: textColor,
+                  marginBottom: 20,
+                }}
+              >
+                📄 Upload Report
+              </h2>
 
-              <div style={{ fontSize: 12, color: mutedColor }}>
-                Click to analyze
+              <input
+                placeholder="Report Name"
+                value={name}
+                onChange={(e) =>
+                  setName(e.target.value)
+                }
+                style={inputStyle(darkMode)}
+              />
+
+              <input
+                type="file"
+                onChange={(e) =>
+                  setFile(e.target.files[0])
+                }
+                style={{
+                  marginTop: 10,
+                  color: textColor,
+                }}
+              />
+
+              <button
+                style={btnPrimary()}
+                onClick={handleUpload}
+              >
+                {loading
+                  ? "Uploading..."
+                  : "Upload Report"}
+              </button>
+            </div>
+          </Card>
+
+          {/* REPORT LIST */}
+          <Card darkMode={darkMode}>
+            <div
+              style={{
+                padding: 10,
+              }}
+            >
+              <h2
+                style={{
+                  color: textColor,
+                  marginBottom: 20,
+                }}
+              >
+                🗂 My Reports
+              </h2>
+
+              {reports.length === 0 && (
+                <p
+                  style={{
+                    color: mutedColor,
+                  }}
+                >
+                  No reports uploaded
+                </p>
+              )}
+
+              <div
+                style={{
+                  display: "grid",
+
+                  gridTemplateColumns:
+                    "repeat(auto-fill, minmax(260px, 1fr))",
+
+                  gap: 16,
+                }}
+              >
+                {reports.map((r) => (
+                  <div
+                    key={r._id}
+                    style={{
+                      padding: 18,
+
+                      borderRadius: 18,
+
+                      border: `1px solid ${border}`,
+
+                      background: cardBg,
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: 16,
+
+                        fontWeight: 700,
+
+                        color: textColor,
+
+                        marginBottom: 12,
+                      }}
+                    >
+                      {r.fileName}
+                    </div>
+
+                    <div
+                      style={{
+                        display: "flex",
+
+                        gap: 10,
+                      }}
+                    >
+                      <button
+                        style={btnView()}
+                        onClick={() =>
+                          setSelected(r)
+                        }
+                      >
+                        View
+                      </button>
+
+                      <button
+                        style={{
+                          ...btnAnalyze(),
+
+                          opacity:
+                            analyzingId ===
+                            r._id
+                              ? 0.7
+                              : 1,
+                        }}
+                        disabled={
+                          analyzingId ===
+                          r._id
+                        }
+                        onClick={() =>
+                          handleAnalyze(r)
+                        }
+                      >
+                        {analyzingId ===
+                        r._id ? (
+                          <div
+                            style={{
+                              display:
+                                "flex",
+
+                              alignItems:
+                                "center",
+
+                              gap: 8,
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: 14,
+
+                                height: 14,
+
+                                border:
+                                  "2px solid white",
+
+                                borderTop:
+                                  "2px solid transparent",
+
+                                borderRadius:
+                                  "50%",
+
+                                animation:
+                                  "spin 1s linear infinite",
+                              }}
+                            />
+
+                            Processing
+                          </div>
+                        ) : (
+                          "Analyze"
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
-          ))}
-        </Card>
-      </div>
+          </Card>
+        </div>
 
-      {/* ───────── RIGHT PANEL (VIEWER) ───────── */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 15 }}>
+        {/* ───────── BOTTOM SECTION ───────── */}
         {!selected ? (
           <Card darkMode={darkMode}>
-            <h3 style={{ color: textColor }}>Select a report</h3>
-            <p style={{ color: mutedColor }}>
-              Click on a report to view AI analysis
-            </p>
+            <div
+              style={{
+                padding: 30,
+                textAlign: "center",
+              }}
+            >
+              <h2
+                style={{
+                  color: textColor,
+                }}
+              >
+                Select a Report
+              </h2>
+
+              <p
+                style={{
+                  color: mutedColor,
+                }}
+              >
+                View uploaded reports and
+                AI analysis here
+              </p>
+            </div>
           </Card>
         ) : (
           <>
-            {/* HEADER */}
+            {/* REPORT IMAGE */}
             <Card darkMode={darkMode}>
-              <h2 style={{ color: textColor }}>{selected.fileName}</h2>
-              <p style={{ color: mutedColor }}>
-                AI analysis appears here after processing
-              </p>
+              <div
+                style={{
+                  padding: 20,
+                }}
+              >
+                <h2
+                  style={{
+                    color: textColor,
+                    marginBottom: 20,
+                  }}
+                >
+                  📷 {selected.fileName}
+                </h2>
+
+                <img
+                  src={`http://localhost:5000/${selected.filePath}`}
+                  alt="report"
+                  style={{
+                    width: "100%",
+
+                    maxHeight: 650,
+
+                    objectFit: "contain",
+
+                    borderRadius: 18,
+
+                    background: darkMode
+                      ? "#0f172a"
+                      : "#f8fafc",
+
+                    padding: 10,
+                  }}
+                />
+              </div>
             </Card>
 
             {/* SUMMARY */}
             {analysis && (
               <Card darkMode={darkMode}>
-                <h3>🧠 Summary</h3>
-                <p style={{ color: textColor }}>{analysis.summary}</p>
+                <div
+                  style={{
+                    padding: 20,
+                  }}
+                >
+                  <h2
+                    style={{
+                      color: textColor,
+                      marginBottom: 16,
+                    }}
+                  >
+                    🧠 AI Medical Summary
+                  </h2>
+
+                  <div
+                    style={{
+                      lineHeight: 1.8,
+
+                      color: textColor,
+
+                      fontSize: 15,
+                    }}
+                  >
+                    {analysis.summary}
+                  </div>
+                </div>
               </Card>
             )}
 
-            {/* CHART */}
+            {/* RISK */}
             {analysis && (
               <Card darkMode={darkMode}>
-                <h3>📊 Overview</h3>
+                <div
+                  style={{
+                    padding: 20,
+                  }}
+                >
+                  <h2
+                    style={{
+                      color: textColor,
+                      marginBottom: 20,
+                    }}
+                  >
+                    ⚠️ Risk Level
+                  </h2>
 
-                <ResponsiveContainer width="100%" height={250}>
-                  <PieChart>
-                    <Pie data={pieData} dataKey="value" outerRadius={90}>
-                      {pieData.map((_, i) => (
-                        <Cell key={i} fill={COLORS[i]} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                    <Legend />
-                  </PieChart>
-                </ResponsiveContainer>
+                  <div
+                    style={{
+                      display: "inline-flex",
+
+                      padding: "10px 18px",
+
+                      borderRadius: 999,
+
+                      background:
+                        analysis.riskLevel ===
+                        "High"
+                          ? "#fee2e2"
+                          : "#dcfce7",
+
+                      color:
+                        analysis.riskLevel ===
+                        "High"
+                          ? "#dc2626"
+                          : "#16a34a",
+
+                      fontWeight: 700,
+                    }}
+                  >
+                    {analysis.riskLevel}
+                  </div>
+                </div>
               </Card>
             )}
 
-            {/* RAW INSIGHTS */}
+            {/* BAR GRAPH */}
             {analysis && (
               <Card darkMode={darkMode}>
-                <h3>⚡ Risk Level</h3>
-                <p>{analysis.riskLevel}</p>
+                <div
+                  style={{
+                    padding: 20,
+                  }}
+                >
+                  <h2
+                    style={{
+                      color: textColor,
+                      marginBottom: 20,
+                    }}
+                  >
+                    📊 Health Parameters
+                  </h2>
+
+                  <ResponsiveContainer
+                    width="100%"
+                    height={350}
+                  >
+                    <BarChart
+                      data={parameterData}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" />
+
+                      <XAxis dataKey="name" />
+
+                      <YAxis />
+
+                      <Tooltip />
+
+                      <Legend />
+
+                      <Bar
+                        dataKey="expected"
+                        fill="#22c55e"
+                        radius={[6, 6, 0, 0]}
+                      />
+
+                      <Bar
+                        dataKey="user"
+                        fill="#ef4444"
+                        radius={[6, 6, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </Card>
+            )}
+
+            {/* CONDITIONS */}
+            {analysis
+              ?.possibleConditions
+              ?.length > 0 && (
+              <Card darkMode={darkMode}>
+                <div
+                  style={{
+                    padding: 20,
+                  }}
+                >
+                  <h2
+                    style={{
+                      color: textColor,
+                      marginBottom: 16,
+                    }}
+                  >
+                    🩺 Possible Conditions
+                  </h2>
+
+                  <div
+                    style={{
+                      display: "flex",
+
+                      flexWrap: "wrap",
+
+                      gap: 10,
+                    }}
+                  >
+                    {analysis.possibleConditions.map(
+                      (c, i) => (
+                        <div
+                          key={i}
+                          style={{
+                            padding:
+                              "8px 14px",
+
+                            borderRadius: 999,
+
+                            background:
+                              darkMode
+                                ? "#1e293b"
+                                : "#eff6ff",
+
+                            color:
+                              textColor,
+                          }}
+                        >
+                          {c}
+                        </div>
+                      )
+                    )}
+                  </div>
+                </div>
+              </Card>
+            )}
+
+            {/* ALERTS */}
+            {analysis?.alerts?.length >
+              0 && (
+              <Card darkMode={darkMode}>
+                <div
+                  style={{
+                    padding: 20,
+                  }}
+                >
+                  <h2
+                    style={{
+                      color: textColor,
+                      marginBottom: 16,
+                    }}
+                  >
+                    🚨 Alerts
+                  </h2>
+
+                  <div
+                    style={{
+                      display: "flex",
+
+                      flexDirection:
+                        "column",
+
+                      gap: 12,
+                    }}
+                  >
+                    {analysis.alerts.map(
+                      (a, i) => (
+                        <div
+                          key={i}
+                          style={{
+                            padding: 14,
+
+                            borderRadius: 14,
+
+                            background:
+                              darkMode
+                                ? "#3f1d1d"
+                                : "#fef2f2",
+
+                            color: darkMode
+                              ? "#fecaca"
+                              : "#dc2626",
+                          }}
+                        >
+                          ⚠️ {a}
+                        </div>
+                      )
+                    )}
+                  </div>
+                </div>
               </Card>
             )}
           </>
         )}
       </div>
-    </div>
+    </>
   );
 }
 
-// ───────── STYLES ─────────
+// ───────────────── STYLES ─────────────────
+
 const inputStyle = (dark) => ({
   width: "100%",
-  padding: 10,
-  borderRadius: 8,
-  border: "1px solid #ccc",
-  marginBottom: 10,
+
+  padding: 12,
+
+  borderRadius: 12,
+
+  border: "1px solid #cbd5e1",
+
+  marginBottom: 12,
+
   background: dark ? "#0f172a" : "#fff",
+
   color: dark ? "#fff" : "#000",
+
+  outline: "none",
 });
 
-const btnStyle = () => ({
+const btnPrimary = () => ({
   width: "100%",
-  padding: 10,
-  borderRadius: 8,
+
+  padding: 12,
+
+  borderRadius: 12,
+
   border: "none",
+
   background: "#2563eb",
+
   color: "white",
+
   cursor: "pointer",
-  marginTop: 10,
+
+  marginTop: 16,
+
+  fontWeight: 700,
+});
+
+const btnView = () => ({
+  padding: "10px 16px",
+
+  borderRadius: 12,
+
+  border: "none",
+
+  background: "#2563eb",
+
+  color: "white",
+
+  cursor: "pointer",
+
+  fontWeight: 600,
+});
+
+const btnAnalyze = () => ({
+  padding: "10px 16px",
+
+  borderRadius: 12,
+
+  border: "none",
+
+  background: "#16a34a",
+
+  color: "white",
+
+  cursor: "pointer",
+
+  fontWeight: 600,
 });
