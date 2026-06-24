@@ -1,4 +1,4 @@
-
+const bcrypt = require("bcrypt");
 require("dotenv").config();
 
 
@@ -49,8 +49,14 @@ app.post("/signup", async (req, res) => {
             console.log("Email already exists");
             return res.status(400).json({ status: "error", message: "Email already exists" });
         }
+const hashedPassword =
+  await bcrypt.hash(password, 10);
 
-        const newUser = await User.create({ name: fullName, email, password });
+const newUser = await User.create({
+  name: fullName,
+  email,
+  password: hashedPassword,
+});
         console.log("User created:", newUser._id);
         
         res.status(201).json({ status: "success", message: "Account created successfully!" });
@@ -72,18 +78,27 @@ app.post("/login", async (req, res) => {
             return res.json({ status: "error", message: "User not found" });
         }
 
-        if (user.password !== password) {
-            return res.json({ status: "error", message: "Wrong password" });
-        }
+        const isMatch =
+          await bcrypt.compare(
+    password,
+    user.password
+  );
+
+if (!isMatch) {
+  return res.json({
+    status: "error",
+    message: "Wrong password"
+  });
+}
 
         // ── NEW: generate token ──────────────────────────────────
-        const token = jwt.sign(
-            { userId: user._id },
-            "supersecretkey",       // same value as JWT_SECRET in .env
-            { expiresIn: "7d" }
-        );
+       const token = jwt.sign(
+    { userId: user._id },
+    process.env.JWT_SECRET,
+    { expiresIn: "7d" }
+);
 
-        res.json({ status: "success", token });   // ← now sends token
+res.json({ status: "success", token });
         // ────────────────────────────────────────────────────────
 
     } catch (err) {
@@ -97,7 +112,7 @@ const auth = (req, res, next) => {
   if (!header?.startsWith("Bearer "))
     return res.status(401).json({ error: "No token provided" });
   try {
-    const payload = jwt.verify(header.split(" ")[1], "supersecretkey");
+    const payload = jwt.verify(header.split(" ")[1],  process.env.JWT_SECRET);
     req.userId = payload.userId;
     next();
   } catch {

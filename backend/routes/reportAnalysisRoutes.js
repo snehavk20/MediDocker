@@ -24,7 +24,7 @@ const auth = (req, res, next) => {
   try {
     const payload = jwt.verify(
       header.split(" ")[1],
-      "supersecretkey"
+      process.env.JWT_SECRET
     );
 
     req.userId = payload.userId;
