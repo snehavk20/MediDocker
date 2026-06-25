@@ -120,15 +120,18 @@ router.post(
 
       res.json(newPrescription);
 
-    } catch (err) {
+    }catch (err) {
 
-      console.log("UPLOAD ERROR:", err);
+  console.error(
+    "SIMPLIFY ERROR:",
+    err
+  );
 
-      res.status(500).json({
-        error: err.message,
-      });
+  res.status(500).json({
+    error: err.message,
+  });
 
-    }
+}
 
   }
 );

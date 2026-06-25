@@ -48,7 +48,30 @@ Fields:
 - Category: medical purpose (e.g. Allergy, Fever, etc.)
 `;
 
-    const result = await model.generateContent([prompt, imagePart]);
+    try {
+
+    const result =
+        await model.generateContent([
+            prompt,
+            imagePart,
+        ]);
+
+    const text =
+        result.response.text();
+
+    return {
+        simplified: text,
+    };
+
+} catch (err) {
+
+    console.error(
+        "GEMINI OCR ERROR:",
+        err
+    );
+
+    throw err;
+}
 
     const text = result.response.text();
 

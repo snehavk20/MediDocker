@@ -41,6 +41,7 @@ export default function ReportsPage({ darkMode }) {
   const [reports, setReports] = useState([]);
 
   const [selected, setSelected] = useState(null);
+  const [imageUrl, setImageUrl] = useState(null);
 
   const [loading, setLoading] = useState(false);
 
@@ -109,6 +110,35 @@ export default function ReportsPage({ darkMode }) {
   };
 
   // ───────────────── ANALYZE ─────────────────
+  const fetchImage = async (reportId) => {
+
+  try {
+
+    const res = await axios.get(
+      `http://localhost:5000/api/report/view/${reportId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        responseType: "blob",
+      }
+    );
+
+    const url = URL.createObjectURL(
+      res.data
+    );
+
+    setImageUrl(url);
+
+  } catch (err) {
+
+    console.log(err);
+
+    alert("Unable to load report");
+
+  }
+
+};
   const handleAnalyze = async (report) => {
     try {
       setAnalyzingId(report._id);
@@ -121,9 +151,7 @@ export default function ReportsPage({ darkMode }) {
       const res = await axios.post(
         "http://localhost:5000/api/report/analyze",
         {
-          filePath: report.filePath,
-
-          mimeType: report.mimeType,
+          reportId: report._id,
         },
         {
           headers: {
@@ -354,9 +382,15 @@ export default function ReportsPage({ darkMode }) {
                     >
                       <button
                         style={btnView()}
-                        onClick={() =>
-                          setSelected(r)
-                        }
+                        onClick={async () => {
+
+  setSelected(r);
+
+  await fetchImage(r._id);
+
+}}
+                        
+                      
                       >
                         View
                       </button>
@@ -470,26 +504,23 @@ export default function ReportsPage({ darkMode }) {
                 >
                   📷 {selected.fileName}
                 </h2>
+  
 
                 <img
-                  src={`http://localhost:5000/${selected.filePath}`}
-                  alt="report"
-                  style={{
-                    width: "100%",
-
-                    maxHeight: 650,
-
-                    objectFit: "contain",
-
-                    borderRadius: 18,
-
-                    background: darkMode
-                      ? "#0f172a"
-                      : "#f8fafc",
-
-                    padding: 10,
-                  }}
-                />
+                  src={imageUrl}
+  alt="report"
+  style={{
+    width: "100%",
+    maxHeight: 650,
+    objectFit: "contain",
+    borderRadius: 18,
+    background: darkMode
+      ? "#0f172a"
+      : "#f8fafc",
+    padding: 10,
+  }}
+/>
+                
               </div>
             </Card>
 

@@ -16,10 +16,18 @@ const withUser = (fields) =>
 const Report = mongoose.model(
   "Report",
   withUser({
-    filePath: String,
-    fileName: String,
-    mimeType: String,
-  })
+    encryptedPath: String,
+
+fileName: String,
+
+mimeType: String,
+
+encryptedKey: String,
+
+iv: String,
+
+authTag: String,
+})
 );
 
 module.exports = Report;
