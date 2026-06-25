@@ -145,8 +145,7 @@ export default function App() {
   if (!loggedIn || !token) return null;
   if (loadingProfile) return null;
 
-  const profileExists =
-    userProfile?.name || userProfile?.age || userProfile?.gender;
+  const profileExists = userProfile?.bloodGroup;
 
   if (!profileExists) {
     return (
