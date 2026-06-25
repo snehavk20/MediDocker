@@ -175,7 +175,7 @@ const UserProfile = mongoose.model(
     bmi: String,
     allergies: [String],
     emergencyContact: String,
-    chronicConditions: [String],
+    conditions: [String],
   })
 );
 
@@ -355,30 +355,27 @@ app.get(
   })
 );
 
-app.post(
-  "/api/profile",
-  auth,
-  wrap(async (req, res) => {
-
-    const profile = await UserProfile.findOneAndUpdate(
-
-      { userId: req.userId },
-
-      {
-        ...req.body,
-        userId: req.userId,
-      },
-
-      {
-        upsert: true,
-        new: true,
+app.post("/api/profile", auth, wrap(async (req, res) => {
+  const updated = await User.findByIdAndUpdate(
+    req.userId,  // this IS the userId — no need to set it as a field
+    {
+      $set: {
+        name: req.body.name,
+        age: req.body.age,
+        gender: req.body.gender,
+        bloodGroup: req.body.bloodGroup,
+        height: req.body.height,
+        weight: req.body.weight,
+        bmi: req.body.bmi,
+        allergies: req.body.allergies,
+        emergencyContact: req.body.emergencyContact,
+        conditions: req.body.conditions,
       }
-    );
-
-    res.json(profile);
-
-  })
-);
+    },
+    { new: true }
+  );
+  res.json(updated);
+}));
 
 app.get(
   "/api/emergency-wallpaper",
@@ -386,7 +383,7 @@ app.get(
   wrap(async (req, res) => {
 
     const profile =
-      await UserProfile.findOne({
+      await User.findOne({
         userId: req.userId
       });
 

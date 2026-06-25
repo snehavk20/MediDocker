@@ -82,33 +82,27 @@ export default function OnboardingPage({ onComplete }) {
   try {
 
     const profile = {
+  name: form.name?.trim(),
+  age: Number(form.age),
+  gender: form.gender,
+  weight: Number(form.weight),
+  height: Number(form.height),
+  bloodGroup: form.bloodGroup,
 
-      ...form,
+  bmi: form.weight && form.height
+    ? (form.weight / ((form.height / 100) ** 2)).toFixed(1)
+    : "",
 
-      age: Number(form.age),
-      weight: Number(form.weight),
-      height: Number(form.height),
+  allergies: form.allergies
+    ? form.allergies.split(",").map(a => a.trim()).filter(Boolean)
+    : [],
 
-      bmi: (
-        form.weight /
-        ((form.height / 100) ** 2)
-      ).toFixed(1),
+  conditions: form.conditions
+    ? form.conditions.split(",").map(c => c.trim()).filter(Boolean)
+    : [],
 
-      allergies: form.allergies
-        ? form.allergies
-            .split(",")
-            .map((a) => a.trim())
-            .filter(Boolean)
-        : [],
-
-      conditions: form.conditions
-        ? form.conditions
-            .split(",")
-            .map((c) => c.trim())
-            .filter(Boolean)
-        : [],
-
-    };
+  emergencyContact: form.emergencyContact?.trim(),
+};
 
     // SAVE TO MONGODB
     const savedProfile = await saveProfile(profile);
