@@ -2,6 +2,7 @@ import { palette } from "../data/constants.js";
 import { Card } from "./SharedUI.jsx";
 import { useState, useEffect } from "react";
 import { saveProfile } from "../data/api.js";
+import { downloadEmergencyWallpaper } from "../data/api";
 
 /**
  * SettingsPage
@@ -26,6 +27,46 @@ export default function SettingsPage({
   const setProfile = setUserProfile;
 
   const [saved, setSaved] = useState(false);
+
+  // WALLPAPER  TESTING
+
+const handleDownloadWallpaper = async () => {
+
+  try {
+
+    const blob =
+      await downloadEmergencyWallpaper();
+
+    const url =
+      window.URL.createObjectURL(blob);
+
+    const a =
+      document.createElement("a");
+
+    a.href = url;
+
+    a.download =
+      "MediDocker-Emergency-Wallpaper.png";
+
+    document.body.appendChild(a);
+
+    a.click();
+
+    a.remove();
+
+    window.URL.revokeObjectURL(url);
+
+  } catch (err) {
+
+    console.error(err);
+
+    alert(
+      "Wallpaper generation failed"
+    );
+
+  }
+
+};
 
   // AUTO BMI CALCULATION
   useEffect(() => {
@@ -284,6 +325,37 @@ export default function SettingsPage({
 
       </Card>
 
+
+    {/* EMERGENCY WALLPAPER */}
+    <Card {...cardProps}>
+
+      <div
+        style={{
+          fontWeight: 700,
+          fontSize: 16,
+          marginBottom: 16,
+          color: textColor,
+        }}
+      >
+        🚨 Emergency QR Wallpaper
+      </div>
+
+      <button
+        onClick={handleDownloadWallpaper}
+        style={{
+          padding: "10px 24px",
+          background: palette.primary,
+          color: "#fff",
+          border: "none",
+          borderRadius: 8,
+          cursor: "pointer",
+          fontWeight: 600,
+        }}
+      >
+        Download Emergency Wallpaper
+      </button>
+
+    </Card>
       {/* APPEARANCE */}
       <Card {...cardProps}>
 

@@ -7,45 +7,45 @@ const authMiddleware = require("../middleware/authMiddleware");
 const router = express.Router();
 
 
-// router.get("/profile", authMiddleware, async (req, res) => {
+router.get("/profile", authMiddleware, async (req, res) => {
 
-//   try {
+  try {
 
-//     const user = await User.findById(req.user.userId)
-//       .select("-password");
+    const user = await User.findById(req.user.userId)
+      .select("-password");
 
-//     res.json(user);
+    res.json(user);
 
-//   } catch (err) {
+  } catch (err) {
 
-//     res.status(500).json({
-//       message: "Server error",
-//     });
+    res.status(500).json({
+      message: "Server error",
+    });
 
-//   }
-// });
+  }
+});
 
 
-// router.put("/profile", authMiddleware, async (req, res) => {
+router.put("/profile", authMiddleware, async (req, res) => {
 
-//   try {
+  try {
 
-//     const updatedUser = await User.findByIdAndUpdate(
-//       req.user.userId,
-//       req.body,
-//       { new: true }
-//     ).select("-password");
+    const updatedUser = await User.findByIdAndUpdate(
+      req.user.userId,
+      req.body,
+      { new: true }
+    ).select("-password");
 
-//     res.json(updatedUser);
+    res.json(updatedUser);
 
-//   } catch (err) {
+  } catch (err) {
 
-//     res.status(500).json({
-//       message: "Server error",
-//     });
+    res.status(500).json({
+      message: "Server error",
+    });
 
-//   }
-// });
+  }
+});
 
 
 

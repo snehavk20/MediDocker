@@ -8,6 +8,14 @@ const cors = require("cors");
 const User = require("./models/User");
 const jwt = require('jsonwebtoken');
 
+const emergencyWallpaperRoutes =
+require("./routes/emergencyWallpaperRoutes");
+const QRCode = require("qrcode");
+const sharp = require("sharp");
+const generateWallpaper =
+require("./utils/generateWallpaper");
+
+
 const prescriptionRoutes = require("./routes/prescriptionRoutes");
 const reportAnalysisRoutes = require("./routes/reportAnalysisRoutes");
 const chatbotRoutes = require("./routes/chatbotRoutes");
@@ -21,6 +29,7 @@ app.use(express.json());
 app.use("/api/prescription", prescriptionRoutes);
 app.use("/api/report", reportAnalysisRoutes);
 app.use("/api/chatbot", chatbotRoutes);
+app.use("/api/emergency-wallpaper",emergencyWallpaperRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/uploads", express.static("uploads"));
 app.use("/uploads1", express.static("uploads1"));
@@ -367,6 +376,37 @@ app.post(
     );
 
     res.json(profile);
+
+  })
+);
+
+app.get(
+  "/api/emergency-wallpaper",
+  auth,
+  wrap(async (req, res) => {
+
+    const profile =
+      await UserProfile.findOne({
+        userId: req.userId
+      });
+
+    if (!profile) {
+
+      return res.status(404).json({
+        error: "Profile not found"
+      });
+
+    }
+
+    const wallpaper =
+      await generateWallpaper(profile);
+
+    res.set(
+      "Content-Type",
+      "image/png"
+    );
+
+    res.send(wallpaper);
 
   })
 );

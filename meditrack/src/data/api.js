@@ -156,3 +156,21 @@ export const askChatbot = async (message) => {
 
   return handle(response);
 };
+
+
+// ─── WALLPAPER ────────────────────────────────────────────────────────────────
+export const downloadEmergencyWallpaper = async () => {
+
+  const response = await fetch(
+    `${BASE}/emergency-wallpaper`,
+    {
+      headers: headers()
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error("Failed to generate wallpaper");
+  }
+
+  return response.blob();
+};
