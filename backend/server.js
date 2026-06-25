@@ -21,10 +21,11 @@ const reportAnalysisRoutes = require("./routes/reportAnalysisRoutes");
 const chatbotRoutes = require("./routes/chatbotRoutes");
 const authRoutes = require("./routes/authRoutes");
 
+const path = require("path");
 const app = express();
 app.use(cors());
 app.use(express.json());
-
+app.use(express.static(path.join(__dirname, "public")));
 
 app.use("/api/prescription", prescriptionRoutes);
 app.use("/api/report", reportAnalysisRoutes);
@@ -179,7 +180,6 @@ const UserProfile = mongoose.model(
   })
 );
 
-// ─── EXPENSES ────────────────────────────────────────────────────────────────
 // ─── EXPENSES ────────────────────────────────────────────────────────────────
 
 app.get(
@@ -339,7 +339,6 @@ app.delete("/api/calendar/:id", auth, wrap(async (req, res) => { await CalendarE
 // ─── REPORTS ─────────────────────────────────────────────────────────────────
 app.use("/api/report", reportAnalysisRoutes);
 // ─── USER PROFILE ─────────────────────────────────────────────────────────────
-// ─── USER PROFILE ─────────────────────────────────────────────
 
 app.get(
   "/api/profile",
@@ -347,9 +346,7 @@ app.get(
   wrap(async (req, res) => {
 
     res.json(
-      await UserProfile.findOne({
-        userId: req.userId,
-      }) || {}
+      await User.findById(req.userId).select("-password")
     );
 
   })
@@ -383,9 +380,9 @@ app.get(
   wrap(async (req, res) => {
 
     const profile =
-      await User.findOne({
-        userId: req.userId
-      });
+      await User.findById(
+        req.userId
+      );
 
     if (!profile) {
 
