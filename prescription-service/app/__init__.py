@@ -1,0 +1,1 @@
+"""Prescription extraction AI microservice."""

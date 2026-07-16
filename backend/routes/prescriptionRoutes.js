@@ -12,6 +12,32 @@ const simplifyPrescription = require("../utils/ocrAndSimplify");
 
 const Prescription = require("../models/PrescriptionModel");
 
+const buildExtractedData = (result) => ({
+  success: result.success,
+  confidence: result.confidence,
+  medicines: result.medicines || [],
+  ocrText: result.ocrText || "",
+  ocrConfidence: result.ocrConfidence || 0,
+  error: result.error || null,
+  extractedAt: new Date(),
+});
+
+const saveExtractedData = async (id, userId, extractedData) =>
+  Prescription.findOneAndUpdate(
+    {
+      _id: id,
+      userId,
+    },
+    {
+      $set: {
+        extractedData,
+      },
+    },
+    {
+      new: true,
+    }
+  );
+
 // ─────────────────────────────────────────────
 // AUTH
 // ─────────────────────────────────────────────
@@ -196,6 +222,20 @@ router.post(
           prescription.imageUrl
         );
 
+      const updated = await saveExtractedData(
+        prescription._id,
+        req.userId,
+        buildExtractedData(result)
+      );
+
+      if (!updated) {
+
+        return res.status(404).json({
+          error: "Prescription not found",
+        });
+
+      }
+
       res.json(result);
 
     } catch (err) {
@@ -210,7 +250,118 @@ router.post(
 );
 
 // ─────────────────────────────────────────────
-// 4. EDIT PRESCRIPTION
+// 4. PARSE / EXTRACT PRESCRIPTION (alias for simplify)
+// ─────────────────────────────────────────────
+
+router.post(
+  "/parse/:id",
+  auth,
+  async (req, res) => {
+
+    try {
+
+      const prescription =
+        await Prescription.findOne({
+
+          _id: req.params.id,
+
+          userId: req.userId,
+
+        });
+
+      if (!prescription) {
+
+        return res.status(404).json({
+          error: "Prescription not found",
+        });
+
+      }
+
+      const result =
+        await simplifyPrescription(
+          prescription.imageUrl
+        );
+
+      const updated = await saveExtractedData(
+        prescription._id,
+        req.userId,
+        buildExtractedData(result)
+      );
+
+      if (!updated) {
+
+        return res.status(404).json({
+          error: "Prescription not found",
+        });
+
+      }
+
+      res.json(result);
+
+    } catch (err) {
+
+      console.error("PARSE ERROR:", err);
+
+      res.status(500).json({
+        error: err.message,
+      });
+
+    }
+
+  }
+);
+
+// ─────────────────────────────────────────────
+// 5. GET STORED EXTRACTION
+// ─────────────────────────────────────────────
+
+router.get(
+  "/extraction/:id",
+  auth,
+  async (req, res) => {
+
+    try {
+
+      const prescription =
+        await Prescription.findOne({
+
+          _id: req.params.id,
+
+          userId: req.userId,
+
+        });
+
+      if (!prescription) {
+
+        return res.status(404).json({
+          error: "Prescription not found",
+        });
+
+      }
+
+      if (!prescription.extractedData) {
+
+        return res.status(404).json({
+          error: "No extraction data found. Run parse first.",
+        });
+
+      }
+
+      res.json(prescription.extractedData);
+
+    } catch (err) {
+
+      res.status(500).json({
+        error: err.message,
+      });
+
+    }
+
+  }
+);
+
+// ─────────────────────────────────────────────
+// 6. EDIT PRESCRIPTION
 // ─────────────────────────────────────────────
 
 router.put("/:id", auth, async (req, res) => {
@@ -266,7 +417,7 @@ router.put("/:id", auth, async (req, res) => {
 });
 
 // ─────────────────────────────────────────────
-// 5. DELETE PRESCRIPTION
+// 7. DELETE PRESCRIPTION
 // ─────────────────────────────────────────────
 
 router.delete("/:id", auth, async (req, res) => {

@@ -27,6 +27,12 @@ export default function PrescriptionsPage({ darkMode }) {
 
   const [medicines, setMedicines] = useState([]);
 
+  const [extractionConfidence, setExtractionConfidence] = useState(null);
+
+  const [extractionError, setExtractionError] = useState("");
+
+  const [ocrText, setOcrText] = useState("");
+
   const [loading, setLoading] = useState(false);
 
   const [list, setList] = useState([]);
@@ -115,12 +121,16 @@ export default function PrescriptionsPage({ darkMode }) {
 
   };
 
-  // SIMPLIFY
+  // SIMPLIFY / PARSE
   const handleSimplify = async (id) => {
 
     try {
 
       setLoading(true);
+
+      setExtractionError("");
+
+      setOcrText("");
 
       const res = await axios.post(
         `http://localhost:5000/api/prescription/simplify/${id}`,
@@ -132,13 +142,41 @@ export default function PrescriptionsPage({ darkMode }) {
         }
       );
 
-      let raw = res.data.simplified;
+      setExtractionError(res.data.error || "");
 
-      raw = raw.replace(/```json|```/g, "").trim();
+      setOcrText(res.data.ocrText || "");
 
-      const parsed = JSON.parse(raw);
+      setExtractionConfidence(res.data.confidence ?? null);
 
-      setMedicines(parsed);
+      if (res.data.medicines && Array.isArray(res.data.medicines)) {
+
+        setMedicines(res.data.medicines);
+
+      } else if (res.data.simplified) {
+
+        let raw = res.data.simplified;
+
+        raw = raw.replace(/```json|```/g, "").trim();
+
+        const parsed = JSON.parse(raw);
+
+        setMedicines(
+          parsed.map((m) => ({
+            medicine: m.Medicine || m.medicine,
+            genericName: m.GenericName || m.genericName || "",
+            dosage: m.Dosage || m.dosage || "",
+            frequency: m.Frequency || m.frequency || "",
+            purpose: m.Category || m.purpose || "",
+          }))
+        );
+
+      } else {
+
+        setMedicines([]);
+
+      }
+
+      fetchPrescriptions();
 
       setLoading(false);
 
@@ -148,7 +186,19 @@ export default function PrescriptionsPage({ darkMode }) {
 
       setLoading(false);
 
-      alert("Simplify failed");
+      const message =
+        err.response?.data?.error ||
+        err.response?.data?.detail ||
+        err.message ||
+        "Simplify failed";
+
+      setExtractionError(message);
+
+      setMedicines([]);
+
+      setExtractionConfidence(null);
+
+      alert(message);
 
     }
 
@@ -702,6 +752,86 @@ export default function PrescriptionsPage({ darkMode }) {
 
       )}
 
+      {/* EXTRACTION STATUS */}
+      {!loading &&
+        (extractionError || ocrText || extractionConfidence !== null) &&
+        medicines.length === 0 && (
+
+        <div
+          style={{
+            background: cardBg,
+            border: `1px solid ${border}`,
+            borderRadius: 20,
+            padding: 24,
+          }}
+        >
+
+          <div
+            style={{
+              color: textColor,
+              fontSize: 18,
+              fontWeight: 700,
+              marginBottom: 10,
+            }}
+          >
+            Extraction Result
+          </div>
+
+          {extractionConfidence !== null && (
+
+            <div
+              style={{
+                color: mutedColor,
+                fontSize: 14,
+                marginBottom: 10,
+              }}
+            >
+              Confidence: {extractionConfidence}%
+            </div>
+
+          )}
+
+          {extractionError && (
+
+            <div
+              style={{
+                color: "#dc2626",
+                background: "rgba(239,68,68,0.12)",
+                borderRadius: 10,
+                padding: 12,
+                marginBottom: 12,
+                fontSize: 14,
+              }}
+            >
+              {extractionError}
+            </div>
+
+          )}
+
+          {ocrText && (
+
+            <pre
+              style={{
+                color: textColor,
+                background: darkMode ? "#020617" : "#f8fafc",
+                border: `1px solid ${border}`,
+                borderRadius: 10,
+                padding: 12,
+                whiteSpace: "pre-wrap",
+                overflowX: "auto",
+                fontSize: 13,
+                margin: 0,
+              }}
+            >
+              {ocrText}
+            </pre>
+
+          )}
+
+        </div>
+
+      )}
+
       {/* TABLE */}
       {medicines.length > 0 && (
 
@@ -720,9 +850,36 @@ export default function PrescriptionsPage({ darkMode }) {
               fontSize: 18,
               fontWeight: 700,
               marginBottom: 18,
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
             }}
           >
             Simplified Prescription
+            {extractionConfidence !== null && (
+              <span
+                style={{
+                  fontSize: 13,
+                  fontWeight: 600,
+                  padding: "4px 10px",
+                  borderRadius: 8,
+                  background:
+                    extractionConfidence >= 80
+                      ? "rgba(34,197,94,0.15)"
+                      : extractionConfidence >= 60
+                        ? "rgba(245,158,11,0.15)"
+                        : "rgba(239,68,68,0.15)",
+                  color:
+                    extractionConfidence >= 80
+                      ? "#16a34a"
+                      : extractionConfidence >= 60
+                        ? "#d97706"
+                        : "#dc2626",
+                }}
+              >
+                {extractionConfidence}% confidence
+              </span>
+            )}
           </div>
 
           <div style={{ overflowX: "auto" }}>
@@ -762,6 +919,16 @@ export default function PrescriptionsPage({ darkMode }) {
                       color: textColor,
                     }}
                   >
+                    Generic Name
+                  </th>
+
+                  <th
+                    style={{
+                      padding: 14,
+                      textAlign: "left",
+                      color: textColor,
+                    }}
+                  >
                     Dosage
                   </th>
 
@@ -772,7 +939,17 @@ export default function PrescriptionsPage({ darkMode }) {
                       color: textColor,
                     }}
                   >
-                    Category
+                    Frequency
+                  </th>
+
+                  <th
+                    style={{
+                      padding: 14,
+                      textAlign: "left",
+                      color: textColor,
+                    }}
+                  >
+                    Purpose
                   </th>
 
                 </tr>
@@ -797,7 +974,7 @@ export default function PrescriptionsPage({ darkMode }) {
                         color: textColor,
                       }}
                     >
-                      {m.Medicine}
+                      {m.medicine || m.Medicine}
                     </td>
 
                     <td
@@ -806,7 +983,7 @@ export default function PrescriptionsPage({ darkMode }) {
                         color: mutedColor,
                       }}
                     >
-                      {m.Dosage}
+                      {m.genericName || m.GenericName || "—"}
                     </td>
 
                     <td
@@ -815,7 +992,25 @@ export default function PrescriptionsPage({ darkMode }) {
                         color: mutedColor,
                       }}
                     >
-                      {m.Category}
+                      {m.dosage || m.Dosage}
+                    </td>
+
+                    <td
+                      style={{
+                        padding: 14,
+                        color: mutedColor,
+                      }}
+                    >
+                      {m.frequency || m.Frequency || "—"}
+                    </td>
+
+                    <td
+                      style={{
+                        padding: 14,
+                        color: mutedColor,
+                      }}
+                    >
+                      {m.purpose || m.Category}
                     </td>
 
                   </tr>

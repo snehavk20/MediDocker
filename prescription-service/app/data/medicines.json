@@ -1,0 +1,367 @@
+[
+  {
+    "brand": "Dolo 650",
+    "generic": "Paracetamol",
+    "purpose": "Fever and Pain",
+    "aliases": ["dolo650", "dolo 650mg", "dolo"]
+  },
+  {
+    "brand": "Dolo 500",
+    "generic": "Paracetamol",
+    "purpose": "Fever and Pain",
+    "aliases": ["dolo500", "dolo 500mg"]
+  },
+  {
+    "brand": "Crocin",
+    "generic": "Paracetamol",
+    "purpose": "Fever and Pain",
+    "aliases": ["crocin advance", "crocin pain relief"]
+  },
+  {
+    "brand": "Calpol",
+    "generic": "Paracetamol",
+    "purpose": "Fever and Pain",
+    "aliases": ["calpol syrup", "calpol 500"]
+  },
+  {
+    "brand": "Pantocid",
+    "generic": "Pantoprazole",
+    "purpose": "Acidity and GERD",
+    "aliases": ["pantocid d", "pantocid 40", "pantocld", "pantop"]
+  },
+  {
+    "brand": "Pan 40",
+    "generic": "Pantoprazole",
+    "purpose": "Acidity and GERD",
+    "aliases": ["pan40", "pan d"]
+  },
+  {
+    "brand": "Omez",
+    "generic": "Omeprazole",
+    "purpose": "Acidity and GERD",
+    "aliases": ["omez d", "omez 20"]
+  },
+  {
+    "brand": "Rantac",
+    "generic": "Ranitidine",
+    "purpose": "Acidity and Ulcer",
+    "aliases": ["rantac 150"]
+  },
+  {
+    "brand": "Azithral",
+    "generic": "Azithromycin",
+    "purpose": "Bacterial Infections",
+    "aliases": ["azithral 500", "azithromycin"]
+  },
+  {
+    "brand": "Augmentin",
+    "generic": "Amoxicillin Clavulanate",
+    "purpose": "Bacterial Infections",
+    "aliases": ["augmentin 625", "augmentin duo"]
+  },
+  {
+    "brand": "Mox",
+    "generic": "Amoxicillin",
+    "purpose": "Bacterial Infections",
+    "aliases": ["mox 500", "mox kid"]
+  },
+  {
+    "brand": "Ciplox",
+    "generic": "Ciprofloxacin",
+    "purpose": "Bacterial Infections",
+    "aliases": ["ciplox tz", "ciplox 500"]
+  },
+  {
+    "brand": "Zinetac",
+    "generic": "Ranitidine",
+    "purpose": "Acidity and Ulcer",
+    "aliases": ["zinetac 150"]
+  },
+  {
+    "brand": "Allegra",
+    "generic": "Fexofenadine",
+    "purpose": "Allergy",
+    "aliases": ["allegra 120", "allegra m"]
+  },
+  {
+    "brand": "Cetzine",
+    "generic": "Cetirizine",
+    "purpose": "Allergy",
+    "aliases": ["cetzine 10", "cetirizine"]
+  },
+  {
+    "brand": "Levocet",
+    "generic": "Levocetirizine",
+    "purpose": "Allergy",
+    "aliases": ["levocet m", "levocetirizine"]
+  },
+  {
+    "brand": "Montair",
+    "generic": "Montelukast",
+    "purpose": "Asthma and Allergy",
+    "aliases": ["montair lc", "montair fx"]
+  },
+  {
+    "brand": "Asthalin",
+    "generic": "Salbutamol",
+    "purpose": "Asthma and Breathing",
+    "aliases": ["asthalin inhaler", "salbutamol"]
+  },
+  {
+    "brand": "Combiflam",
+    "generic": "Ibuprofen Paracetamol",
+    "purpose": "Pain and Fever",
+    "aliases": ["combiflam tablet"]
+  },
+  {
+    "brand": "Brufen",
+    "generic": "Ibuprofen",
+    "purpose": "Pain and Inflammation",
+    "aliases": ["brufen 400", "brufen 600"]
+  },
+  {
+    "brand": "Voveran",
+    "generic": "Diclofenac",
+    "purpose": "Pain and Inflammation",
+    "aliases": ["voveran sr", "voveran d"]
+  },
+  {
+    "brand": "Disprin",
+    "generic": "Aspirin",
+    "purpose": "Pain and Blood Thinning",
+    "aliases": ["disprin cv"]
+  },
+  {
+    "brand": "Ecosprin",
+    "generic": "Aspirin",
+    "purpose": "Pain and Blood Thinning",
+    "aliases": ["ecosprin 75", "ecosprin av"]
+  },
+  {
+    "brand": "Glycomet",
+    "generic": "Metformin",
+    "purpose": "Type 2 Diabetes",
+    "aliases": ["glycomet gp", "glycomet 500"]
+  },
+  {
+    "brand": "Telma",
+    "generic": "Telmisartan",
+    "purpose": "Hypertension",
+    "aliases": ["telma h", "telma 40"]
+  },
+  {
+    "brand": "Amlong",
+    "generic": "Amlodipine",
+    "purpose": "Hypertension",
+    "aliases": ["amlong 5", "amlong at"]
+  },
+  {
+    "brand": "Atorva",
+    "generic": "Atorvastatin",
+    "purpose": "Cholesterol",
+    "aliases": ["atorva 10", "atorva 20"]
+  },
+  {
+    "brand": "Shelcal",
+    "generic": "Calcium Vitamin D3",
+    "purpose": "Bone Health",
+    "aliases": ["shelcal hd", "shelcal xt"]
+  },
+  {
+    "brand": "Becosules",
+    "generic": "Vitamin B Complex",
+    "purpose": "Vitamin Deficiency",
+    "aliases": ["becosules z", "becosules capsule"]
+  },
+  {
+    "brand": "Zincovit",
+    "generic": "Multivitamin Zinc",
+    "purpose": "Immunity and Nutrition",
+    "aliases": ["zincovit tablet", "zincovit syrup"]
+  },
+  {
+    "brand": "Emeset",
+    "generic": "Ondansetron",
+    "purpose": "Nausea and Vomiting",
+    "aliases": ["emeset 4", "emeset injection"]
+  },
+  {
+    "brand": "Domstal",
+    "generic": "Domperidone",
+    "purpose": "Nausea and Vomiting",
+    "aliases": ["domstal plus", "domperidone"]
+  },
+  {
+    "brand": "Meftal Spas",
+    "generic": "Mefenamic Acid Dicyclomine",
+    "purpose": "Menstrual Pain and Spasms",
+    "aliases": ["meftal spas tablet"]
+  },
+  {
+    "brand": "Cyclopam",
+    "generic": "Dicyclomine Paracetamol",
+    "purpose": "Abdominal Spasms",
+    "aliases": ["cyclopam tablet"]
+  },
+  {
+    "brand": "Sinarest",
+    "generic": "Paracetamol Phenylephrine",
+    "purpose": "Cold and Flu",
+    "aliases": ["sinarest tablet", "sinarest plus"]
+  },
+  {
+    "brand": "Benadryl",
+    "generic": "Diphenhydramine",
+    "purpose": "Allergy and Cough",
+    "aliases": ["benadryl syrup"]
+  },
+  {
+    "brand": "Ascoril",
+    "generic": "Bromhexine Guaifenesin",
+    "purpose": "Cough and Congestion",
+    "aliases": ["ascoril ls", "ascoril d"]
+  },
+  {
+    "brand": "Alex",
+    "generic": "Chlorpheniramine Dextromethorphan",
+    "purpose": "Cough and Cold",
+    "aliases": ["alex syrup", "alex lozenges"]
+  },
+  {
+    "brand": "Betadine",
+    "generic": "Povidone Iodine",
+    "purpose": "Antiseptic",
+    "aliases": ["betadine gargle", "betadine ointment"]
+  },
+  {
+    "brand": "Volini",
+    "generic": "Diclofenac Linseed Oil",
+    "purpose": "Muscle Pain",
+    "aliases": ["volini gel", "volini spray"]
+  },
+  {
+    "brand": "Thyronorm",
+    "generic": "Levothyroxine",
+    "purpose": "Hypothyroidism",
+    "aliases": ["thyronorm 50", "thyronorm 100"]
+  },
+  {
+    "brand": "Eltroxin",
+    "generic": "Levothyroxine",
+    "purpose": "Hypothyroidism",
+    "aliases": ["eltroxin 50"]
+  },
+  {
+    "brand": "Wysolone",
+    "generic": "Prednisolone",
+    "purpose": "Inflammation and Allergy",
+    "aliases": ["wysolone 5", "wysolone 10"]
+  },
+  {
+    "brand": "Dexona",
+    "generic": "Dexamethasone",
+    "purpose": "Inflammation",
+    "aliases": ["dexona injection"]
+  },
+  {
+    "brand": "Liv 52",
+    "generic": "Herbal Liver Support",
+    "purpose": "Liver Support",
+    "aliases": ["liv52", "liv 52 ds"]
+  },
+  {
+    "brand": "Duphalac",
+    "generic": "Lactulose",
+    "purpose": "Constipation",
+    "aliases": ["duphalac syrup"]
+  },
+  {
+    "brand": "Cremaffin",
+    "generic": "Liquid Paraffin Milk of Magnesia",
+    "purpose": "Constipation",
+    "aliases": ["cremaffin plus"]
+  },
+  {
+    "brand": "Normaxin",
+    "generic": "Clidinium Chlordiazepoxide",
+    "purpose": "Irritable Bowel Syndrome",
+    "aliases": ["normaxin tablet"]
+  },
+  {
+    "brand": "Rablet",
+    "generic": "Rabeprazole",
+    "purpose": "Acidity and GERD",
+    "aliases": ["rablet d", "rablet 20"]
+  },
+  {
+    "brand": "Enzoflam",
+    "generic": "Aceclofenac",
+    "purpose": "Pain and Inflammation",
+    "aliases": ["Enzglam",
+      "Enzgflam",
+      "Enzolam","aceclofenac", "enzaflam", "enzoflam tablet"]
+  },
+  {
+    "brand": "PanD",
+    "generic": "Pantoprazole",
+    "purpose": "Acidity and GERD",
+    "aliases": ["pand",
+      "pan d",
+      "padhong",
+      "fadong","pand 40", "pan d 40", "pantoprazole"]
+  },
+  {
+    "brand": "Hexigel",
+    "generic": "Hexidine",
+    "purpose": "Antiseptic and Gum Care",
+    "aliases": [ "Herigel",
+      "Hexgel",
+      "Hexigal","hexigel gel", "hexigel gum paint", "hexidine"]
+  },
+  {
+    "brand": "Betaloc",
+    "aliases": [
+      "Betaloc",
+      "Betaloc 100",
+      "Betaloc 100mg",
+      "Betalec",
+      "Betalok"
+    ],
+    "generic": "Metoprolol",
+    "purpose": "Hypertension"
+  },
+  {
+    "brand": "Dorzolamide",
+    "aliases": [
+      "Dorzolamide",
+      "Dorzolamidum",
+      "Dorzolamid",
+      "Dorzolamide 10mg"
+    ],
+    "generic": "Dorzolamide",
+    "purpose": "Glaucoma"
+  },
+  {
+    "brand": "Cimetidine",
+    "aliases": [
+      "Cimetidine",
+      "Cimetidin",
+      "Cimetidine 50mg",
+      "Cimetidine 50"
+    ],
+    "generic": "Cimetidine",
+    "purpose": "Acidity and Ulcer"
+  },
+  {
+    "brand": "Oxprelol",
+    "aliases": [
+      "Oxprelol",
+      "Oxprelol 50",
+      "Oxprelol 50mg",
+      "Oxprenolol"
+    ],
+    "generic": "Oxprenolol",
+    "purpose": "Hypertension"
+  }
+
+]

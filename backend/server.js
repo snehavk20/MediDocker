@@ -252,8 +252,6 @@ app.delete(
 
   })
 );
-// ─── PRESCRIPTIONS ───────────────────────────────────────────────────────────
-app.use("/api/prescription", prescriptionRoutes);
 // ─── DOCTOR VISITS ───────────────────────────────────────────────────────────
 app.get(
   "/api/doctors",
