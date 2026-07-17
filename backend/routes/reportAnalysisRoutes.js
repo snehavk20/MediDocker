@@ -4,6 +4,7 @@ const router = express.Router();
 const multer = require("multer");
 const fs = require("fs");
 const crypto = require("crypto");
+const { extractCBC } = require("../utils/cbcServiceClient");
 
 const {
   encrypt,
@@ -12,10 +13,6 @@ const {
 const jwt = require("jsonwebtoken");
 
 const Report = require("../models/Report");
-
-const { GoogleGenerativeAI } = require("@google/generative-ai");
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
 // ─── AUTH ─────────────────────────────────────────────
 const auth = (req, res, next) => {
@@ -143,10 +140,7 @@ router.post(
     }
   }
 );
-
-
-
-/* ─────────────────────────────────────────────
+/*_____________________________________________
    ANALYZE REPORT
 ──────────────────────────────────────────── */
 router.post("/analyze", auth, async (req, res) => {
@@ -154,8 +148,7 @@ router.post("/analyze", auth, async (req, res) => {
 
     const { reportId } = req.body;
 
-    const report =
-      await Report.findById(reportId);
+    const report = await Report.findById(reportId);
 
     if (!report) {
       return res.status(404).json({
@@ -163,142 +156,47 @@ router.post("/analyze", auth, async (req, res) => {
       });
     }
 
-    const encryptedData =
-      fs.readFileSync(
-        report.encryptedPath
-      );
-
-    const imageData =
-      decrypt(
-        encryptedData,
-        Buffer.from(
-          report.encryptedKey,
-          "hex"
-        ),
-        Buffer.from(
-          report.iv,
-          "hex"
-        ),
-        Buffer.from(
-          report.authTag,
-          "hex"
-        )
-      );
-
-    const mimeType =
-      report.mimeType;
-
-    const model = genAI.getGenerativeModel({
-      model: "gemini-2.5-flash",
-    });
-
-    const prompt = `
-Return ONLY JSON:
-
-{
-  "summary": "",
-  "riskLevel": "Low",
-  "possibleConditions": [],
-  "alerts": [],
-  "parameters": []
-}
-`;
-
-   const imagePart = {
-  inlineData: {
-    data: imageData.toString("base64"),
-    mimeType: mimeType || "image/jpeg",
-  },
-};
-
-
-let result = null;
-
-for (let attempt = 1; attempt <= 3; attempt++) {
-
-  try {
-
-    result = await model.generateContent([
-      prompt,
-      imagePart,
-    ]);
-
-    break;
-
-  } catch (err) {
-
-    console.log(
-      `Gemini attempt ${attempt} failed:`,
-      err.message
+    const encryptedData = fs.readFileSync(
+      report.encryptedPath
     );
 
-    if (attempt < 3) {
+    const imageData = decrypt(
+      encryptedData,
+      Buffer.from(report.encryptedKey, "hex"),
+      Buffer.from(report.iv, "hex"),
+      Buffer.from(report.authTag, "hex")
+    );
 
-      await new Promise(resolve =>
-        setTimeout(resolve, 3000)
-      );
+    // Create temporary image
+    const tempPath =
+      `uploads1/temp-${Date.now()}.png`;
 
-    }
+    fs.writeFileSync(
+      tempPath,
+      imageData
+    );
 
-  }
-}
+    const result =
+      await extractCBC(tempPath);
 
-if (!result) {
+    fs.unlinkSync(tempPath);
 
-  return res.json({
-    analysis: {
-      summary:
-        "AI analysis unavailable because Gemini quota has been exceeded.",
-      riskLevel: "Unknown",
-      possibleConditions: [],
-      alerts: [
-        "Gemini API quota exceeded"
-      ],
-      parameters: [],
-    },
-  });
-
-}
-
-
-let text = result.response.text();
-
-text = text
-  .replace(/```json/g, "")
-  .replace(/```/g, "")
-  .trim();
-
-let parsed;
-
-try {
-
-  parsed = JSON.parse(text);
-
-} catch {
-
-  parsed = {
-    summary: text,
-    riskLevel: "Unknown",
-    possibleConditions: [],
-    alerts: [],
-    parameters: [],
-  };
-
-}
-
-res.json({
-  analysis: parsed,
-});
+    res.json(result);
 
   } catch (err) {
+
     console.log(err);
 
     res.status(500).json({
       error: err.message,
     });
+
   }
 });
 
+/* ─────────────────────────────────────────────
+   ANALYZE REPORT
+──────────────────────────────────────────── */
 
 router.get(
   "/view/:id",

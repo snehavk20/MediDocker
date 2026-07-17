@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from app.cbc.pipeline import run_cbc_pipeline
+from app.cbc.schemas import CBCPipelineResult
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -69,3 +71,37 @@ async def extract_prescription(file: UploadFile = File(...)) -> ExtractionRespon
         ocrConfidence=result.ocrConfidence,
         error=result.error,
     )
+
+# NEW
+@app.post(
+    "/cbc/extract",
+    response_model=CBCPipelineResult,
+    dependencies=[Depends(verify_service_key)],
+)
+async def extract_cbc_report(
+    file: UploadFile = File(...)
+) -> CBCPipelineResult:
+
+    if (
+        not file.content_type
+        or not file.content_type.startswith("image/")
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Upload must be an image file",
+        )
+
+    image_bytes = await file.read()
+
+    if not image_bytes:
+
+        raise HTTPException(
+            status_code=400,
+            detail="Empty file uploaded",
+        )
+
+    result = run_cbc_pipeline(
+        image_bytes
+    )
+
+    return result
