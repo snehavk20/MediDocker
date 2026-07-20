@@ -717,7 +717,10 @@ def _compute_confidence(
 
         score += 0.20
 
-    medicine.confidence = round(min(score, 1.0), 3)
+    medicine.confidence = round(
+        min(score, 1.0),
+        3
+    )
 
 
 # ---------------------------------------------------------
@@ -872,7 +875,7 @@ def deduplicate_medicines(
             merged[key] = med
 
         elif (
-            abs(med.confidence - existing.confidence) < 0.02
+            abs(med.confidence - existing.confidence) < 2
             and len(med.name) > len(existing.name)
         ):
 
@@ -992,7 +995,7 @@ def extract_medicines_from_text(
 
         if (
 
-            med.confidence >= 0.35
+            med.confidence >= 35
 
             or med.verified
 

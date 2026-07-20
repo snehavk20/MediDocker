@@ -1,78 +1,92 @@
-from app.preprocess.image import preprocess_prescription_image
-from app.ocr.paddle_ocr import get_ocr_service
-from app.cbc.parser import parse_cbc_text
-from app.cbc.schemas import CBCPipelineResult, CBCParameter
+import base64
+import json
 
-ocr = get_ocr_service
+from ollama import chat
+
+from app.cbc.schemas import (
+    CBCPipelineResult,
+    CBCParameter,
+)
 
 
-def run_cbc_pipeline(image_bytes: bytes) -> CBCPipelineResult:
-    """
-    CBC Processing Pipeline
-
-    Image
-        ↓
-    Preprocess
-        ↓
-    PaddleOCR
-        ↓
-    Extract Text
-        ↓
-    Parse CBC Values
-        ↓
-    JSON
-    """
+def run_cbc_pipeline(
+    image_bytes: bytes
+) -> CBCPipelineResult:
 
     try:
 
-        # -----------------------------
-        # Image Preprocessing
-        # -----------------------------
-        processed = preprocess_prescription_image(
+        image_b64 = base64.b64encode(
             image_bytes
+        ).decode()
+
+        response = chat(
+            model="qwen2.5vl",
+            messages=[
+                {
+                    "role": "user",
+                    "content": """
+You are a medical CBC report extractor.
+
+Read the CBC report image.
+
+Extract ALL visible parameters.
+
+Return ONLY valid JSON.
+
+Example:
+
+{
+  "parameters": [
+    {
+      "name": "Hemoglobin",
+      "value": 15.2,
+      "unit": "g/dL"
+    }
+  ]
+}
+""",
+                    "images": [image_b64],
+                }
+            ],
         )
 
-        # -----------------------------
-        # OCR
-        # -----------------------------
-        ocr_result = ocr().extract(
-            processed
+        text = (
+            response["message"]["content"]
+            .replace("```json", "")
+            .replace("```", "")
+            .strip()
         )
 
-        if (
-            ocr_result is None
-            or not ocr_result.full_text.strip()
-        ):
-            return CBCPipelineResult(
-                success=False,
-                parameters=[],
-                ocrText="",
-                error="No readable CBC report detected."
-            )
+        print("\n========== EXTRACTED TEXT ==========")
+        print(text)
+        print("====================================\n")     
 
-        # -----------------------------
-        # Parse Parameters
-        # -----------------------------
-        parsed = parse_cbc_text(
-            ocr_result.full_text
-        )
+        data = json.loads(text)
 
         parameters = []
 
-        for item in parsed["parameters"]:
+        for item in data.get(
+            "parameters",
+            []
+        ):
 
             parameters.append(
                 CBCParameter(
                     name=item["name"],
-                    value=item["value"],
-                    unit=item["unit"],
+                    value=float(
+                        item["value"]
+                    ),
+                    unit=item.get(
+                        "unit",
+                        ""
+                    ),
                 )
             )
 
         return CBCPipelineResult(
             success=True,
             parameters=parameters,
-            ocrText=ocr_result.full_text,
+            ocrText=text,
             error=None,
         )
 

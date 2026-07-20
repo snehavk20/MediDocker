@@ -5,10 +5,10 @@ from __future__ import annotations
 import logging
 from app.cbc.pipeline import run_cbc_pipeline
 from app.cbc.schemas import CBCPipelineResult
-
+from app.llama_validation import validate_medicines
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-
+from app.llama_prescription_pipeline import run_llama_prescription_pipeline
 from app.config import get_settings
 from app.pipeline import run_prescription_pipeline
 from app.schemas import ExtractionResponse, HealthResponse, MedicineItem
@@ -38,38 +38,77 @@ def health() -> HealthResponse:
     return HealthResponse(status="ok", service=settings.app_name)
 
 
-@app.post("/extract", response_model=ExtractionResponse, dependencies=[Depends(verify_service_key)])
-async def extract_prescription(file: UploadFile = File(...)) -> ExtractionResponse:
+@app.post("/extract",
+response_model=ExtractionResponse,
+dependencies=[Depends(verify_service_key)])
+async def extract_prescription(
+    file: UploadFile = File(...)
+):
+
     if not file.content_type or not file.content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="Upload must be an image file")
+        raise HTTPException(
+            status_code=400,
+            detail="Upload must be an image file"
+        )
+
 
     image_bytes = await file.read()
-    if not image_bytes:
-        raise HTTPException(status_code=400, detail="Empty file uploaded")
 
-    logger.info("Processing prescription: %s (%d bytes)", file.filename, len(image_bytes))
-    result = run_prescription_pipeline(image_bytes)
+    if not image_bytes:
+        raise HTTPException(
+            status_code=400,
+            detail="Empty file uploaded"
+        )
+
+
+    logger.info(
+        "Processing prescription: %s (%d bytes)",
+        file.filename,
+        len(image_bytes)
+    )
+
+
+    result = run_llama_prescription_pipeline(
+        image_bytes
+    )
+
+
+    raw_medicines = result.get(
+        "medicines",
+        []
+    )
+
+
+    validated = validate_medicines(
+        raw_medicines
+    )
+
 
     medicines = [
         MedicineItem(
-            medicine=m.medicine,
-            genericName=m.genericName,
-            dosage=m.dosage,
-            frequency=m.frequency,
-            purpose=m.purpose,
-            confidence=m.confidence,
-            rxnormVerified=m.rxnormVerified,
+            medicine=m["medicine"],
+            dosage=m.get("dosage"),
+            purpose=m.get("purpose",""),
+            confidence=m["confidence"] / 100,
+            rxnormVerified=False,
         )
-        for m in result.medicines
+        for m in validated
     ]
 
+
     return ExtractionResponse(
-        success=result.success,
-        confidence=result.confidence,
+        success=result.get(
+            "success",
+            False
+        ),
+        confidence=70,
         medicines=medicines,
-        ocrText=result.ocrText,
-        ocrConfidence=result.ocrConfidence,
-        error=result.error,
+        ocrText=result.get(
+            "raw",
+            ""
+        ),
+        ocrConfidence=0.7,
+        error=None,
     )
 
 # NEW
