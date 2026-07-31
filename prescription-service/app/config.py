@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     service_api_key: str = ""
 
     # OCR
+    qwen_model: str = "qwen2.5vl"
+    qwen_temperature: float = 0.0
+    qwen_purpose_match_threshold: float = 95.0
     paddle_lang: str = "en"
     paddle_use_angle_cls: bool = True
     paddle_use_gpu: bool = False

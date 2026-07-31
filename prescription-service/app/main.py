@@ -5,12 +5,10 @@ from __future__ import annotations
 import logging
 from app.cbc.pipeline import run_cbc_pipeline
 from app.cbc.schemas import CBCPipelineResult
-from app.llama_validation import validate_medicines
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from app.llama_prescription_pipeline import run_llama_prescription_pipeline
+from app.llama_prescription_pipeline import run_qwen_prescription_pipeline
 from app.config import get_settings
-from app.pipeline import run_prescription_pipeline
 from app.schemas import ExtractionResponse, HealthResponse, MedicineItem
 
 logging.basicConfig(level=logging.INFO)
@@ -68,31 +66,18 @@ async def extract_prescription(
     )
 
 
-    result = run_llama_prescription_pipeline(
+    result = run_qwen_prescription_pipeline(
         image_bytes
-    )
-
-
-    raw_medicines = result.get(
-        "medicines",
-        []
-    )
-
-
-    validated = validate_medicines(
-        raw_medicines
     )
 
 
     medicines = [
         MedicineItem(
-            medicine=m["medicine"],
-            dosage=m.get("dosage"),
-            purpose=m.get("purpose",""),
-            confidence=m["confidence"] / 100,
-            rxnormVerified=False,
+            name=m["name"],
+            dosage=m.get("dosage", ""),
+            purpose=m.get("purpose", ""),
         )
-        for m in validated
+        for m in result.get("medicines", [])
     ]
 
 
@@ -101,14 +86,14 @@ async def extract_prescription(
             "success",
             False
         ),
-        confidence=70,
+        confidence=result.get("confidence", 0),
         medicines=medicines,
         ocrText=result.get(
             "raw",
             ""
         ),
-        ocrConfidence=0.7,
-        error=None,
+        ocrConfidence=result.get("ocrConfidence", 0.0),
+        error=result.get("error"),
     )
 
 # NEW

@@ -4,11 +4,11 @@ from pydantic import BaseModel, Field
 
 
 class MedicineItem(BaseModel):
-    medicine: str
-    dosage: str
-    purpose: str
-    confidence: float = Field(ge=0, le=1)
-    rxnormVerified: bool = False
+    """The only fields returned for each medicine extracted by Qwen."""
+
+    name: str = Field(min_length=1)
+    dosage: str = ""
+    purpose: str = ""
 
 
 class ExtractionResponse(BaseModel):

@@ -2,7 +2,7 @@ const { extractPrescription } = require("./prescriptionServiceClient");
 
 /**
  * Extract structured medicine data from a prescription image
- * using the Python AI microservice (PaddleOCR + NER pipeline).
+ * using the Qwen vision extraction service.
  */
 const simplifyPrescription = async (imagePath) => {
   const result = await extractPrescription(imagePath);
@@ -14,14 +14,12 @@ const simplifyPrescription = async (imagePath) => {
     ocrText: result.ocrText || "",
     ocrConfidence: result.ocrConfidence || 0,
     error: result.error || null,
-    // Legacy field for backward compatibility
+    // Keep the legacy wrapper only for API consumers that still use it.
     simplified: JSON.stringify(
       (result.medicines || []).map((m) => ({
-        Medicine: m.medicine,
+        Name: m.name,
         Dosage: m.dosage,
-        Category: m.purpose,
-        GenericName: m.genericName,
-        Frequency: m.frequency,
+        Purpose: m.purpose,
       }))
     ),
   };

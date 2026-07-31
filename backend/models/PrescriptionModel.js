@@ -2,13 +2,9 @@ const mongoose = require("mongoose");
 
 const MedicineItemSchema = new mongoose.Schema(
   {
-    medicine: { type: String, required: true },
-    genericName: { type: String, default: "" },
+    name: { type: String, required: true },
     dosage: { type: String, default: "" },
-    frequency: { type: String, default: "" },
     purpose: { type: String, default: "" },
-    confidence: { type: Number, default: 0 },
-    rxnormVerified: { type: Boolean, default: false },
   },
   { _id: false }
 );

@@ -162,11 +162,9 @@ export default function PrescriptionsPage({ darkMode }) {
 
         setMedicines(
           parsed.map((m) => ({
-            medicine: m.Medicine || m.medicine,
-            genericName: m.GenericName || m.genericName || "",
+            name: m.Name || m.name || "",
             dosage: m.Dosage || m.dosage || "",
-            frequency: m.Frequency || m.frequency || "",
-            purpose: m.Category || m.purpose || "",
+            purpose: m.Purpose || m.purpose || "",
           }))
         );
 
@@ -909,17 +907,7 @@ export default function PrescriptionsPage({ darkMode }) {
                       color: textColor,
                     }}
                   >
-                    Medicine
-                  </th>
-
-                  <th
-                    style={{
-                      padding: 14,
-                      textAlign: "left",
-                      color: textColor,
-                    }}
-                  >
-                    Generic Name
+                    Name
                   </th>
 
                   <th
@@ -930,16 +918,6 @@ export default function PrescriptionsPage({ darkMode }) {
                     }}
                   >
                     Dosage
-                  </th>
-
-                  <th
-                    style={{
-                      padding: 14,
-                      textAlign: "left",
-                      color: textColor,
-                    }}
-                  >
-                    Frequency
                   </th>
 
                   <th
@@ -974,16 +952,7 @@ export default function PrescriptionsPage({ darkMode }) {
                         color: textColor,
                       }}
                     >
-                      {m.medicine || m.Medicine}
-                    </td>
-
-                    <td
-                      style={{
-                        padding: 14,
-                        color: mutedColor,
-                      }}
-                    >
-                      {m.genericName || m.GenericName || "—"}
+                      {m.name || m.Name}
                     </td>
 
                     <td
@@ -1001,16 +970,7 @@ export default function PrescriptionsPage({ darkMode }) {
                         color: mutedColor,
                       }}
                     >
-                      {m.frequency || m.Frequency || "—"}
-                    </td>
-
-                    <td
-                      style={{
-                        padding: 14,
-                        color: mutedColor,
-                      }}
-                    >
-                      {m.purpose || m.Category}
+                      {m.purpose || m.Purpose || "—"}
                     </td>
 
                   </tr>
