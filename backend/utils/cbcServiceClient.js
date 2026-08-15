@@ -1,9 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const CBC_SERVICE_URL =
-  process.env.PRESCRIPTION_SERVICE_URL ||
-  "http://localhost:8000";
+const CBC_SERVICE_URL = "http://127.0.0.1:8000";
 
 const SERVICE_API_KEY =
   process.env.PRESCRIPTION_SERVICE_API_KEY || "";

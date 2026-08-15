@@ -1,68 +1,152 @@
 import { useEffect, useState } from "react";
-
 import axios from "axios";
 
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-} from "recharts";
-
 import { palette } from "../data/constants.js";
-
 import { Card } from "./SharedUI.jsx";
+
+/* =========================================================
+   CBC REFERENCE RANGES
+========================================================= */
+
+const CBC_REFERENCE_RANGES = {
+  hemoglobin: { min: 12, max: 16, unit: "g/dL" },
+  rbc: { min: 4.5, max: 5.5, unit: "million/µL" },
+  hematocrit: { min: 36, max: 46, unit: "%" },
+  mcv: { min: 80, max: 100, unit: "fL" },
+  mch: { min: 27, max: 33, unit: "pg" },
+  mchc: { min: 32, max: 36, unit: "g/dL" },
+  rdw: { min: 11.5, max: 14.5, unit: "%" },
+  plateletcount: { min: 150, max: 450, unit: "thou/mm³" },
+  mpv: { min: 7.5, max: 11.5, unit: "fL" },
+
+  // WBC has two common unit forms in reports — keep both
+  wbc_abs_thou: { min: 4.0, max: 11.0, unit: "thou/mm³" },
+  wbc_abs_ul: { min: 4000, max: 11000, unit: "/µL" },
+
+  // Differential counts: % form and absolute-count form differ
+  neutrophils_pct: { min: 40, max: 80, unit: "%" },
+  neutrophils_abs: { min: 2.0, max: 7.0, unit: "thou/mm³" },
+  lymphocytes_pct: { min: 20, max: 40, unit: "%" },
+  lymphocytes_abs: { min: 1.0, max: 3.0, unit: "thou/mm³" },
+  monocytes_pct: { min: 2, max: 10, unit: "%" },
+  monocytes_abs: { min: 0.2, max: 1.0, unit: "thou/mm³" },
+  eosinophils_pct: { min: 1, max: 6, unit: "%" },
+  eosinophils_abs: { min: 0.02, max: 0.5, unit: "thou/mm³" },
+  basophils_pct: { min: 0, max: 2, unit: "%" },
+  basophils_abs: { min: 0.02, max: 0.1, unit: "thou/mm³" },
+};
+
+/* =========================================================
+   NORMALIZE + MATCH PARAMETER NAME
+========================================================= */
+
+const normalizeParameterName = (name = "") =>
+  String(name).toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// order matters: more specific keys checked before their substrings
+// (e.g. "mchc" before "mch") so they don't get misclassified
+const BASE_PARAM_MATCHERS = [
+  { key: "mchc", match: ["mchc"] },
+  { key: "mch", match: ["mch"] },
+  { key: "mcv", match: ["mcv"] },
+  { key: "hemoglobin", match: ["hemoglobin", "haemoglobin", "hgb"] },
+  { key: "hematocrit", match: ["hematocrit", "haematocrit", "packedcellvolume", "pcv"] },
+  { key: "rbc", match: ["redbloodcell", "rbccount", "rbc"] },
+  { key: "rdw", match: ["distributionwidth", "rdw"] },
+  { key: "mpv", match: ["meanplateletvolume", "mpv"] },
+  { key: "plateletcount", match: ["plateletcount", "platelets", "platelet"] },
+  { key: "wbc", match: ["totalleukocyte", "leukocytecount", "whitebloodcell", "tlc", "wbc"] },
+  { key: "neutrophils", match: ["neutrophil"] },
+  { key: "lymphocytes", match: ["lymphocyte"] },
+  { key: "monocytes", match: ["monocyte"] },
+  { key: "eosinophils", match: ["eosinophil"] },
+  { key: "basophils", match: ["basophil"] },
+];
+
+const getBaseParamKey = (normalizedName) => {
+  for (const { key, match } of BASE_PARAM_MATCHERS) {
+    if (match.some((candidate) => normalizedName.includes(candidate))) {
+      return key;
+    }
+  }
+  return null;
+};
+
+const isPercentUnit = (unit = "") => unit.trim() === "%";
+
+const getReferenceRange = (name, unit = "") => {
+  const baseKey = getBaseParamKey(normalizeParameterName(name));
+
+  if (!baseKey) return null;
+
+  if (baseKey === "wbc") {
+    return /thou/i.test(unit)
+      ? CBC_REFERENCE_RANGES.wbc_abs_thou
+      : CBC_REFERENCE_RANGES.wbc_abs_ul;
+  }
+
+  if (
+    ["neutrophils", "lymphocytes", "monocytes", "eosinophils", "basophils"].includes(
+      baseKey
+    )
+  ) {
+    return isPercentUnit(unit)
+      ? CBC_REFERENCE_RANGES[`${baseKey}_pct`]
+      : CBC_REFERENCE_RANGES[`${baseKey}_abs`];
+  }
+
+  return CBC_REFERENCE_RANGES[baseKey] || null;
+};
+
+/* =========================================================
+   STATUS CALCULATION
+========================================================= */
+
+const getStatus = (value, range) => {
+  const numericValue = Number(value);
+
+  if (Number.isNaN(numericValue) || !range) {
+    return "unknown";
+  }
+
+  if (numericValue < range.min) return "low";
+  if (numericValue > range.max) return "high";
+  return "normal";
+};
+
+/* =========================================================
+   COMPONENT
+========================================================= */
 
 export default function ReportsPage({ darkMode }) {
   const token = localStorage.getItem("token");
 
   const textColor = darkMode ? "#e2e8f0" : palette.text;
-
-  const mutedColor = darkMode
-    ? "#94a3b8"
-    : palette.textMuted;
-
-  const border = darkMode
-    ? "#334155"
-    : palette.border;
-
-  const cardBg = darkMode
-    ? "#111827"
-    : "#ffffff";
+  const mutedColor = darkMode ? "#94a3b8" : palette.textMuted;
+  const border = darkMode ? "#334155" : palette.border;
+  const cardBg = darkMode ? "#111827" : "#ffffff";
 
   const [file, setFile] = useState(null);
-
   const [name, setName] = useState("");
-
   const [reports, setReports] = useState([]);
-
   const [selected, setSelected] = useState(null);
   const [imageUrl, setImageUrl] = useState(null);
-
   const [loading, setLoading] = useState(false);
+  const [analyzingId, setAnalyzingId] = useState(null);
 
-  const [analyzingId, setAnalyzingId] =
-    useState(null);
+  /* =========================================================
+     FETCH REPORTS
+  ========================================================= */
 
-  // ───────────────── FETCH REPORTS ─────────────────
   const fetchReports = async () => {
     try {
-      const res = await axios.get(
-        "http://localhost:5000/api/report",
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const res = await axios.get("http://localhost:5000/api/report", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
-      setReports(res.data);
+      setReports(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
-      console.log(err);
+      console.log("FETCH REPORTS ERROR:", err);
     }
   };
 
@@ -70,173 +154,164 @@ export default function ReportsPage({ darkMode }) {
     fetchReports();
   }, []);
 
-  // ───────────────── UPLOAD ─────────────────
+  /* =========================================================
+     UPLOAD REPORT
+  ========================================================= */
+
   const handleUpload = async () => {
-    if (!file || !name) {
-      return alert(
-        "Enter report name and choose file"
-      );
+    if (!file || !name.trim()) {
+      return alert("Enter report name and choose file");
     }
 
     try {
       setLoading(true);
 
       const formData = new FormData();
-
       formData.append("file", file);
-
       formData.append("name", name);
 
-      await axios.post(
-        "http://localhost:5000/api/report/upload",
-        formData,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      await axios.post("http://localhost:5000/api/report/upload", formData, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
       setFile(null);
-
       setName("");
 
-      fetchReports();
+      await fetchReports();
     } catch (err) {
-      console.log(err);
+      console.log("UPLOAD ERROR:", err);
+      alert("Report upload failed");
     } finally {
       setLoading(false);
     }
   };
 
-  // ───────────────── ANALYZE ─────────────────
+  /* =========================================================
+     VIEW REPORT IMAGE
+  ========================================================= */
+
   const fetchImage = async (reportId) => {
+    try {
+      const res = await axios.get(
+        `http://localhost:5000/api/report/view/${reportId}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          responseType: "blob",
+        }
+      );
 
-  try {
+      const url = URL.createObjectURL(res.data);
+      setImageUrl(url);
+    } catch (err) {
+      console.log("IMAGE LOAD ERROR:", err);
+      alert("Unable to load report");
+    }
+  };
 
-    const res = await axios.get(
-      `http://localhost:5000/api/report/view/${reportId}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        responseType: "blob",
-      }
-    );
+  /* =========================================================
+     ANALYZE REPORT
+  ========================================================= */
 
-    const url = URL.createObjectURL(
-      res.data
-    );
-
-    setImageUrl(url);
-
-  } catch (err) {
-
-    console.log(err);
-
-    alert("Unable to load report");
-
-  }
-
-};
   const handleAnalyze = async (report) => {
     try {
       setAnalyzingId(report._id);
 
-      setSelected({
-        ...report,
-        analysis: null,
-      });
+      setSelected({ ...report, analysis: null });
 
       const res = await axios.post(
         "http://localhost:5000/api/report/analyze",
-        {
-          reportId: report._id,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
+        { reportId: report._id },
+        { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      const safeAnalysis = {
-        summary:
-          res.data.analysis?.summary ||
-          "No summary available",
+      console.log("CBC ANALYSIS RESPONSE:", res.data);
 
-        riskLevel:
-          res.data.analysis?.riskLevel ||
-          "Unknown",
+      let analysisData = res.data;
 
-        possibleConditions: Array.isArray(
-          res.data.analysis
-            ?.possibleConditions
-        )
-          ? res.data.analysis
-              .possibleConditions
-          : [],
+      if (res.data && res.data.analysis && typeof res.data.analysis === "object") {
+        analysisData = res.data.analysis;
+      }
 
-        alerts: Array.isArray(
-          res.data.analysis?.alerts
-        )
-          ? res.data.analysis.alerts
-          : [],
-      };
+      if (!Array.isArray(analysisData?.parameters)) {
+        analysisData = { ...analysisData, parameters: [] };
+      }
 
-      setSelected({
-        ...report,
-
-        analysis: safeAnalysis,
-      });
+      setSelected({ ...report, analysis: analysisData });
     } catch (err) {
-      console.log(err);
-
+      console.log("ANALYSIS ERROR:", err);
+      console.log("SERVER RESPONSE:", err?.response?.data);
       alert("Analysis failed");
     } finally {
       setAnalyzingId(null);
     }
   };
 
+  /* =========================================================
+     CURRENT ANALYSIS
+  ========================================================= */
+
   const analysis = selected?.analysis;
 
-  // SAMPLE GRAPH DATA
-  const parameterData = [
-    {
-      name: "Hemoglobin",
-      expected: 14,
-      user: 11,
-    },
-    {
-      name: "WBC",
-      expected: 8000,
-      user: 12000,
-    },
-    {
-      name: "Sugar",
-      expected: 100,
-      user: 160,
-    },
-    {
-      name: "Platelets",
-      expected: 250000,
-      user: 180000,
-    },
-  ];
+  const extractedParameters = Array.isArray(analysis?.parameters)
+    ? analysis.parameters
+    : [];
+
+  /* =========================================================
+     PREPARE PARAMETER CARDS
+  ========================================================= */
+
+  const parameterCards = extractedParameters
+    .map((parameter) => {
+      if (!parameter) return null;
+
+      const parameterName =
+        parameter.name ||
+        parameter.parameter ||
+        parameter.test ||
+        parameter.label ||
+        "";
+
+      const value =
+        parameter.value ??
+        parameter.result ??
+        parameter.actualValue ??
+        parameter.patientValue ??
+        null;
+
+      const unit = parameter.unit || parameter.units || "";
+
+      const reference = getReferenceRange(parameterName, unit);
+
+      const status =
+        parameter.status &&
+        ["low", "high", "normal", "unknown"].includes(
+          String(parameter.status).toLowerCase()
+        )
+          ? String(parameter.status).toLowerCase()
+          : getStatus(value, reference);
+
+      return {
+        ...parameter,
+        name: parameterName,
+        value,
+        unit: unit || reference?.unit || "",
+        reference,
+        status,
+      };
+    })
+    .filter(Boolean);
+
+  /* =========================================================
+     RENDER
+  ========================================================= */
 
   return (
     <>
-      {/* SPINNER */}
       <style>
         {`
           @keyframes spin {
-            0% {
-              transform: rotate(0deg);
-            }
-
-            100% {
-              transform: rotate(360deg);
-            }
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
           }
         `}
       </style>
@@ -244,105 +319,65 @@ export default function ReportsPage({ darkMode }) {
       <div
         style={{
           display: "flex",
-
           flexDirection: "column",
-
           gap: 20,
-
           paddingBottom: 40,
         }}
       >
-        {/* ───────── TOP SECTION ───────── */}
+        {/* TOP SECTION */}
         <div
           style={{
             display: "grid",
-
-            gridTemplateColumns:
-              "350px 1fr",
-
+            gridTemplateColumns: "350px 1fr",
             gap: 20,
           }}
         >
           {/* UPLOAD CARD */}
           <Card darkMode={darkMode}>
-            <div
-              style={{
-                padding: 10,
-              }}
-            >
-              <h2
-                style={{
-                  color: textColor,
-                  marginBottom: 20,
-                }}
-              >
+            <div style={{ padding: 10 }}>
+              <h2 style={{ color: textColor, marginBottom: 20 }}>
                 📄 Upload Report
               </h2>
 
               <input
                 placeholder="Report Name"
                 value={name}
-                onChange={(e) =>
-                  setName(e.target.value)
-                }
+                onChange={(e) => setName(e.target.value)}
                 style={inputStyle(darkMode)}
               />
 
               <input
                 type="file"
-                onChange={(e) =>
-                  setFile(e.target.files[0])
-                }
-                style={{
-                  marginTop: 10,
-                  color: textColor,
-                }}
+                onChange={(e) => setFile(e.target.files?.[0] || null)}
+                style={{ marginTop: 10, color: textColor }}
               />
 
               <button
                 style={btnPrimary()}
                 onClick={handleUpload}
+                disabled={loading}
               >
-                {loading
-                  ? "Uploading..."
-                  : "Upload Report"}
+                {loading ? "Uploading..." : "Upload Report"}
               </button>
             </div>
           </Card>
 
           {/* REPORT LIST */}
           <Card darkMode={darkMode}>
-            <div
-              style={{
-                padding: 10,
-              }}
-            >
-              <h2
-                style={{
-                  color: textColor,
-                  marginBottom: 20,
-                }}
-              >
+            <div style={{ padding: 10 }}>
+              <h2 style={{ color: textColor, marginBottom: 20 }}>
                 🗂 My Reports
               </h2>
 
               {reports.length === 0 && (
-                <p
-                  style={{
-                    color: mutedColor,
-                  }}
-                >
-                  No reports uploaded
-                </p>
+                <p style={{ color: mutedColor }}>No reports uploaded</p>
               )}
 
               <div
                 style={{
                   display: "grid",
-
                   gridTemplateColumns:
                     "repeat(auto-fill, minmax(260px, 1fr))",
-
                   gap: 16,
                 }}
               >
@@ -351,46 +386,29 @@ export default function ReportsPage({ darkMode }) {
                     key={r._id}
                     style={{
                       padding: 18,
-
                       borderRadius: 18,
-
                       border: `1px solid ${border}`,
-
                       background: cardBg,
                     }}
                   >
                     <div
                       style={{
                         fontSize: 16,
-
                         fontWeight: 700,
-
                         color: textColor,
-
                         marginBottom: 12,
                       }}
                     >
-                      {r.fileName}
+                      {r.fileName || r.name || "Medical Report"}
                     </div>
 
-                    <div
-                      style={{
-                        display: "flex",
-
-                        gap: 10,
-                      }}
-                    >
+                    <div style={{ display: "flex", gap: 10 }}>
                       <button
                         style={btnView()}
                         onClick={async () => {
-
-  setSelected(r);
-
-  await fetchImage(r._id);
-
-}}
-                        
-                      
+                          setSelected(r);
+                          await fetchImage(r._id);
+                        }}
                       >
                         View
                       </button>
@@ -398,54 +416,29 @@ export default function ReportsPage({ darkMode }) {
                       <button
                         style={{
                           ...btnAnalyze(),
-
-                          opacity:
-                            analyzingId ===
-                            r._id
-                              ? 0.7
-                              : 1,
+                          opacity: analyzingId === r._id ? 0.7 : 1,
                         }}
-                        disabled={
-                          analyzingId ===
-                          r._id
-                        }
-                        onClick={() =>
-                          handleAnalyze(r)
-                        }
+                        disabled={analyzingId === r._id}
+                        onClick={() => handleAnalyze(r)}
                       >
-                        {analyzingId ===
-                        r._id ? (
+                        {analyzingId === r._id ? (
                           <div
                             style={{
-                              display:
-                                "flex",
-
-                              alignItems:
-                                "center",
-
+                              display: "flex",
+                              alignItems: "center",
                               gap: 8,
                             }}
                           >
                             <div
                               style={{
                                 width: 14,
-
                                 height: 14,
-
-                                border:
-                                  "2px solid white",
-
-                                borderTop:
-                                  "2px solid transparent",
-
-                                borderRadius:
-                                  "50%",
-
-                                animation:
-                                  "spin 1s linear infinite",
+                                border: "2px solid white",
+                                borderTop: "2px solid transparent",
+                                borderRadius: "50%",
+                                animation: "spin 1s linear infinite",
                               }}
                             />
-
                             Processing
                           </div>
                         ) : (
@@ -460,30 +453,13 @@ export default function ReportsPage({ darkMode }) {
           </Card>
         </div>
 
-        {/* ───────── BOTTOM SECTION ───────── */}
+        {/* BOTTOM SECTION */}
         {!selected ? (
           <Card darkMode={darkMode}>
-            <div
-              style={{
-                padding: 30,
-                textAlign: "center",
-              }}
-            >
-              <h2
-                style={{
-                  color: textColor,
-                }}
-              >
-                Select a Report
-              </h2>
-
-              <p
-                style={{
-                  color: mutedColor,
-                }}
-              >
-                View uploaded reports and
-                AI analysis here
+            <div style={{ padding: 30, textAlign: "center" }}>
+              <h2 style={{ color: textColor }}>Select a Report</h2>
+              <p style={{ color: mutedColor }}>
+                View uploaded reports and AI analysis here
               </p>
             </div>
           </Card>
@@ -491,278 +467,366 @@ export default function ReportsPage({ darkMode }) {
           <>
             {/* REPORT IMAGE */}
             <Card darkMode={darkMode}>
-              <div
-                style={{
-                  padding: 20,
-                }}
-              >
-                <h2
-                  style={{
-                    color: textColor,
-                    marginBottom: 20,
-                  }}
-                >
-                  📷 {selected.fileName}
+              <div style={{ padding: 20 }}>
+                <h2 style={{ color: textColor, marginBottom: 20 }}>
+                  📷 {selected.fileName || selected.name || "Medical Report"}
                 </h2>
-  
 
-                <img
-                  src={imageUrl}
-  alt="report"
-  style={{
-    width: "100%",
-    maxHeight: 650,
-    objectFit: "contain",
-    borderRadius: 18,
-    background: darkMode
-      ? "#0f172a"
-      : "#f8fafc",
-    padding: 10,
-  }}
-/>
-                
+                {imageUrl ? (
+                  <img
+                    src={imageUrl}
+                    alt="medical report"
+                    style={{
+                      width: "100%",
+                      maxHeight: 650,
+                      objectFit: "contain",
+                      borderRadius: 18,
+                      background: darkMode ? "#0f172a" : "#f8fafc",
+                      padding: 10,
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      padding: 40,
+                      textAlign: "center",
+                      color: mutedColor,
+                    }}
+                  >
+                    Report preview not loaded.
+                  </div>
+                )}
               </div>
             </Card>
 
-            {/* SUMMARY */}
+            {/* AI ANALYSIS */}
             {analysis && (
-              <Card darkMode={darkMode}>
-                <div
-                  style={{
-                    padding: 20,
-                  }}
-                >
-                  <h2
-                    style={{
-                      color: textColor,
-                      marginBottom: 16,
-                    }}
-                  >
-                    🧠 AI Medical Summary
-                  </h2>
+              <>
+                {/* CBC PARAMETERS */}
+                <Card darkMode={darkMode}>
+                  <div style={{ padding: 20 }}>
+                    <h2 style={{ color: textColor, marginBottom: 8 }}>
+                      🩸 CBC Report Simplification
+                    </h2>
 
-                  <div
-                    style={{
-                      lineHeight: 1.8,
-
-                      color: textColor,
-
-                      fontSize: 15,
-                    }}
-                  >
-                    {analysis.summary}
-                  </div>
-                </div>
-              </Card>
-            )}
-
-            {/* RISK */}
-            {analysis && (
-              <Card darkMode={darkMode}>
-                <div
-                  style={{
-                    padding: 20,
-                  }}
-                >
-                  <h2
-                    style={{
-                      color: textColor,
-                      marginBottom: 20,
-                    }}
-                  >
-                    ⚠️ Risk Level
-                  </h2>
-
-                  <div
-                    style={{
-                      display: "inline-flex",
-
-                      padding: "10px 18px",
-
-                      borderRadius: 999,
-
-                      background:
-                        analysis.riskLevel ===
-                        "High"
-                          ? "#fee2e2"
-                          : "#dcfce7",
-
-                      color:
-                        analysis.riskLevel ===
-                        "High"
-                          ? "#dc2626"
-                          : "#16a34a",
-
-                      fontWeight: 700,
-                    }}
-                  >
-                    {analysis.riskLevel}
-                  </div>
-                </div>
-              </Card>
-            )}
-
-            {/* BAR GRAPH */}
-            {analysis && (
-              <Card darkMode={darkMode}>
-                <div
-                  style={{
-                    padding: 20,
-                  }}
-                >
-                  <h2
-                    style={{
-                      color: textColor,
-                      marginBottom: 20,
-                    }}
-                  >
-                    📊 Health Parameters
-                  </h2>
-
-                  <ResponsiveContainer
-                    width="100%"
-                    height={350}
-                  >
-                    <BarChart
-                      data={parameterData}
+                    <p
+                      style={{
+                        color: mutedColor,
+                        marginBottom: 24,
+                        fontSize: 14,
+                      }}
                     >
-                      <CartesianGrid strokeDasharray="3 3" />
+                      Values below are extracted from the uploaded CBC report
+                      and compared with the reference ranges.
+                    </p>
 
-                      <XAxis dataKey="name" />
+                    {parameterCards.length === 0 ? (
+                      <div
+                        style={{
+                          padding: 25,
+                          textAlign: "center",
+                          borderRadius: 14,
+                          background: darkMode ? "#1e293b" : "#f8fafc",
+                          color: mutedColor,
+                        }}
+                      >
+                        No CBC parameters were extracted from this report.
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns:
+                            "repeat(auto-fit, minmax(280px, 1fr))",
+                          gap: 18,
+                        }}
+                      >
+                        {parameterCards.map((parameter, index) => {
+                          const { name, value, unit, reference, status } =
+                            parameter;
 
-                      <YAxis />
+                          const statusConfig = {
+                            low: {
+                              label: "LOW",
+                              color: "#dc2626",
+                              background: darkMode ? "#3f1d1d" : "#fef2f2",
+                            },
+                            high: {
+                              label: "HIGH",
+                              color: "#d97706",
+                              background: darkMode ? "#422006" : "#fff7ed",
+                            },
+                            normal: {
+                              label: "NORMAL",
+                              color: "#16a34a",
+                              background: darkMode ? "#14351f" : "#f0fdf4",
+                            },
+                            unknown: {
+                              label: "UNKNOWN",
+                              color: mutedColor,
+                              background: darkMode ? "#1e293b" : "#f8fafc",
+                            },
+                          };
 
-                      <Tooltip />
+                          const config =
+                            statusConfig[status] || statusConfig.unknown;
 
-                      <Legend />
+                          return (
+                            <div
+                              key={`${name}-${index}`}
+                              style={{
+                                border: `1px solid ${border}`,
+                                borderRadius: 18,
+                                padding: 20,
+                                background: cardBg,
+                                boxShadow: "0 4px 14px rgba(0,0,0,0.04)",
+                              }}
+                            >
+                              {/* HEADER */}
+                              <div
+                                style={{
+                                  display: "flex",
+                                  justifyContent: "space-between",
+                                  alignItems: "center",
+                                  marginBottom: 16,
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    color: textColor,
+                                    fontSize: 17,
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  {name || "Unknown Parameter"}
+                                </div>
 
-                      <Bar
-                        dataKey="expected"
-                        fill="#22c55e"
-                        radius={[6, 6, 0, 0]}
-                      />
+                                <div
+                                  style={{
+                                    padding: "6px 10px",
+                                    borderRadius: 999,
+                                    background: config.background,
+                                    color: config.color,
+                                    fontSize: 11,
+                                    fontWeight: 800,
+                                    letterSpacing: 0.5,
+                                  }}
+                                >
+                                  {config.label}
+                                </div>
+                              </div>
 
-                      <Bar
-                        dataKey="user"
-                        fill="#ef4444"
-                        radius={[6, 6, 0, 0]}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </Card>
-            )}
+                              {/* VALUE */}
+                              <div
+                                style={{
+                                  display: "flex",
+                                  alignItems: "baseline",
+                                  gap: 6,
+                                  marginBottom: 10,
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    fontSize: 32,
+                                    fontWeight: 800,
+                                    color: textColor,
+                                  }}
+                                >
+                                  {value ?? "—"}
+                                </span>
 
-            {/* CONDITIONS */}
-            {analysis
-              ?.possibleConditions
-              ?.length > 0 && (
-              <Card darkMode={darkMode}>
-                <div
-                  style={{
-                    padding: 20,
-                  }}
-                >
-                  <h2
-                    style={{
-                      color: textColor,
-                      marginBottom: 16,
-                    }}
-                  >
-                    🩺 Possible Conditions
-                  </h2>
+                                <span
+                                  style={{ color: mutedColor, fontSize: 14 }}
+                                >
+                                  {unit}
+                                </span>
+                              </div>
 
-                  <div
-                    style={{
-                      display: "flex",
+                              {/* EXPECTED RANGE */}
+                              <div
+                                style={{
+                                  color: mutedColor,
+                                  fontSize: 13,
+                                  marginBottom: 8,
+                                }}
+                              >
+                                Expected range
+                              </div>
 
-                      flexWrap: "wrap",
+                              <div
+                                style={{
+                                  fontSize: 15,
+                                  fontWeight: 700,
+                                  color: textColor,
+                                  marginBottom: 14,
+                                }}
+                              >
+                                {reference ? (
+                                  <>
+                                    {reference.min} – {reference.max}{" "}
+                                    {reference.unit}
+                                  </>
+                                ) : (
+                                  "Reference range unavailable"
+                                )}
+                              </div>
 
-                      gap: 10,
-                    }}
-                  >
-                    {analysis.possibleConditions.map(
-                      (c, i) => (
-                        <div
-                          key={i}
-                          style={{
-                            padding:
-                              "8px 14px",
+                              {/* RANGE BAR */}
+                              {reference && (
+                                <div
+                                  style={{
+                                    position: "relative",
+                                    height: 10,
+                                    borderRadius: 999,
+                                    background: darkMode
+                                      ? "#334155"
+                                      : "#e2e8f0",
+                                    overflow: "hidden",
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      position: "absolute",
+                                      left: "15%",
+                                      right: "15%",
+                                      height: "100%",
+                                      borderRadius: 999,
+                                      background: "#22c55e",
+                                    }}
+                                  />
 
-                            borderRadius: 999,
+                                  {value !== null &&
+                                    value !== undefined &&
+                                    !Number.isNaN(Number(value)) && (
+                                      <div
+                                        style={{
+                                          position: "absolute",
+                                          top: -3,
+                                          left: `${Math.max(
+                                            2,
+                                            Math.min(
+                                              98,
+                                              50 +
+                                                ((Number(value) -
+                                                  (reference.min +
+                                                    reference.max) /
+                                                    2) /
+                                                  (reference.max -
+                                                    reference.min)) *
+                                                  50
+                                            )
+                                          )}%`,
+                                          width: 16,
+                                          height: 16,
+                                          borderRadius: "50%",
+                                          background: config.color,
+                                          border:
+                                            "3px solid " +
+                                            (darkMode ? "#111827" : "#ffffff"),
+                                          transform: "translateX(-50%)",
+                                        }}
+                                      />
+                                    )}
+                                </div>
+                              )}
 
-                            background:
-                              darkMode
-                                ? "#1e293b"
-                                : "#eff6ff",
-
-                            color:
-                              textColor,
-                          }}
-                        >
-                          {c}
-                        </div>
-                      )
+                              {/* SIMPLE EXPLANATION */}
+                              <div
+                                style={{
+                                  marginTop: 16,
+                                  fontSize: 13,
+                                  lineHeight: 1.6,
+                                  color: mutedColor,
+                                }}
+                              >
+                                {status === "normal" &&
+                                  `${name} is within the expected range.`}
+                                {status === "low" &&
+                                  `${name} is below the expected range.`}
+                                {status === "high" &&
+                                  `${name} is above the expected range.`}
+                                {status === "unknown" &&
+                                  `Reference range is not available for this parameter.`}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     )}
                   </div>
-                </div>
-              </Card>
-            )}
+                </Card>
 
-            {/* ALERTS */}
-            {analysis?.alerts?.length >
-              0 && (
-              <Card darkMode={darkMode}>
-                <div
-                  style={{
-                    padding: 20,
-                  }}
-                >
-                  <h2
-                    style={{
-                      color: textColor,
-                      marginBottom: 16,
-                    }}
-                  >
-                    🚨 Alerts
-                  </h2>
+                {/* POSSIBLE CONDITIONS */}
+                {analysis?.possibleConditions?.length > 0 && (
+                  <Card darkMode={darkMode}>
+                    <div style={{ padding: 20 }}>
+                      <h2 style={{ color: textColor, marginBottom: 16 }}>
+                        🩺 Possible Conditions
+                      </h2>
 
-                  <div
-                    style={{
-                      display: "flex",
+                      <div
+                        style={{ display: "flex", flexWrap: "wrap", gap: 10 }}
+                      >
+                        {analysis.possibleConditions.map((condition, index) => (
+                          <div
+                            key={index}
+                            style={{
+                              padding: "8px 14px",
+                              borderRadius: 999,
+                              background: darkMode ? "#1e293b" : "#eff6ff",
+                              color: textColor,
+                            }}
+                          >
+                            {typeof condition === "object"
+                              ? condition.name ||
+                                condition.condition ||
+                                JSON.stringify(condition)
+                              : condition}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </Card>
+                )}
 
-                      flexDirection:
-                        "column",
+                {/* ALERTS */}
+                {analysis?.alerts?.length > 0 && (
+                  <Card darkMode={darkMode}>
+                    <div style={{ padding: 20 }}>
+                      <h2 style={{ color: textColor, marginBottom: 16 }}>
+                        🚨 Alerts
+                      </h2>
 
-                      gap: 12,
-                    }}
-                  >
-                    {analysis.alerts.map(
-                      (a, i) => (
-                        <div
-                          key={i}
-                          style={{
-                            padding: 14,
-
-                            borderRadius: 14,
-
-                            background:
-                              darkMode
-                                ? "#3f1d1d"
-                                : "#fef2f2",
-
-                            color: darkMode
-                              ? "#fecaca"
-                              : "#dc2626",
-                          }}
-                        >
-                          ⚠️ {a}
-                        </div>
-                      )
-                    )}
-                  </div>
-                </div>
-              </Card>
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 12,
+                        }}
+                      >
+                        {analysis.alerts.map((alert, index) => (
+                          <div
+                            key={index}
+                            style={{
+                              padding: 14,
+                              borderRadius: 14,
+                              background: darkMode ? "#3f1d1d" : "#fef2f2",
+                              color: darkMode ? "#fecaca" : "#dc2626",
+                            }}
+                          >
+                            ⚠️{" "}
+                            {typeof alert === "object"
+                              ? alert.message ||
+                                alert.text ||
+                                JSON.stringify(alert)
+                              : alert}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </Card>
+                )}
+              </>
             )}
           </>
         )}
@@ -771,74 +835,50 @@ export default function ReportsPage({ darkMode }) {
   );
 }
 
-// ───────────────── STYLES ─────────────────
+/* =========================================================
+   STYLES
+========================================================= */
 
 const inputStyle = (dark) => ({
   width: "100%",
-
   padding: 12,
-
   borderRadius: 12,
-
   border: "1px solid #cbd5e1",
-
   marginBottom: 12,
-
   background: dark ? "#0f172a" : "#fff",
-
   color: dark ? "#fff" : "#000",
-
   outline: "none",
+  boxSizing: "border-box",
 });
 
 const btnPrimary = () => ({
   width: "100%",
-
   padding: 12,
-
   borderRadius: 12,
-
   border: "none",
-
   background: "#2563eb",
-
   color: "white",
-
   cursor: "pointer",
-
   marginTop: 16,
-
   fontWeight: 700,
 });
 
 const btnView = () => ({
   padding: "10px 16px",
-
   borderRadius: 12,
-
   border: "none",
-
   background: "#2563eb",
-
   color: "white",
-
   cursor: "pointer",
-
   fontWeight: 600,
 });
 
 const btnAnalyze = () => ({
   padding: "10px 16px",
-
   borderRadius: 12,
-
   border: "none",
-
   background: "#16a34a",
-
   color: "white",
-
   cursor: "pointer",
-
   fontWeight: 600,
 });
