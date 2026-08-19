@@ -5,7 +5,8 @@ import { palette } from "../data/constants.js";
 import { Card } from "./SharedUI.jsx";
 
 /* =========================================================
-   CBC REFERENCE RANGES
+   CBC REFERENCE RANGES (fallback only — used when the backend
+   didn't already attach a referenceRange to a parameter)
 ========================================================= */
 
 const CBC_REFERENCE_RANGES = {
@@ -37,14 +38,12 @@ const CBC_REFERENCE_RANGES = {
 };
 
 /* =========================================================
-   NORMALIZE + MATCH PARAMETER NAME
+   NORMALIZE + MATCH PARAMETER NAME (fallback path only)
 ========================================================= */
 
 const normalizeParameterName = (name = "") =>
   String(name).toLowerCase().replace(/[^a-z0-9]/g, "");
 
-// order matters: more specific keys checked before their substrings
-// (e.g. "mchc" before "mch") so they don't get misclassified
 const BASE_PARAM_MATCHERS = [
   { key: "mchc", match: ["mchc"] },
   { key: "mch", match: ["mch"] },
@@ -99,7 +98,7 @@ const getReferenceRange = (name, unit = "") => {
 };
 
 /* =========================================================
-   STATUS CALCULATION
+   STATUS CALCULATION (fallback only)
 ========================================================= */
 
 const getStatus = (value, range) => {
@@ -113,6 +112,36 @@ const getStatus = (value, range) => {
   if (numericValue > range.max) return "high";
   return "normal";
 };
+
+/* =========================================================
+   SMALL DISPLAY HELPERS
+========================================================= */
+
+const healthScoreColor = (score) => {
+  if (score === null || score === undefined) return "#94a3b8";
+  if (score >= 8.5) return "#16a34a";
+  if (score >= 6.5) return "#65a30d";
+  if (score >= 4.5) return "#d97706";
+  return "#dc2626";
+};
+
+const riskLevelConfig = (darkMode) => ({
+  high: {
+    label: "HIGH RISK",
+    color: "#dc2626",
+    background: darkMode ? "#3f1d1d" : "#fef2f2",
+  },
+  caution: {
+    label: "CAUTION",
+    color: "#d97706",
+    background: darkMode ? "#422006" : "#fff7ed",
+  },
+  info: {
+    label: "FYI",
+    color: "#2563eb",
+    background: darkMode ? "#1e293b" : "#eff6ff",
+  },
+});
 
 /* =========================================================
    COMPONENT
@@ -256,8 +285,19 @@ export default function ReportsPage({ darkMode }) {
     ? analysis.parameters
     : [];
 
+  const healthScore =
+    typeof analysis?.healthScore === "number" ? analysis.healthScore : null;
+
+  const scoreBreakdown = Array.isArray(analysis?.scoreBreakdown)
+    ? analysis.scoreBreakdown
+    : [];
+
+  const riskFlags = Array.isArray(analysis?.riskFlags) ? analysis.riskFlags : [];
+
   /* =========================================================
      PREPARE PARAMETER CARDS
+     (uses the backend's own reference/status/explanation when
+     present, falls back to local lookup only if it's missing)
   ========================================================= */
 
   const parameterCards = extractedParameters
@@ -280,7 +320,8 @@ export default function ReportsPage({ darkMode }) {
 
       const unit = parameter.unit || parameter.units || "";
 
-      const reference = getReferenceRange(parameterName, unit);
+      const reference =
+        parameter.referenceRange || getReferenceRange(parameterName, unit);
 
       const status =
         parameter.status &&
@@ -297,6 +338,8 @@ export default function ReportsPage({ darkMode }) {
         unit: unit || reference?.unit || "",
         reference,
         status,
+        explanation: parameter.explanation || "",
+        plainMeaning: parameter.plainMeaning || "",
       };
     })
     .filter(Boolean);
@@ -502,6 +545,112 @@ export default function ReportsPage({ darkMode }) {
             {/* AI ANALYSIS */}
             {analysis && (
               <>
+                {/* SUMMARY + HEALTH SCORE */}
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 320px",
+                    gap: 20,
+                  }}
+                >
+                  {/* PLAIN-ENGLISH SUMMARY */}
+                  <Card darkMode={darkMode}>
+                    <div style={{ padding: 20 }}>
+                      <h2 style={{ color: textColor, marginBottom: 12 }}>
+                        📝 What this report means
+                      </h2>
+
+                      <p
+                        style={{
+                          color: textColor,
+                          fontSize: 15,
+                          lineHeight: 1.7,
+                          marginBottom: analysis.disclaimer ? 14 : 0,
+                        }}
+                      >
+                        {analysis.summary ||
+                          "Not enough data was extracted from this report to generate a summary."}
+                      </p>
+
+                      {analysis.disclaimer && (
+                        <p
+                          style={{
+                            color: mutedColor,
+                            fontSize: 12,
+                            lineHeight: 1.5,
+                            fontStyle: "italic",
+                          }}
+                        >
+                          {analysis.disclaimer}
+                        </p>
+                      )}
+                    </div>
+                  </Card>
+
+                  {/* HEALTH SCORE */}
+                  <Card darkMode={darkMode}>
+                    <div
+                      style={{
+                        padding: 20,
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        height: "100%",
+                        boxSizing: "border-box",
+                      }}
+                    >
+                      <div style={{ color: mutedColor, fontSize: 13, marginBottom: 6 }}>
+                        Overall Health Score
+                      </div>
+
+                      <div
+                        style={{
+                          fontSize: 42,
+                          fontWeight: 800,
+                          color: healthScoreColor(healthScore),
+                          lineHeight: 1,
+                        }}
+                      >
+                        {healthScore !== null ? healthScore.toFixed(1) : "—"}
+                        <span style={{ fontSize: 18, color: mutedColor }}>/10</span>
+                      </div>
+
+                      {scoreBreakdown.length > 0 && (
+                        <div style={{ marginTop: 16, width: "100%" }}>
+                          <div
+                            style={{
+                              color: mutedColor,
+                              fontSize: 12,
+                              fontWeight: 700,
+                              marginBottom: 6,
+                              textTransform: "uppercase",
+                              letterSpacing: 0.5,
+                            }}
+                          >
+                            Why the score is lower
+                          </div>
+
+                          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                            {scoreBreakdown.slice(0, 4).map((item, i) => (
+                              <div
+                                key={i}
+                                style={{
+                                  fontSize: 12,
+                                  color: textColor,
+                                  lineHeight: 1.4,
+                                }}
+                              >
+                                • {item.reason}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                </div>
+
                 {/* CBC PARAMETERS */}
                 <Card darkMode={darkMode}>
                   <div style={{ padding: 20 }}>
@@ -517,7 +666,7 @@ export default function ReportsPage({ darkMode }) {
                       }}
                     >
                       Values below are extracted from the uploaded CBC report
-                      and compared with the reference ranges.
+                      and compared with standard reference ranges.
                     </p>
 
                     {parameterCards.length === 0 ? (
@@ -542,8 +691,15 @@ export default function ReportsPage({ darkMode }) {
                         }}
                       >
                         {parameterCards.map((parameter, index) => {
-                          const { name, value, unit, reference, status } =
-                            parameter;
+                          const {
+                            name,
+                            value,
+                            unit,
+                            reference,
+                            status,
+                            explanation,
+                            plainMeaning,
+                          } = parameter;
 
                           const statusConfig = {
                             low: {
@@ -588,7 +744,7 @@ export default function ReportsPage({ darkMode }) {
                                   display: "flex",
                                   justifyContent: "space-between",
                                   alignItems: "center",
-                                  marginBottom: 16,
+                                  marginBottom: 8,
                                 }}
                               >
                                 <div
@@ -615,6 +771,20 @@ export default function ReportsPage({ darkMode }) {
                                   {config.label}
                                 </div>
                               </div>
+
+                              {/* WHAT IS THIS */}
+                              {plainMeaning && (
+                                <div
+                                  style={{
+                                    color: mutedColor,
+                                    fontSize: 12.5,
+                                    lineHeight: 1.5,
+                                    marginBottom: 14,
+                                  }}
+                                >
+                                  {plainMeaning}
+                                </div>
+                              )}
 
                               {/* VALUE */}
                               <div
@@ -730,7 +900,7 @@ export default function ReportsPage({ darkMode }) {
                                 </div>
                               )}
 
-                              {/* SIMPLE EXPLANATION */}
+                              {/* WHAT THIS VALUE MEANS */}
                               <div
                                 style={{
                                   marginTop: 16,
@@ -739,14 +909,14 @@ export default function ReportsPage({ darkMode }) {
                                   color: mutedColor,
                                 }}
                               >
-                                {status === "normal" &&
-                                  `${name} is within the expected range.`}
-                                {status === "low" &&
-                                  `${name} is below the expected range.`}
-                                {status === "high" &&
-                                  `${name} is above the expected range.`}
-                                {status === "unknown" &&
-                                  `Reference range is not available for this parameter.`}
+                                {explanation ||
+                                  (status === "normal"
+                                    ? `${name} is within the expected range.`
+                                    : status === "low"
+                                    ? `${name} is below the expected range.`
+                                    : status === "high"
+                                    ? `${name} is above the expected range.`
+                                    : "Reference range is not available for this parameter.")}
                               </div>
                             </div>
                           );
@@ -756,46 +926,24 @@ export default function ReportsPage({ darkMode }) {
                   </div>
                 </Card>
 
-                {/* POSSIBLE CONDITIONS */}
-                {analysis?.possibleConditions?.length > 0 && (
+                {/* RISK FLAGS */}
+                {riskFlags.length > 0 && (
                   <Card darkMode={darkMode}>
                     <div style={{ padding: 20 }}>
-                      <h2 style={{ color: textColor, marginBottom: 16 }}>
-                        🩺 Possible Conditions
+                      <h2 style={{ color: textColor, marginBottom: 8 }}>
+                        🚩 Risk Flags
                       </h2>
 
-                      <div
-                        style={{ display: "flex", flexWrap: "wrap", gap: 10 }}
+                      <p
+                        style={{
+                          color: mutedColor,
+                          marginBottom: 20,
+                          fontSize: 14,
+                        }}
                       >
-                        {analysis.possibleConditions.map((condition, index) => (
-                          <div
-                            key={index}
-                            style={{
-                              padding: "8px 14px",
-                              borderRadius: 999,
-                              background: darkMode ? "#1e293b" : "#eff6ff",
-                              color: textColor,
-                            }}
-                          >
-                            {typeof condition === "object"
-                              ? condition.name ||
-                                condition.condition ||
-                                JSON.stringify(condition)
-                              : condition}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </Card>
-                )}
-
-                {/* ALERTS */}
-                {analysis?.alerts?.length > 0 && (
-                  <Card darkMode={darkMode}>
-                    <div style={{ padding: 20 }}>
-                      <h2 style={{ color: textColor, marginBottom: 16 }}>
-                        🚨 Alerts
-                      </h2>
+                        Raised automatically from the parameters above that
+                        fall outside the normal range.
+                      </p>
 
                       <div
                         style={{
@@ -804,24 +952,62 @@ export default function ReportsPage({ darkMode }) {
                           gap: 12,
                         }}
                       >
-                        {analysis.alerts.map((alert, index) => (
-                          <div
-                            key={index}
-                            style={{
-                              padding: 14,
-                              borderRadius: 14,
-                              background: darkMode ? "#3f1d1d" : "#fef2f2",
-                              color: darkMode ? "#fecaca" : "#dc2626",
-                            }}
-                          >
-                            ⚠️{" "}
-                            {typeof alert === "object"
-                              ? alert.message ||
-                                alert.text ||
-                                JSON.stringify(alert)
-                              : alert}
-                          </div>
-                        ))}
+                        {riskFlags.map((flag, index) => {
+                          const config =
+                            riskLevelConfig(darkMode)[flag.level] ||
+                            riskLevelConfig(darkMode).info;
+
+                          return (
+                            <div
+                              key={index}
+                              style={{
+                                padding: 16,
+                                borderRadius: 14,
+                                background: config.background,
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: "flex",
+                                  justifyContent: "space-between",
+                                  alignItems: "center",
+                                  marginBottom: 6,
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    fontWeight: 700,
+                                    fontSize: 15,
+                                    color: textColor,
+                                  }}
+                                >
+                                  {flag.condition}
+                                </div>
+
+                                <div
+                                  style={{
+                                    fontSize: 11,
+                                    fontWeight: 800,
+                                    letterSpacing: 0.5,
+                                    color: config.color,
+                                  }}
+                                >
+                                  {config.label}
+                                </div>
+                              </div>
+
+                              <div
+                                style={{
+                                  fontSize: 13,
+                                  lineHeight: 1.5,
+                                  color: mutedColor,
+                                }}
+                              >
+                                {flag.reason}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   </Card>
