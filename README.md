@@ -1,51 +1,51 @@
+# MediDocker
 
-A Web Based Framework for Patient Centric Medical Record Digitization
+### Smart Medical Record Management System
 
-## Local Development
+MediDocker is a web-based healthcare platform designed to help users securely manage and access their medical information in one place.
 
-Run the services directly from the workspace.
+## Features
 
-### 1. Backend
+* User authentication and profile management
+* Centralized healthcare dashboard
+* Appointment scheduling and reminders
+* Doctor and visit information management
+* Medical expense tracking
+* Prescription simplification using OCR and Gemini
+* Medical report analysis and health score
+* AI chatbot for basic healthcare guidance and specialist suggestions
+* Emergency QR code with essential medical information
+* Emergency contact access
+* Secure handling of personal and medical information
 
-```bash
-cd backend
-npm install
-npm start
-```
+## AI Features
 
-Required backend environment variables:
+### Prescription Simplification
 
-```env
-MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=your_jwt_secret
-PRESCRIPTION_SERVICE_URL=http://localhost:8000
-PRESCRIPTION_SERVICE_API_KEY=
-```
+Prescription images are processed using PaddleOCR to extract text. The extracted information is then processed using Google Gemini to provide simplified prescription details.
 
-### 2. Prescription AI service
+### Medical Report Analysis
 
-```bash
-cd prescription-service
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-python scripts/download_models.py
-uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
+Medical reports are analyzed by extracting important parameters and assigning predefined weights to calculate an overall health score.
 
-Optional prescription service environment variables:
+### AI Healthcare Chatbot
 
-```env
-SERVICE_API_KEY=
-PADDLE_USE_GPU=false
-FUZZY_MATCH_THRESHOLD=75
-RXNORM_CACHE_PATH=app/data/rxnorm_cache.json
-```
+The chatbot uses Gemini to provide basic healthcare guidance and suggest relevant specialists based on user-described symptoms. It is not intended for medical diagnosis.
 
-### 3. Frontend
+## Tech Stack
 
-```bash
-cd meditrack
-npm install
-npm run dev
-```
+**Frontend:** React.js, HTML, CSS, JavaScript
+
+**Backend:** Node.js, Express.js, REST APIs
+
+**AI & ML:** Google Gemini, PaddleOCR, BioBERT
+
+**Other:** QR Code Generation, Authentication, Password Hashing, Git & GitHub
+
+## Project Objective
+
+The objective of MediDocker is to provide a centralized platform for organizing medical records and making healthcare information easier to access and understand.
+
+## Disclaimer
+
+MediDocker is an academic project developed for healthcare information management and basic AI-based guidance. It is not a replacement for professional medical advice.
