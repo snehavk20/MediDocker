@@ -1,6 +1,6 @@
 # MediDocker
 
-### Smart Medical Record Management System
+### An AI-Enabled Healthcare Intelligence Ecosystem Integrating Clinical Decision Support, Predictive Analytics, and Emergency Response
 
 MediDocker is a web-based healthcare platform designed to help users securely manage and access their medical information in one place.
 
