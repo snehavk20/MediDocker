@@ -1,27 +1,14 @@
 const fs = require("fs");
 const path = require("path");
 
+const { prepareImage, postImage } = require("./aiServiceHttp");
+
 const PRESCRIPTION_SERVICE_URL =
-  process.env.PRESCRIPTION_SERVICE_URL || "http://localhost:8000";
+  process.env.PRESCRIPTION_SERVICE_URL || "http://127.0.0.1:8000";
 
-const SERVICE_API_KEY = process.env.PRESCRIPTION_SERVICE_API_KEY || "";
-
-const MAX_RETRIES = 3;
-const RETRY_DELAY_MS = 2000;
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const guessMimeType = (filePath) => {
-  const ext = path.extname(filePath).toLowerCase();
-  const map = {
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".jfif": "image/jpeg",
-    ".png": "image/png",
-    ".webp": "image/webp",
-  };
-  return map[ext] || "image/jpeg";
-};
+// Handwriting needs a bit more detail than a printed CBC report.
+const MAX_IMAGE_SIDE =
+  Number(process.env.PRESCRIPTION_MAX_IMAGE_SIDE) || 1280;
 
 /**
  * Send prescription image to the Python FastAPI extraction service.
@@ -31,51 +18,21 @@ const extractPrescription = async (imagePath) => {
     throw new Error(`Prescription image not found: ${imagePath}`);
   }
 
-  const fileBuffer = fs.readFileSync(imagePath);
-  const mimeType = guessMimeType(imagePath);
-  const fileName = path.basename(imagePath);
+  const imageBuffer = await prepareImage(imagePath, MAX_IMAGE_SIDE);
 
-  let lastError;
+  const fileName =
+    path.basename(imagePath, path.extname(imagePath)) + ".jpg";
 
-  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-    try {
-      const blob = new Blob([fileBuffer], { type: mimeType });
-      const formData = new FormData();
-      formData.append("file", blob, fileName);
+  console.log(
+    `Prescription: sent to AI service (${Math.round(imageBuffer.length / 1024)} KB), this can take a few minutes on a CPU...`
+  );
 
-      const headers = {};
-      if (SERVICE_API_KEY) {
-        headers["X-API-Key"] = SERVICE_API_KEY;
-      }
-
-      const response = await fetch(`${PRESCRIPTION_SERVICE_URL}/extract`, {
-        method: "POST",
-        headers,
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(
-          `Prescription service error (${response.status}): ${detail}`
-        );
-      }
-
-      return await response.json();
-    } catch (err) {
-      lastError = err;
-      console.error(
-        `Prescription service attempt ${attempt}/${MAX_RETRIES} failed:`,
-        err.message
-      );
-
-      if (attempt < MAX_RETRIES) {
-        await sleep(RETRY_DELAY_MS);
-      }
-    }
-  }
-
-  throw lastError;
+  return postImage(
+    `${PRESCRIPTION_SERVICE_URL}/extract`,
+    imageBuffer,
+    fileName,
+    "Prescription"
+  );
 };
 
 module.exports = { extractPrescription };

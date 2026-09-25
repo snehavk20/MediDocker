@@ -5,8 +5,11 @@ from __future__ import annotations
 import logging
 from app.cbc.pipeline import run_cbc_pipeline
 from app.cbc.schemas import CBCPipelineResult
+from app.blood.predictor import analyze_history, predict_blood_diseases
+from app.blood.schemas import BloodPredictRequest, BloodPredictResponse, HistoryRequest
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
 from app.llama_prescription_pipeline import run_qwen_prescription_pipeline
 from app.config import get_settings
 from app.schemas import ExtractionResponse, HealthResponse, MedicineItem
@@ -66,8 +69,11 @@ async def extract_prescription(
     )
 
 
-    result = run_qwen_prescription_pipeline(
-        image_bytes
+    # Run the slow vision model in a worker thread so the service
+    # stays responsive (health checks, other requests) meanwhile.
+    result = await run_in_threadpool(
+        run_qwen_prescription_pipeline,
+        image_bytes,
     )
 
 
@@ -124,8 +130,39 @@ async def extract_cbc_report(
             detail="Empty file uploaded",
         )
 
-    result = run_cbc_pipeline(
-        image_bytes
+    # Run the slow vision model in a worker thread so the service
+    # stays responsive (health checks, /blood/predict) meanwhile.
+    result = await run_in_threadpool(
+        run_cbc_pipeline,
+        image_bytes,
     )
 
     return result
+
+
+# SECTION A - analysis of the current CBC report (validation, ranges, status)
+@app.post(
+    "/blood/predict",
+    response_model=BloodPredictResponse,
+    dependencies=[Depends(verify_service_key)],
+)
+def predict_blood(req: BloodPredictRequest) -> BloodPredictResponse:
+    result = predict_blood_diseases(
+        [p.model_dump() for p in req.parameters],
+        age=req.age,
+        gender=req.gender,
+    )
+    return BloodPredictResponse(**result)
+
+
+# SECTION B - trends & possible patterns across the patient's CBC reports
+@app.post(
+    "/blood/history",
+    dependencies=[Depends(verify_service_key)],
+)
+def blood_history(req: HistoryRequest) -> dict:
+    return analyze_history(
+        [r.model_dump() for r in req.reports],
+        current_report_id=req.currentReportId,
+        patient=req.patient.model_dump() if req.patient else None,
+    )

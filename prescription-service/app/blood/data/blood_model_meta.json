@@ -1,0 +1,28 @@
+{
+  "source": "kaggle:anemia-types-classification",
+  "rows": 1270,
+  "test_accuracy": 0.9921,
+  "features": [
+    "WBC",
+    "LYMp",
+    "NEUTp",
+    "RBC",
+    "HGB",
+    "HCT",
+    "MCV",
+    "MCH",
+    "MCHC",
+    "PLT"
+  ],
+  "classes": [
+    "Healthy",
+    "Iron deficiency anemia",
+    "Leukemia",
+    "Leukemia with thrombocytopenia",
+    "Macrocytic anemia",
+    "Normocytic hypochromic anemia",
+    "Normocytic normochromic anemia",
+    "Other microcytic anemia",
+    "Thrombocytopenia"
+  ]
+}

@@ -139,3 +139,12 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
 .env
+
+# Generated blood-disease model (retrain with: python -m app.blood.train)
+prescription-service/app/blood/data/blood_model.pkl
+
+node_modules/
+.env
+uploads/
+uploads1/
+*.enc

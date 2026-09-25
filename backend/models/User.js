@@ -35,6 +35,11 @@ const userSchema = new mongoose.Schema({
     default: [],
   },
 
+  // Optional information the user chooses to give for CBC trend interpretation
+  symptoms: { type: [String], default: [] },
+  medications: { type: [String], default: [] },
+  pregnant: { type: Boolean, default: null },
+
   emergencyContact: {
     type: String,
     default: "",

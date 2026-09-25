@@ -27,6 +27,10 @@ encryptedKey: String,
 iv: String,
 
 authTag: String,
+
+// Date the blood sample was collected / report issued (read from the report,
+// or the upload date). Used to order reports for trend analysis.
+reportDate: Date,
 })
 );
 

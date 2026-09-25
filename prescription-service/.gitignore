@@ -5,3 +5,7 @@ venv/
 .env
 app/data/rxnorm_cache.json
 *.egg-info/
+node_modules/
+uploads/
+uploads1/
+*.enc

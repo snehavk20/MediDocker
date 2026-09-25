@@ -745,7 +745,7 @@ export default function PrescriptionsPage({ darkMode }) {
             fontWeight: 600,
           }}
         >
-          Analyzing Prescription...
+          Analyzing Prescription... (can take 1-3 min)
         </div>
 
       )}

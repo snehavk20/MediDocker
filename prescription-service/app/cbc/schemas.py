@@ -1,6 +1,6 @@
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ReferenceRange(BaseModel):
@@ -10,24 +10,48 @@ class ReferenceRange(BaseModel):
 
 
 class CBCParameter(BaseModel):
+    """One raw/extracted CBC value.
+
+    Extra fields are allowed because OCR and the blood-prediction
+    pipeline may attach additional structured information.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
     name: str
     value: float
     unit: str = ""
 
+    # Structured extraction fields
+    key: str | None = None
+    rawValue: str | None = None
+    referenceText: str = ""
+    extractionConfidence: float | None = None
+    ocrConfidence: float | None = None
+    flags: list[str] = Field(default_factory=list)
+    suggestedValue: float | None = None
+
+    # OCR validation
+    suspect: bool = False
+    userVerified: bool = False
+
+    # Reference range / interpretation
     referenceRange: Optional[ReferenceRange] = None
-    status: str = "unknown"        # "low" | "normal" | "high" | "unknown"
-    severity: str = "unknown"      # "normal" | "borderline" | "mild" | "moderate" | "severe" | "unknown"
-    paramScore: Optional[float] = None   # 0-10, None if not scoreable
-    weight: Optional[float] = None       # weight used for the overall health score
-    plainMeaning: str = ""         # what the parameter is, in plain English
-    explanation: str = ""          # what this specific value means
+    status: str = "unknown"
+    severity: str = "unknown"
+
+    # Health-score fields
+    paramScore: Optional[float] = None
+    weight: Optional[float] = None
+    plainMeaning: str = ""
+    explanation: str = ""
 
 
 class RiskFlag(BaseModel):
     condition: str
-    level: str                     # "info" | "caution" | "high"
+    level: str
     reason: str
-    relatedParameters: list[str] = []
+    relatedParameters: list[str] = Field(default_factory=list)
 
 
 class ScoreBreakdownItem(BaseModel):
@@ -43,14 +67,29 @@ class CBCPipelineResult(BaseModel):
     success: bool
     parameters: list[CBCParameter]
     ocrText: str = ""
-    error: Optional[str] = None
 
+    # New CBC extraction information
+    engine: str = ""
+    patientSex: str | None = None
+    patientAge: int | None = None
+    reportDate: str | None = None
+
+    # Extraction error
+    error: str | None = None
+
+    # Existing CBC analysis / health score
     healthScore: Optional[float] = None
-    scoreBreakdown: list[ScoreBreakdownItem] = []
+    scoreBreakdown: list[ScoreBreakdownItem] = Field(
+        default_factory=list
+    )
     summary: str = ""
-    riskFlags: list[RiskFlag] = []
+    riskFlags: list[RiskFlag] = Field(
+        default_factory=list
+    )
+
     disclaimer: str = (
-        "This summary is generated automatically by comparing your values against "
-        "standard reference ranges. It is not a medical diagnosis. Please consult "
-        "a doctor for interpretation and treatment."
+        "This summary is generated automatically by comparing your "
+        "values against standard reference ranges. It is not a "
+        "medical diagnosis. Please consult a doctor for interpretation "
+        "and treatment."
     )

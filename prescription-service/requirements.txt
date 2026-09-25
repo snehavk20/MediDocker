@@ -4,6 +4,7 @@ uvicorn[standard]==0.34.0
 python-multipart==0.0.20
 pydantic-settings==2.7.1
 ollama==0.4.7
+python-dotenv>=1.0
 
 # Image processing & OCR
 opencv-python-headless==4.10.0.84
@@ -24,3 +25,8 @@ httpx==0.28.1
 
 # SciSpacy model (install separately):
 # pip install https://s3-us-west-2.amazonaws.com/ai2-s2-scispacy/releases/v0.5.4/en_ner_bc5cdr_md-0.5.4.tar.gz
+
+# Blood disease prediction (ML)
+scikit-learn>=1.4
+pandas>=2.0
+joblib>=1.3

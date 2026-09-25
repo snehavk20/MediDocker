@@ -10,6 +10,8 @@ const fs = require("fs");
 
 const simplifyPrescription = require("../utils/ocrAndSimplify");
 
+const { friendlyAiError } = require("../utils/aiServiceHttp");
+
 const Prescription = require("../models/PrescriptionModel");
 
 const buildExtractedData = (result) => ({
@@ -217,6 +219,30 @@ router.post(
 
       }
 
+      // Already read successfully? Return the saved result instantly.
+      // Send { force: true } in the body to re-read the image.
+      const saved = prescription.extractedData;
+
+      if (
+        !req.body?.force &&
+        saved?.success &&
+        saved.medicines?.length > 0
+      ) {
+        const data = saved.toObject ? saved.toObject() : saved;
+
+        return res.json({
+          ...data,
+          simplified: JSON.stringify(
+            data.medicines.map((m) => ({
+              Name: m.name,
+              Dosage: m.dosage,
+              Purpose: m.purpose,
+            }))
+          ),
+          cached: true,
+        });
+      }
+
       const result =
         await simplifyPrescription(
           prescription.imageUrl
@@ -236,12 +262,18 @@ router.post(
 
       }
 
+      if (!result.success) {
+        console.log("Prescription not read:", result.error);
+      }
+
       res.json(result);
 
     } catch (err) {
 
+      console.error("SIMPLIFY ERROR:", err.message);
+
       res.status(500).json({
-        error: err.message,
+        error: friendlyAiError(err),
       });
 
     }
@@ -277,6 +309,30 @@ router.post(
 
       }
 
+      // Already read successfully? Return the saved result instantly.
+      // Send { force: true } in the body to re-read the image.
+      const saved = prescription.extractedData;
+
+      if (
+        !req.body?.force &&
+        saved?.success &&
+        saved.medicines?.length > 0
+      ) {
+        const data = saved.toObject ? saved.toObject() : saved;
+
+        return res.json({
+          ...data,
+          simplified: JSON.stringify(
+            data.medicines.map((m) => ({
+              Name: m.name,
+              Dosage: m.dosage,
+              Purpose: m.purpose,
+            }))
+          ),
+          cached: true,
+        });
+      }
+
       const result =
         await simplifyPrescription(
           prescription.imageUrl
@@ -303,7 +359,7 @@ router.post(
       console.error("PARSE ERROR:", err);
 
       res.status(500).json({
-        error: err.message,
+        error: friendlyAiError(err),
       });
 
     }

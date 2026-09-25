@@ -1,259 +1,344 @@
+"""CBC report extraction.
+
+Engine (env CBC_ENGINE):
+  auto (default) - fast PaddleOCR table parser first; fall back to the vision
+                   LLM only if OCR found too few values
+  ocr            - PaddleOCR only (never uses the slow vision model)
+  vlm            - vision LLM only (qwen2.5vl via Ollama)
+"""
+
 import base64
 import json
-import re
-from typing import Any
+import logging
+import os
+import time
 
 from ollama import chat
 
-from app.cbc.schemas import CBCPipelineResult, CBCParameter
-from app.cbc.interpreter import interpret_cbc
+from app.cbc.schemas import CBCParameter, CBCPipelineResult
+from app.config import get_settings
+from app.preprocess.shrink import (
+    OLLAMA_KEEP_ALIVE,
+    shrink_image,
+    vision_model_slot,
+)
+
+logger = logging.getLogger(__name__)
+
+CBC_ENGINE = os.getenv("CBC_ENGINE", "auto").lower()
+
+# Vision-model speed depends on image size.
+MAX_IMAGE_SIDE = int(os.getenv("CBC_MAX_IMAGE_SIDE", "1024"))
+
+# OCR is considered good enough when it finds at least this many
+# important CBC parameters.
+MIN_OCR_PARAMS = int(os.getenv("CBC_MIN_OCR_PARAMS", "4"))
+
+CORE_NAMES = (
+    "Hemoglobin",
+    "RBC Count",
+    "Hematocrit (PCV)",
+    "MCV",
+    "MCH",
+    "MCHC",
+    "Total Leukocyte Count (WBC)",
+    "Platelet Count",
+)
 
 
-# Canonical CBC names accepted by the backend. The interpreter also normalises
-# aliases, but keeping this list here makes extraction much more reliable.
-CBC_NAMES = [
-    "Hemoglobin", "RBC", "Hematocrit", "MCV", "MCH", "MCHC", "RDW",
-    "Platelet Count", "Mean Platelet Volume", "WBC", "Neutrophils",
-    "Lymphocytes", "Monocytes", "Eosinophils", "Basophils",
-]
+def _run_ocr(
+    image_bytes: bytes,
+) -> tuple[list[CBCParameter], str, dict]:
+    """Run the PaddleOCR CBC extraction pipeline."""
 
-ALIASES = {
-    "haemoglobin": "Hemoglobin", "hemoglobin": "Hemoglobin", "hgb": "Hemoglobin", "hb": "Hemoglobin",
-    "rbc": "RBC", "red blood cell": "RBC", "red blood cells": "RBC", "rbc count": "RBC",
-    "hematocrit": "Hematocrit", "haematocrit": "Hematocrit", "pcv": "Hematocrit", "packed cell volume": "Hematocrit",
-    "mcv": "MCV", "mch": "MCH", "mchc": "MCHC", "rdw": "RDW", "rdw-cv": "RDW",
-    "platelet": "Platelet Count", "platelets": "Platelet Count", "platelet count": "Platelet Count", "plt": "Platelet Count",
-    "mpv": "Mean Platelet Volume", "mean platelet volume": "Mean Platelet Volume",
-    "wbc": "WBC", "tlc": "WBC", "total leukocyte count": "WBC", "white blood cell count": "WBC", "white blood cells": "WBC",
-    "neutrophils": "Neutrophils", "neutrophil": "Neutrophils", "neut": "Neutrophils",
-    "lymphocytes": "Lymphocytes", "lymphocyte": "Lymphocytes", "lymph": "Lymphocytes",
-    "monocytes": "Monocytes", "monocyte": "Monocytes", "mono": "Monocytes",
-    "eosinophils": "Eosinophils", "eosinophil": "Eosinophils", "eos": "Eosinophils",
-    "basophils": "Basophils", "basophil": "Basophils", "baso": "Basophils",
-}
+    from app.cbc.ocr_extract import ocr_extract_cbc
 
+    params, text, patient = ocr_extract_cbc(image_bytes)
 
-def _canonical_name(name: Any) -> str:
-    raw = str(name or "").strip()
-    key = raw.lower().replace("_", " ").replace("-", " ")
-    key = re.sub(r"\s+", " ", key)
-    if key in ALIASES:
-        return ALIASES[key]
-    compact = re.sub(r"[^a-z0-9]", "", key)
-    for alias, canonical in ALIASES.items():
-        if compact == re.sub(r"[^a-z0-9]", "", alias):
-            return canonical
-    return raw
-
-
-def _clean_json_text(text: str) -> str:
-    text = (text or "").strip()
-    text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.I)
-    text = re.sub(r"\s*```$", "", text)
-    # Keep only the outermost JSON object when the model adds commentary.
-    start = text.find("{")
-    end = text.rfind("}")
-    if start >= 0 and end > start:
-        return text[start:end + 1]
-    return text
-
-
-def _number(value: Any):
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return float(value)
-    match = re.search(r"[-+]?\d+(?:\.\d+)?", str(value or "").replace(",", ""))
-    return float(match.group()) if match else None
-
-
-def _normalise_item(item: dict) -> dict | None:
-    if not isinstance(item, dict):
-        return None
-    name = _canonical_name(
-        item.get("name") or item.get("parameter") or item.get("test") or item.get("label")
+    return (
+        [CBCParameter(**p) for p in params],
+        text,
+        patient,
     )
-    value = _number(item.get("value", item.get("result", item.get("actualValue"))))
-    if not name or value is None:
-        return None
-    unit = str(item.get("unit") or item.get("units") or "").strip()
-    return {"name": name, "value": value, "unit": unit}
 
 
-def _extract_items_from_json(data: Any) -> list[dict]:
-    if isinstance(data, list):
-        source = data
-    elif isinstance(data, dict):
-        source = data.get("parameters") or data.get("results") or data.get("tests") or data.get("cbc") or []
-    else:
-        source = []
-    out = []
-    for item in source:
-        cleaned = _normalise_item(item)
-        if cleaned:
-            out.append(cleaned)
-    return out
+def _run_vlm(
+    image_bytes: bytes,
+) -> tuple[list[CBCParameter], str, dict]:
+    """Run Qwen vision-model extraction."""
 
+    settings = get_settings()
 
-def _regex_fallback(text: str) -> list[dict]:
-    """Parse common table-like vision-model output if JSON was not obeyed."""
-    lines = [re.sub(r"\s+", " ", x).strip() for x in (text or "").splitlines() if x.strip()]
-    found = []
-    alias_pattern = "|".join(re.escape(x) for x in sorted(ALIASES, key=len, reverse=True))
-    # Name + optional punctuation + numeric value + optional unit.
-    pattern = re.compile(
-        rf"(?i)(?P<name>{alias_pattern})\s*[:|\-]?\s*(?P<value>[-+]?\d+(?:\.\d+)?)\s*(?P<unit>%|g/dL|g/L|fL|pg|K/uL|k/uL|x10\^?3/uL|x10\^?9/L|x10\^?12/L|million/uL|mill/mm3|thou/mm3|/uL|/µL)?"
-    )
-    for line in lines:
-        match = pattern.search(line)
-        if not match:
-            continue
-        item = {
-            "name": _canonical_name(match.group("name")),
-            "value": float(match.group("value")),
-            "unit": (match.group("unit") or "").strip(),
-        }
-        found.append(item)
-    return found
+    image_b64 = base64.b64encode(
+        shrink_image(
+            image_bytes,
+            MAX_IMAGE_SIDE,
+        )
+    ).decode()
 
+    with vision_model_slot():
 
-def _dedupe(items: list[dict]) -> list[dict]:
-    out = []
-    seen = set()
-    for item in items:
-        key = (item["name"], item["value"], item.get("unit", "").lower())
-        if key not in seen:
-            seen.add(key)
-            out.append(item)
-    return out
+        started = time.time()
 
+        response = chat(
+            model=settings.qwen_model,
+            messages=[
+                {
+                    "role": "user",
+                    "content": """
+You are a medical CBC report extractor.
 
-def _call_extractor(image_b64: str, strict: bool = False):
-    prompt = """
-You are the extraction engine for a CBC (Complete Blood Count) report.
-Read the uploaded report image carefully, including every table row and every page/section visible in the image.
+Read the CBC report image carefully and extract ALL visible CBC test results.
 
-TASK:
-1. Extract every CBC result that has a numeric patient/result value.
-2. Ignore headings, reference ranges, flags such as H/L, dates, accession numbers and descriptive text.
-3. Do NOT invent, estimate, calculate or correct a value that is not visibly present.
-4. Preserve the numeric result exactly as printed.
-5. Preserve the printed unit when visible.
-6. Use these canonical names whenever applicable:
-   Hemoglobin, RBC, Hematocrit, MCV, MCH, MCHC, RDW, Platelet Count,
-   Mean Platelet Volume, WBC, Neutrophils, Lymphocytes, Monocytes,
-   Eosinophils, Basophils.
-7. Common aliases are allowed in the source but MUST be converted to the canonical names above.
-8. Differential counts may be percentages or absolute counts; keep the printed unit so the backend can choose the correct reference range.
+RULES:
 
-Return ONLY this JSON object and nothing else:
+1. Extract every visible CBC result.
+2. Copy every number EXACTLY as printed.
+3. Keep decimal points and leading zeros.
+4. Do NOT calculate or modify values.
+5. Do NOT convert units.
+6. Do NOT interpret whether a value is normal, high, or low.
+7. Do NOT invent missing values.
+8. Include the printed reference range when visible.
+9. If patient sex is visible, return it.
+10. If patient age is visible, return it.
+11. If the report date is visible, return it.
+
+Return ONLY valid JSON.
+
+Example:
+
 {
+  "patientSex": "male",
+  "patientAge": 35,
+  "reportDate": "2026-09-20",
   "parameters": [
-    {"name":"Hemoglobin","value":15.2,"unit":"g/dL"}
+    {
+      "name": "Hemoglobin",
+      "value": "11.8",
+      "unit": "g/dL",
+      "referenceRange": "M: 13.0-17.0 F: 11.5-15.5"
+    }
   ]
 }
 
-If a CBC result is visibly present but its unit is not printed, return unit as an empty string. If no numeric CBC result is visible, return an empty parameters array.
-"""
-    if strict:
-        prompt += "\nIMPORTANT: Do not stop after the first few rows. Scan the entire image/table before returning JSON."
+If a field is not visible, use null.
 
-    response = chat(
-        model="qwen2.5vl",
-        messages=[
-            {"role": "user", "content": prompt, "images": [image_b64]}
-        ],
+Do not add explanations outside the JSON.
+""",
+                    "images": [image_b64],
+                }
+            ],
+            format="json",
+            options={
+                "temperature": 0,
+            },
+            keep_alive=OLLAMA_KEEP_ALIVE,
+        )
+
+        logger.info(
+            "%s CBC extraction took %.1fs",
+            settings.qwen_model,
+            time.time() - started,
+        )
+
+    text = (
+        response["message"]["content"]
+        .replace("```json", "")
+        .replace("```", "")
+        .strip()
     )
-    return response["message"]["content"]
 
+    data = json.loads(text)
 
-def run_cbc_pipeline(image_bytes: bytes) -> CBCPipelineResult:
-    try:
-        image_b64 = base64.b64encode(image_bytes).decode()
+    from app.cbc.ocr_extract import parse_number
 
-        # First pass: normal extraction.
-        text = _call_extractor(image_b64, strict=False)
-        parameters = []
+    params = []
+
+    for item in data.get("parameters", []):
+
         try:
-            parameters = _extract_items_from_json(json.loads(_clean_json_text(text)))
-        except Exception:
-            parameters = _regex_fallback(text)
 
-        # Second pass: only when the first pass failed/returned too little data.
-        # This avoids unnecessary extra Ollama work for normal reports.
-        if len(parameters) == 0:
-            retry_text = _call_extractor(image_b64, strict=True)
-            text = retry_text
-            try:
-                parameters = _extract_items_from_json(json.loads(_clean_json_text(retry_text)))
-            except Exception:
-                parameters = _regex_fallback(retry_text)
-        else:
-            # If the model returned only one result, it is often a partial scan.
-            # A second pass is useful for short CBC tables and remains deterministic.
-            if len(parameters) == 1:
-                retry_text = _call_extractor(image_b64, strict=True)
-                retry_items = _regex_fallback(retry_text)
-                try:
-                    retry_items = _extract_items_from_json(json.loads(_clean_json_text(retry_text))) or retry_items
-                except Exception:
-                    pass
-                if len(retry_items) > len(parameters):
-                    text = retry_text
-                    parameters = retry_items
-
-        parameters = _dedupe(parameters)
-
-        print("\n========== CBC EXTRACTED TEXT ==========")
-        print(text)
-        print("========================================\n")
-        print("CBC extracted parameters:", parameters)
-
-        if not parameters:
-            return CBCPipelineResult(
-                success=False,
-                parameters=[],
-                ocrText=text or "",
-                error=(
-                    "The report image could not be read as a CBC with enough numeric results. "
-                    "No values were invented and no health score was generated. "
-                    "Try a clear, well-lit image showing the full CBC table."
-                ),
+            num = parse_number(
+                str(item["value"])
             )
 
-        raw_parameters = [CBCParameter(**item) for item in parameters]
-        enriched, health_score, breakdown, summary, risk_flags = interpret_cbc(raw_parameters)
+            if num is None:
+                continue
 
-        scoreable_count = sum(1 for p in enriched if p.paramScore is not None)
-        if scoreable_count == 0:
-            return CBCPipelineResult(
-                success=False,
-                parameters=enriched,
-                ocrText=text or "",
-                error=(
-                    "CBC values were extracted, but none could be safely compared with a configured "
-                    "reference range. The values were returned without a fabricated score."
-                ),
-                healthScore=None,
-                scoreBreakdown=[],
-                summary=summary,
-                riskFlags=risk_flags,
+            params.append(
+                CBCParameter(
+                    name=item["name"],
+                    value=num[0],
+                    rawValue=num[1],
+                    unit=item.get("unit", "") or "",
+                    referenceText=str(
+                        item.get("referenceRange") or ""
+                    ),
+                    flags=num[2],
+                    extractionConfidence=0.8,
+                )
             )
+
+        except (
+            KeyError,
+            TypeError,
+            ValueError,
+        ):
+            continue
+
+    sex = str(
+        data.get("patientSex") or ""
+    ).lower()
+
+    if sex not in ("male", "female"):
+        sex = None
+
+    age = data.get("patientAge")
+
+    try:
+        age = int(age) if age is not None else None
+    except (
+        TypeError,
+        ValueError,
+    ):
+        age = None
+
+    patient = {
+        "patientSex": sex,
+        "patientAge": age,
+        "reportDate": data.get("reportDate"),
+    }
+
+    return (
+        params,
+        text,
+        patient,
+    )
+
+
+def run_cbc_pipeline(
+    image_bytes: bytes,
+) -> CBCPipelineResult:
+
+    ocr_params: list[CBCParameter] = []
+    ocr_text = ""
+    ocr_patient: dict = {}
+
+    errors = []
+
+    # =========================================================
+    # STEP 1 — OCR
+    # =========================================================
+
+    if CBC_ENGINE in ("auto", "ocr"):
+
+        try:
+
+            (
+                ocr_params,
+                ocr_text,
+                ocr_patient,
+            ) = _run_ocr(image_bytes)
+
+            core = sum(
+                p.name in CORE_NAMES
+                for p in ocr_params
+            )
+
+            # OCR is considered sufficient.
+            if (
+                core >= MIN_OCR_PARAMS
+                or CBC_ENGINE == "ocr"
+            ):
+
+                return CBCPipelineResult(
+                    success=bool(ocr_params),
+                    parameters=ocr_params,
+                    ocrText=ocr_text,
+                    engine="ocr",
+                    **ocr_patient,
+                    error=(
+                        None
+                        if ocr_params
+                        else "No CBC values found in the image."
+                    ),
+                )
+
+            logger.info(
+                "OCR found only %d core CBC values - "
+                "trying vision model",
+                core,
+            )
+
+        except Exception as exc:
+
+            logger.exception(
+                "PaddleOCR CBC extraction failed"
+            )
+
+            errors.append(
+                f"OCR: {exc}"
+            )
+
+    # =========================================================
+    # STEP 2 — VISION MODEL FALLBACK
+    # =========================================================
+
+    try:
+
+        (
+            params,
+            text,
+            patient,
+        ) = _run_vlm(image_bytes)
 
         return CBCPipelineResult(
-            success=True,
-            parameters=enriched,
-            ocrText=text or "",
-            error=None,
-            healthScore=health_score,
-            scoreBreakdown=breakdown,
-            summary=summary,
-            riskFlags=risk_flags,
+            success=bool(params),
+            parameters=params,
+            ocrText=text,
+            engine="vlm",
+            patientSex=(
+                patient["patientSex"]
+                or ocr_patient.get("patientSex")
+            ),
+            patientAge=(
+                patient["patientAge"]
+                or ocr_patient.get("patientAge")
+            ),
+            reportDate=(
+                patient["reportDate"]
+                or ocr_patient.get("reportDate")
+            ),
+            error=(
+                None
+                if params
+                else "No CBC values found in the image."
+            ),
         )
 
     except Exception as exc:
-        print("CBC PIPELINE ERROR:", repr(exc))
+
+        errors.append(str(exc))
+
+        # =====================================================
+        # OCR FALLBACK
+        # =====================================================
+
+        if ocr_params:
+
+            return CBCPipelineResult(
+                success=True,
+                parameters=ocr_params,
+                ocrText=ocr_text,
+                engine="ocr",
+                error=None,
+                **ocr_patient,
+            )
+
         return CBCPipelineResult(
             success=False,
             parameters=[],
-            ocrText="",
-            error=str(exc),
+            ocrText=ocr_text,
+            error="; ".join(errors),
         )
