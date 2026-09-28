@@ -469,22 +469,6 @@ export default function ReportsPage({ darkMode }) {
                   : parameter.normalizedUnit,
               fromReport: (parameter.referenceSource || "").startsWith("report"),
             }
-          : parameter.referenceRange || getReferenceRange(parameterName, unit)
-        : parameter.referenceRange || getReferenceRange(parameterName, unit);
-
-      const reference = structured
-        ? (parameter.normalizedReferenceLow != null ||
-           parameter.normalizedReferenceHigh != null)
-          ? {
-              min: parameter.normalizedReferenceLow ?? 0,
-              max: parameter.normalizedReferenceHigh ?? null,
-              display: parameter.referenceDisplay,
-              unit:
-                (parameter.referenceSource || "").startsWith("report")
-                  ? parameter.referenceUnit || unit
-                  : parameter.normalizedUnit,
-              fromReport: (parameter.referenceSource || "").startsWith("report"),
-            }
           : null
         : getReferenceRange(parameterName, unit);
 
