@@ -6,16 +6,16 @@
  * @param {{ children, style, darkMode }} props
  */
 export function Card({ children, style = {}, darkMode = false }) {
-  const cardBg    = darkMode ? "#1e293b" : "#ffffff";
-  const border    = darkMode ? "#334155" : "#e2e8f0";
+  const cardBg    = darkMode ? "#152235" : "#ffffff";
+  const border    = darkMode ? "#253650" : "#e2e8f0";
 
   return (
     <div
       style={{
         background: cardBg,
-        borderRadius: 16,
+        borderRadius: 12,
         padding: 24,
-        boxShadow: "0 1px 3px rgba(0,0,0,0.07), 0 4px 16px rgba(0,0,0,0.05)",
+        boxShadow: "0 1px 2px rgba(16,24,40,0.05)",
         border: `1px solid ${border}`,
         ...style,
       }}
@@ -29,13 +29,13 @@ export function Card({ children, style = {}, darkMode = false }) {
  * Tag  — colored pill badge
  * @param {{ children, color }} props
  */
-export function Tag({ children, color = "#0ea5e9" }) {
+export function Tag({ children, color = "#1f5fad" }) {
   return (
     <span
       style={{
         background: color + "20",
         color,
-        borderRadius: 20,
+        borderRadius: 12,
         padding: "2px 10px",
         fontSize: 11,
         fontWeight: 600,
@@ -53,9 +53,9 @@ export function Tag({ children, color = "#0ea5e9" }) {
  */
 export function StatusDot({ status }) {
   const colors = {
-    low:    "#ef4444",
-    high:   "#f59e0b",
-    normal: "#10b981",
+    low:    "#b42318",
+    high:   "#b25e09",
+    normal: "#18794e",
   };
   return (
     <span
@@ -74,7 +74,7 @@ export function StatusDot({ status }) {
 /**
  * SectionTitle  — bold page-section heading
  */
-export function SectionTitle({ children, color = "#1e293b" }) {
+export function SectionTitle({ children, color = "#152235" }) {
   return (
     <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16, color }}>
       {children}

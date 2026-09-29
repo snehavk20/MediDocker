@@ -1,3 +1,4 @@
+import Icon from "./components/Icon.jsx";
 import { useState, useEffect, useRef } from "react";
 import { getProfile, getCalendarEvents } from "./data/api.js";
 
@@ -16,7 +17,7 @@ import CalendarPage from "./components/CalendarPage.jsx";
 import SettingsPage from "./components/SettingsPage.jsx";
 
 // Onboarding
-import OnboardingPage from "./OnBoardingPage.jsx";
+import OnboardingPage from "./OnboardingPage.jsx";
 
 // Shared
 import { Card } from "./components/SharedUI.jsx";
@@ -155,7 +156,7 @@ export default function App() {
     );
   }
 
-  const bg = darkMode ? "#0f172a" : palette.bg;
+  const bg = darkMode ? "#0b1522" : palette.bg;
   const textColor = darkMode ? "#e2e8f0" : palette.text;
 
   const pageProps = {
@@ -182,7 +183,7 @@ export default function App() {
         minHeight: "100vh",
         background: bg,
         fontFamily:
-          "'Nunito', 'Segoe UI', system-ui, sans-serif",
+          "'Inter', 'Segoe UI', system-ui, sans-serif",
         color: textColor,
       }}
     >
@@ -236,7 +237,7 @@ export default function App() {
                 padding: 60,
               }}
             >
-              <div style={{ fontSize: 48 }}>🚧</div>
+              <Icon name="Construction" size={40} style={{ color: palette.textMuted }} />
               <div
                 style={{
                   fontSize: 18,

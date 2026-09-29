@@ -11,11 +11,11 @@ import { Card } from "./SharedUI.jsx";
 
 const API = "http://localhost:5000/api/report";
 const STRENGTH = {
-  Strong: { color: "#b91c1c", bg: "#fee2e2", bgDark: "#450a0a" },
-  Moderate: { color: "#b45309", bg: "#fef3c7", bgDark: "#422006" },
-  Weak: { color: "#0369a1", bg: "#e0f2fe", bgDark: "#0c4a6e" },
+  Strong: { color: "#912018", bg: "#fcedeb", bgDark: "#450a0a" },
+  Moderate: { color: "#8a4a06", bg: "#fbf1e3", bgDark: "#422006" },
+  Weak: { color: "#174a87", bg: "#eaf1fa", bgDark: "#0c4a6e" },
 };
-const STATUS_DOT = { LOW: "#dc2626", HIGH: "#d97706", NORMAL: "#64748b", UNCERTAIN: "#7c3aed" };
+const STATUS_DOT = { LOW: "#b42318", HIGH: "#b25e09", NORMAL: "#64748b", UNCERTAIN: "#475c8a" };
 
 const fmtDate = (d) =>
   d ? new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
@@ -37,15 +37,15 @@ function Sparkline({ values, dates, statuses, refLow, refHigh, darkMode, width =
          aria-label={`Trend: ${values.join(", ")}`} style={{ flexShrink: 0 }}>
       {band && (
         <rect x={0} y={y(refHigh)} width={width} height={Math.max(1, y(refLow) - y(refHigh))}
-              fill={darkMode ? "#14532d" : "#dcfce7"} opacity={0.7} rx={4}>
+              fill={darkMode ? "#14532d" : "#e8f4ee"} opacity={0.7} rx={4}>
           <title>Reference range {refLow} – {refHigh}</title>
         </rect>
       )}
-      <path d={line} fill="none" stroke={darkMode ? "#cbd5e1" : "#334155"} strokeWidth={2}
+      <path d={line} fill="none" stroke={darkMode ? "#cbd5e1" : "#253650"} strokeWidth={2}
             strokeLinejoin="round" strokeLinecap="round" />
       {values.map((v, i) => (
         <circle key={i} cx={x(i)} cy={y(v)} r={4.5} fill={STATUS_DOT[statuses?.[i]] || "#64748b"}
-                stroke={darkMode ? "#0f172a" : "#fff"} strokeWidth={2}>
+                stroke={darkMode ? "#0b1522" : "#fff"} strokeWidth={2}>
           <title>{`${fmtDate(dates?.[i])}: ${v} (${(statuses?.[i] || "").toLowerCase() || "n/a"})`}</title>
         </circle>
       ))}
@@ -71,10 +71,10 @@ function PatternCard({ p, darkMode, textColor, mutedColor, border }) {
     </ul>
   );
   return (
-    <div style={{ border: `1px solid ${border}`, borderLeft: `5px solid ${st.color}`, borderRadius: 14,
-                  padding: 18, background: darkMode ? "#0f172a" : "#fff" }}>
+    <div style={{ border: `1px solid ${border}`, borderLeft: `5px solid ${st.color}`, borderRadius: 10,
+                  padding: 18, background: darkMode ? "#0b1522" : "#fff" }}>
       <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.7, color: mutedColor }}>
-        🩺 POSSIBLE HEALTH PATTERN · {p.basedOn}
+        POSSIBLE HEALTH PATTERN · {p.basedOn}
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginTop: 4 }}>
         <div style={{ fontSize: 18, fontWeight: 800, color: textColor }}>{p.title}</div>
@@ -94,7 +94,7 @@ function PatternCard({ p, darkMode, textColor, mutedColor, border }) {
       </div>
       {showScore && (
         <div style={{ marginTop: 8, padding: 10, borderRadius: 10, fontSize: 12, color: mutedColor,
-                      background: darkMode ? "#1e293b" : "#f8fafc" }}>
+                      background: darkMode ? "#152235" : "#f8fafc" }}>
           {p.scoreNote}
           <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
             {p.scoreBreakdown.map((b, i) => (
@@ -174,8 +174,8 @@ function PatternCard({ p, darkMode, textColor, mutedColor, border }) {
       <div style={{ color: textColor, fontSize: 14, lineHeight: 1.55 }}>{p.whatToDo}</div>
 
       <div style={{ marginTop: 14, padding: 10, borderRadius: 10, fontSize: 13, fontWeight: 600,
-                    background: darkMode ? "#1e293b" : "#f1f5f9", color: textColor }}>
-        ⚕️ Important: {p.caution}
+                    background: darkMode ? "#152235" : "#f1f5f9", color: textColor }}>
+        Important: {p.caution}
       </div>
     </div>
   );
@@ -216,7 +216,7 @@ function ContextEditor({ darkMode, textColor, mutedColor, border, onSaved }) {
   };
 
   const input = { width: "100%", padding: 10, borderRadius: 10, border: `1px solid ${border}`,
-                  background: darkMode ? "#0f172a" : "#fff", color: textColor, boxSizing: "border-box" };
+                  background: darkMode ? "#0b1522" : "#fff", color: textColor, boxSizing: "border-box" };
   if (!ctx) return null;
   const female = String(ctx.gender || "").toLowerCase().startsWith("f");
   return (
@@ -249,7 +249,7 @@ function ContextEditor({ darkMode, textColor, mutedColor, border, onSaved }) {
       )}
       <button onClick={save} disabled={saving}
               style={{ justifySelf: "start", padding: "9px 16px", borderRadius: 10, border: "none", color: "#fff",
-                       background: "linear-gradient(135deg,#2563eb,#7c3aed)", fontWeight: 700, cursor: "pointer" }}>
+                       background: "#1f5fad", fontWeight: 700, cursor: "pointer" }}>
         {saving ? "Saving..." : "Save & update analysis"}
       </button>
     </div>
@@ -264,8 +264,8 @@ export default function BloodPredictionPanel({ history, reportId, darkMode, onHi
 
   const textColor = darkMode ? "#e2e8f0" : palette.text;
   const mutedColor = darkMode ? "#94a3b8" : palette.textMuted;
-  const border = darkMode ? "#334155" : palette.border;
-  const soft = darkMode ? "#1e293b" : "#f8fafc";
+  const border = darkMode ? "#253650" : palette.border;
+  const soft = darkMode ? "#152235" : "#f8fafc";
   const patterns = history.patterns || [];
   const trends = history.trends || [];
   const tl = history.timeline;
@@ -280,7 +280,7 @@ export default function BloodPredictionPanel({ history, reportId, darkMode, onHi
   return (
     <Card darkMode={darkMode} style={{ padding: 0 }}>
       <div style={{ padding: 20 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.6, color: "#7c3aed" }}>
+        <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.6, color: "#475c8a" }}>
           HEALTH TREND & POSSIBLE PATTERNS
         </div>
         <h2 style={{ color: textColor, margin: "4px 0 6px" }}>What has been changing across your reports</h2>
@@ -297,9 +297,9 @@ export default function BloodPredictionPanel({ history, reportId, darkMode, onHi
         {/* 1. POSSIBLE PATTERNS (lead) */}
         <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 16 }}>
           {patterns.length === 0 ? (
-            <div style={{ padding: 16, borderRadius: 12, background: darkMode ? "#052e16" : "#ecfdf5",
-                          color: darkMode ? "#bbf7d0" : "#047857", fontWeight: 600 }}>
-              ✅ No blood-related pattern was detected
+            <div style={{ padding: 16, borderRadius: 12, background: darkMode ? "#052e16" : "#e8f4ee",
+                          color: darkMode ? "#bbf7d0" : "#146c43", fontWeight: 600 }}>
+              No blood-related pattern was detected
               {history.reportCount > 1 ? " across your reports" : " in your current report"}.
             </div>
           ) : (
@@ -313,7 +313,7 @@ export default function BloodPredictionPanel({ history, reportId, darkMode, onHi
         {/* 2. WHAT CHANGED */}
         {trends.length > 0 && (
           <>
-            <SourceLabel color="#7c3aed">BASED ON YOUR PREVIOUS REPORTS - CHANGES OVER TIME</SourceLabel>
+            <SourceLabel color="#475c8a">BASED ON YOUR PREVIOUS REPORTS - CHANGES OVER TIME</SourceLabel>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {trends.map((t) => (
                 <div key={t.key} style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap",
@@ -364,7 +364,7 @@ export default function BloodPredictionPanel({ history, reportId, darkMode, onHi
                         </td>
                         {row.cells.map((c, i) => (
                           <td key={i} style={{ padding: 6, textAlign: "right",
-                                               color: c.status === "LOW" ? "#dc2626" : c.status === "HIGH" ? "#b45309" : textColor,
+                                               color: c.status === "LOW" ? "#b42318" : c.status === "HIGH" ? "#8a4a06" : textColor,
                                                fontWeight: c.status === "LOW" || c.status === "HIGH" ? 700 : 400 }}>
                             {c.value == null ? "—" : c.value}
                             {c.status === "LOW" ? " ↓" : c.status === "HIGH" ? " ↑" : ""}
@@ -413,7 +413,7 @@ export default function BloodPredictionPanel({ history, reportId, darkMode, onHi
         {/* 5. EXCLUDED VALUES */}
         {history.excluded?.length > 0 && (
           <>
-            <SourceLabel color="#b45309">VALUES NOT USED (NEED VERIFICATION)</SourceLabel>
+            <SourceLabel color="#8a4a06">VALUES NOT USED (NEED VERIFICATION)</SourceLabel>
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: textColor }}>
               {history.excluded.map((e, i) => (
                 <li key={i}>{fmtDate(e.reportDate)} - {e.parameter} {e.value} {e.unit}: {e.reason}</li>
@@ -424,7 +424,7 @@ export default function BloodPredictionPanel({ history, reportId, darkMode, onHi
 
         <div style={{ marginTop: 16, padding: 12, borderRadius: 12, fontSize: 12,
                       background: soft, color: mutedColor }}>
-          ⚕️ {history.disclaimer}
+          {history.disclaimer}
         </div>
       </div>
     </Card>

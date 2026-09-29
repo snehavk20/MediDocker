@@ -12,16 +12,16 @@ import { palette } from "../data/constants.js";
 import { Card } from "./SharedUI.jsx";
 
 const TONE = {
-  good: { label: "Healthy", color: "#16a34a", soft: "#dcfce7", softDark: "#052e16" },
-  watch: { label: "Needs attention", color: "#d97706", soft: "#fef3c7", softDark: "#422006" },
-  see_doctor: { label: "See a doctor", color: "#dc2626", soft: "#fee2e2", softDark: "#450a0a" },
+  good: { label: "Healthy", color: "#18794e", soft: "#e8f4ee", softDark: "#052e16" },
+  watch: { label: "Needs attention", color: "#b25e09", soft: "#fbf1e3", softDark: "#422006" },
+  see_doctor: { label: "See a doctor", color: "#b42318", soft: "#fcedeb", softDark: "#450a0a" },
 };
 const STATUS = {
-  LOW: { text: "Low", color: "#dc2626" },
-  HIGH: { text: "High", color: "#d97706" },
-  NORMAL: { text: "Normal", color: "#16a34a" },
+  LOW: { text: "Low", color: "#b42318" },
+  HIGH: { text: "High", color: "#b25e09" },
+  NORMAL: { text: "Normal", color: "#18794e" },
 };
-const TOWARDS_COLOR = { improving: "#16a34a", worsening: "#dc2626", drifting: "#d97706" };
+const TOWARDS_COLOR = { improving: "#18794e", worsening: "#b42318", drifting: "#b25e09" };
 
 const fmt = (v) => (v == null ? "–" : Number(v).toFixed(2).replace(/\.?0+$/, ""));
 const monthYear = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: "short", year: "numeric" }) : "");
@@ -42,16 +42,16 @@ function Sparkline({ values, statuses, refLow, refHigh, dark }) {
          aria-label={`Values: ${values.map(fmt).join(", ")}`}>
       {refLow != null && refHigh != null && (
         <rect x={0} y={y(refHigh)} width={W} height={Math.max(1, y(refLow) - y(refHigh))}
-              fill={dark ? "#14532d" : "#dcfce7"} opacity={dark ? 0.55 : 0.9} rx={3} />
+              fill={dark ? "#14532d" : "#e8f4ee"} opacity={dark ? 0.55 : 0.9} rx={3} />
       )}
       {values.length > 1 && (
-        <path d={path} fill="none" stroke={dark ? "#93c5fd" : "#2563eb"} strokeWidth={2}
+        <path d={path} fill="none" stroke={dark ? "#93c5fd" : "#1f5fad"} strokeWidth={2}
               strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       )}
       {values.map((v, i) => (
         <circle key={i} cx={x(i)} cy={y(v)} r={i === values.length - 1 ? 4 : 2.6}
                 fill={(STATUS[statuses?.[i]] || STATUS.NORMAL).color}
-                stroke={dark ? "#1e293b" : "#fff"} strokeWidth={1.5} />
+                stroke={dark ? "#152235" : "#fff"} strokeWidth={1.5} />
       ))}
     </svg>
   );
@@ -116,18 +116,18 @@ export default function HealthInsightCard({ insight, darkMode, onShowDetails }) 
   if (!insight) return null;
 
   const c = {
-    text: darkMode ? "#e2e8f0" : "#0f172a",
+    text: darkMode ? "#e2e8f0" : "#0b1522",
     muted: darkMode ? "#94a3b8" : "#64748b",
-    border: darkMode ? "#334155" : "#e2e8f0",
-    panel: darkMode ? "#0f172a" : "#ffffff",
-    soft: darkMode ? "#1e293b" : "#f8fafc",
+    border: darkMode ? "#253650" : "#e2e8f0",
+    panel: darkMode ? "#0b1522" : "#ffffff",
+    soft: darkMode ? "#152235" : "#f8fafc",
   };
 
   if (!insight.available) {
     return (
       <Card darkMode={darkMode} style={{ padding: 16 }}>
-        <div style={{ fontSize: 14, color: darkMode ? "#fde68a" : "#92400e" }}>
-          ⚠️ Health summary unavailable: {insight.reason || "unknown error"}
+        <div style={{ fontSize: 14, color: darkMode ? "#fde68a" : "#8a4a06" }}>
+          Health summary unavailable: {insight.reason || "unknown error"}
         </div>
       </Card>
     );
@@ -174,8 +174,8 @@ export default function HealthInsightCard({ insight, darkMode, onShowDetails }) 
       <div style={{ padding: 20, display: "grid", gap: 16 }}>
         {(insight.alerts || []).length > 0 && (
           <div style={{ padding: "10px 12px", borderRadius: 10, fontSize: 13, fontWeight: 600,
-                        background: darkMode ? "#450a0a" : "#fef2f2", color: darkMode ? "#fecaca" : "#b91c1c" }}>
-            🚨 {insight.alerts.join(" ")} Please contact a doctor soon.
+                        background: darkMode ? "#450a0a" : "#fcedeb", color: darkMode ? "#fecaca" : "#912018" }}>
+            {insight.alerts.join(" ")} Please contact a doctor soon.
           </div>
         )}
 
@@ -186,8 +186,8 @@ export default function HealthInsightCard({ insight, darkMode, onShowDetails }) 
           </div>
         )}
         {glance?.needsCheck > 0 && (
-          <div style={{ fontSize: 12, color: "#b45309" }}>
-            ⚠️ {glance.needsCheck} value{glance.needsCheck === 1 ? "" : "s"} need{glance.needsCheck === 1 ? "s" : ""} checking.{" "}
+          <div style={{ fontSize: 12, color: "#8a4a06" }}>
+            {glance.needsCheck} value{glance.needsCheck === 1 ? "" : "s"} need{glance.needsCheck === 1 ? "s" : ""} checking.{" "}
             {onShowDetails && <LinkButton onClick={onShowDetails}>Review values</LinkButton>}
           </div>
         )}
@@ -203,14 +203,14 @@ export default function HealthInsightCard({ insight, darkMode, onShowDetails }) 
                 </div>
                 <div style={{ height: 6, borderRadius: 99, background: c.border, margin: "8px 0 10px", overflow: "hidden" }}>
                   <div style={{ width: `${match.match}%`, height: "100%", borderRadius: 99,
-                                background: match.id === "normal" ? "#16a34a" : "#7c3aed" }} />
+                                background: match.id === "normal" ? "#18794e" : "#475c8a" }} />
                 </div>
                 {q.summary && <div style={{ fontSize: 13, color: c.text, marginBottom: 8 }}>{q.summary}</div>}
                 {match.conditions.length > 0 && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: heading?.available ? 10 : 0 }}>
                     {match.conditions.map((x) => (
                       <span key={x.name} style={{ fontSize: 12, fontWeight: 600, padding: "3px 9px", borderRadius: 99,
-                                                  background: darkMode ? "#2e1065" : "#f5f3ff", color: darkMode ? "#ddd6fe" : "#6d28d9" }}>
+                                                  background: darkMode ? "#2e1065" : "#eef0f6", color: darkMode ? "#c9d0e6" : "#3b4a75" }}>
                         {x.name}
                       </span>
                     ))}
@@ -231,8 +231,8 @@ export default function HealthInsightCard({ insight, darkMode, onShowDetails }) 
             <div style={{ fontSize: 15, fontWeight: 800, color: c.text }}>{q.doctor || advice?.doctor || "Routine check-up"}</div>
             {when && match?.id !== "normal" && (
               <div style={{ fontSize: 12, fontWeight: 600, marginTop: 2,
-                            color: insight.urgency === "urgent" ? "#dc2626" : insight.urgency === "soon" ? "#d97706" : c.muted }}>
-                🕒 {when}
+                            color: insight.urgency === "urgent" ? "#b42318" : insight.urgency === "soon" ? "#b25e09" : c.muted }}>
+                {when}
               </div>
             )}
             {q.tests?.length > 0 && (
@@ -254,19 +254,19 @@ export default function HealthInsightCard({ insight, darkMode, onShowDetails }) 
         {/* DIET + EXERCISE */}
         {advice && (
           <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
-            <Box title="🥗 DIET" c={c} tint={darkMode ? "#052e16" : "#f0fdf4"}>
-              <MiniList items={q.eat || []} mark="✓" color="#16a34a" c={c} />
+            <Box title="DIET" c={c} tint={darkMode ? "#052e16" : "#e8f4ee"}>
+              <MiniList items={q.eat || []} mark="✓" color="#18794e" c={c} />
               {q.avoid?.length > 0 && (
                 <div style={{ marginTop: 8 }}>
-                  <MiniList items={q.avoid} mark="✕" color="#dc2626" c={c} />
+                  <MiniList items={q.avoid} mark="✕" color="#b42318" c={c} />
                 </div>
               )}
             </Box>
-            <Box title="🏃 EXERCISE" c={c} tint={darkMode ? "#172554" : "#eff6ff"}>
+            <Box title="EXERCISE" c={c} tint={darkMode ? "#172554" : "#eaf1fa"}>
               {q.move?.length > 0 ? (
-                <MiniList items={q.move} mark="•" color="#2563eb" c={c} />
+                <MiniList items={q.move} mark="•" color="#1f5fad" c={c} />
               ) : (
-                <div style={{ fontSize: 13, fontWeight: 600, color: "#b91c1c" }}>See a doctor before exercising.</div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: "#912018" }}>See a doctor before exercising.</div>
               )}
             </Box>
           </div>
@@ -293,22 +293,22 @@ export default function HealthInsightCard({ insight, darkMode, onShowDetails }) 
                         gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
             <div>
               <div style={{ fontSize: 12, fontWeight: 800, color: c.muted, marginBottom: 6 }}>EAT</div>
-              <MiniList items={advice.diet?.eat || []} mark="✓" color="#16a34a" c={c} />
+              <MiniList items={advice.diet?.eat || []} mark="✓" color="#18794e" c={c} />
             </div>
             <div>
               <div style={{ fontSize: 12, fontWeight: 800, color: c.muted, marginBottom: 6 }}>LIMIT</div>
-              <MiniList items={advice.diet?.limit || []} mark="✕" color="#dc2626" c={c} />
+              <MiniList items={advice.diet?.limit || []} mark="✕" color="#b42318" c={c} />
             </div>
             <div>
               <div style={{ fontSize: 12, fontWeight: 800, color: c.muted, marginBottom: 6 }}>EXERCISE</div>
-              <MiniList items={advice.exercise || []} mark="•" color="#2563eb" c={c} />
+              <MiniList items={advice.exercise || []} mark="•" color="#1f5fad" c={c} />
             </div>
           </div>
         )}
         {open === "warn" && (
-          <div style={{ padding: 12, borderRadius: 10, background: darkMode ? "#450a0a" : "#fef2f2" }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: "#b91c1c", marginBottom: 6 }}>SEE A DOCTOR QUICKLY IF</div>
-            <MiniList items={advice.redFlags} mark="!" color="#dc2626" c={c} />
+          <div style={{ padding: 12, borderRadius: 10, background: darkMode ? "#450a0a" : "#fcedeb" }}>
+            <div style={{ fontSize: 12, fontWeight: 800, color: "#912018", marginBottom: 6 }}>SEE A DOCTOR QUICKLY IF</div>
+            <MiniList items={advice.redFlags} mark="!" color="#b42318" c={c} />
           </div>
         )}
 

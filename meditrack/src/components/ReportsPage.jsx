@@ -124,27 +124,27 @@ const getStatus = (value, range) => {
 
 const healthScoreColor = (score) => {
   if (score === null || score === undefined) return "#94a3b8";
-  if (score >= 8.5) return "#16a34a";
+  if (score >= 8.5) return "#18794e";
   if (score >= 6.5) return "#65a30d";
-  if (score >= 4.5) return "#d97706";
-  return "#dc2626";
+  if (score >= 4.5) return "#b25e09";
+  return "#b42318";
 };
 
 const riskLevelConfig = (darkMode) => ({
   high: {
     label: "HIGH RISK",
-    color: "#dc2626",
-    background: darkMode ? "#3f1d1d" : "#fef2f2",
+    color: "#b42318",
+    background: darkMode ? "#3f1d1d" : "#fcedeb",
   },
   caution: {
     label: "CAUTION",
-    color: "#d97706",
-    background: darkMode ? "#422006" : "#fff7ed",
+    color: "#b25e09",
+    background: darkMode ? "#422006" : "#fbf1e3",
   },
   info: {
     label: "FYI",
-    color: "#2563eb",
-    background: darkMode ? "#1e293b" : "#eff6ff",
+    color: "#1f5fad",
+    background: darkMode ? "#152235" : "#eaf1fa",
   },
 });
 
@@ -157,7 +157,7 @@ export default function ReportsPage({ darkMode }) {
 
   const textColor = darkMode ? "#e2e8f0" : palette.text;
   const mutedColor = darkMode ? "#94a3b8" : palette.textMuted;
-  const border = darkMode ? "#334155" : palette.border;
+  const border = darkMode ? "#253650" : palette.border;
   const cardBg = darkMode ? "#111827" : "#ffffff";
 
   const [file, setFile] = useState(null);
@@ -540,7 +540,7 @@ export default function ReportsPage({ darkMode }) {
           <Card darkMode={darkMode}>
             <div style={{ padding: 10 }}>
               <h2 style={{ color: textColor, marginBottom: 20 }}>
-                📄 Upload Report
+                Upload Report
               </h2>
 
               <input
@@ -570,7 +570,7 @@ export default function ReportsPage({ darkMode }) {
           <Card darkMode={darkMode}>
             <div style={{ padding: 10 }}>
               <h2 style={{ color: textColor, marginBottom: 20 }}>
-                🗂 My Reports
+                My Reports
               </h2>
 
               {reports.length === 0 && (
@@ -590,7 +590,7 @@ export default function ReportsPage({ darkMode }) {
                     key={r._id}
                     style={{
                       padding: 18,
-                      borderRadius: 18,
+                      borderRadius: 12,
                       border: `1px solid ${border}`,
                       background: cardBg,
                     }}
@@ -633,7 +633,7 @@ export default function ReportsPage({ darkMode }) {
                       </label>
                     ) : (
                       <div style={{ fontSize: 12, color: mutedColor, marginTop: -8, marginBottom: 12 }}>
-                        📅 {r.reportDate
+                        {r.reportDate
                           ? new Date(r.reportDate).toLocaleDateString()
                           : `Uploaded ${new Date(r.createdAt).toLocaleDateString()}`}
                       </div>
@@ -641,7 +641,7 @@ export default function ReportsPage({ darkMode }) {
 
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       <button
-                        style={btnAction("linear-gradient(135deg,#14b8a6,#06b6d4)")}
+                        style={btnAction("#1f5fad")}
                         onClick={async () => {
                           setSelected(r);
                           setEditingValues(false);
@@ -655,7 +655,7 @@ export default function ReportsPage({ darkMode }) {
 
                       <button
                         style={{
-                          ...btnAction("linear-gradient(135deg,#2563eb,#7c3aed)"),
+                          ...btnAction("#1f5fad"),
                           opacity: analyzingId === r._id ? 0.7 : 1,
                         }}
                         disabled={analyzingId === r._id}
@@ -692,14 +692,14 @@ export default function ReportsPage({ darkMode }) {
                       {editingId === r._id ? (
                         <>
                           <button
-                            style={btnAction("linear-gradient(135deg,#16a34a,#22c55e)")}
+                            style={btnAction("#18794e")}
                             onClick={() => handleEditSave(r._id)}
                           >
                             <Save size={15} />
                             Save
                           </button>
                           <button
-                            style={btnAction("linear-gradient(135deg,#64748b,#475569)")}
+                            style={btnAction("#475467")}
                             onClick={() => {
                               setEditingId(null);
                               setEditName("");
@@ -711,7 +711,7 @@ export default function ReportsPage({ darkMode }) {
                         </>
                       ) : (
                         <button
-                          style={btnAction("linear-gradient(135deg,#f59e0b,#f97316)")}
+                          style={btnAction("#475467")}
                           onClick={() => {
                             setEditingId(r._id);
                             setEditName(r.fileName || r.name || "");
@@ -726,7 +726,7 @@ export default function ReportsPage({ darkMode }) {
                       )}
 
                       <button
-                        style={btnAction("linear-gradient(135deg,#ef4444,#dc2626)")}
+                        style={btnAction("#b42318")}
                         onClick={() => handleDelete(r._id)}
                       >
                         <Trash2 size={15} />
@@ -765,7 +765,7 @@ export default function ReportsPage({ darkMode }) {
                   }}
                 >
                   <h2 style={{ color: textColor, margin: 0 }}>
-                    {previewType === "application/pdf" ? "📄" : "📷"}{" "}
+                    {previewType === "application/pdf" ? "" : ""}{" "}
                     {selected.fileName || selected.name || "Medical Report"}
                   </h2>
                   {analysis && (
@@ -794,8 +794,8 @@ export default function ReportsPage({ darkMode }) {
                       width: "100%",
                       height: 650,
                       border: "none",
-                      borderRadius: 18,
-                      background: darkMode ? "#0f172a" : "#f8fafc",
+                      borderRadius: 12,
+                      background: darkMode ? "#0b1522" : "#f8fafc",
                     }}
                   />
                 ) : imageUrl ? (
@@ -806,8 +806,8 @@ export default function ReportsPage({ darkMode }) {
                       width: "100%",
                       maxHeight: 650,
                       objectFit: "contain",
-                      borderRadius: 18,
-                      background: darkMode ? "#0f172a" : "#f8fafc",
+                      borderRadius: 12,
+                      background: darkMode ? "#0b1522" : "#f8fafc",
                       padding: 10,
                     }}
                   />
@@ -841,7 +841,7 @@ export default function ReportsPage({ darkMode }) {
                   <Card darkMode={darkMode}>
                     <div style={{ padding: 20 }}>
                       <h2 style={{ color: textColor, marginBottom: 12 }}>
-                        📝 What this report means
+                        What this report means
                       </h2>
 
                       <p
@@ -857,8 +857,8 @@ export default function ReportsPage({ darkMode }) {
                       </p>
 
                       {extractedParameters.length === 0 && analysis.extractionError && (
-                        <p style={{ color: darkMode ? "#fde68a" : "#92400e", fontSize: 13, marginBottom: 14 }}>
-                          ⚠️ Reason: {analysis.extractionError}
+                        <p style={{ color: darkMode ? "#fde68a" : "#8a4a06", fontSize: 13, marginBottom: 14 }}>
+                          Reason: {analysis.extractionError}
                         </p>
                       )}
 
@@ -959,8 +959,8 @@ export default function ReportsPage({ darkMode }) {
                     style={{
                       width: "100%",
                       border: `1px solid ${border}`,
-                      background: darkMode ? "#1e293b" : "#fff",
-                      color: darkMode ? "#e2e8f0" : "#334155",
+                      background: darkMode ? "#152235" : "#fff",
+                      color: darkMode ? "#e2e8f0" : "#253650",
                       fontWeight: 700,
                       fontSize: 14,
                       borderRadius: 12,
@@ -990,12 +990,12 @@ export default function ReportsPage({ darkMode }) {
                       }}
                     >
                       <h2 style={{ color: textColor, margin: 0 }}>
-                        🩸 CBC Report Analysis
+                        CBC Report Analysis
                       </h2>
 
                       {extractedParameters.length > 0 && !editingValues && (
                         <button
-                          style={btnAction("linear-gradient(135deg,#f59e0b,#f97316)")}
+                          style={btnAction("#475467")}
                           onClick={startEditValues}
                         >
                           <Pencil size={15} />
@@ -1011,11 +1011,11 @@ export default function ReportsPage({ darkMode }) {
                           borderRadius: 12,
                           margin: "8px 0 12px",
                           fontSize: 13,
-                          background: darkMode ? "#422006" : "#fffbeb",
-                          color: darkMode ? "#fde68a" : "#92400e",
+                          background: darkMode ? "#422006" : "#fbf1e3",
+                          color: darkMode ? "#fde68a" : "#8a4a06",
                         }}
                       >
-                        ⚠️ Some values are marked <b>CHECK</b> because they may have
+                        Some values are marked <b>CHECK</b> because they may have
                         been read wrongly from the image. They are not used in the
                         analysis until you verify them - compare them with your report
                         and tap <b>Edit values</b>.
@@ -1026,7 +1026,7 @@ export default function ReportsPage({ darkMode }) {
                       <div
                         style={{
                           border: `1px solid ${border}`,
-                          borderRadius: 14,
+                          borderRadius: 10,
                           padding: 16,
                           margin: "12px 0 20px",
                         }}
@@ -1054,14 +1054,14 @@ export default function ReportsPage({ darkMode }) {
                                 padding: 8,
                                 borderRadius: 10,
                                 background: p.suspect
-                                  ? darkMode ? "#422006" : "#fffbeb"
+                                  ? darkMode ? "#422006" : "#fbf1e3"
                                   : "transparent",
                               }}
                             >
                               <span style={{ color: textColor, fontSize: 13, fontWeight: 600 }}>
                                 {p.name}
                                 {p.suspect && (
-                                  <span style={{ color: "#d97706", fontSize: 11 }}> (check)</span>
+                                  <span style={{ color: "#b25e09", fontSize: 11 }}> (check)</span>
                                 )}
                                 {p.suspect && p.suggestedValue != null && (
                                   <button
@@ -1073,7 +1073,7 @@ export default function ReportsPage({ darkMode }) {
                                       fontSize: 11,
                                       border: "none",
                                       background: "none",
-                                      color: "#2563eb",
+                                      color: "#1f5fad",
                                       cursor: "pointer",
                                       padding: 0,
                                     }}
@@ -1100,7 +1100,7 @@ export default function ReportsPage({ darkMode }) {
 
                         <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
                           <button
-                            style={btnAction("linear-gradient(135deg,#16a34a,#22c55e)")}
+                            style={btnAction("#18794e")}
                             onClick={handleSaveValues}
                             disabled={savingValues}
                           >
@@ -1108,7 +1108,7 @@ export default function ReportsPage({ darkMode }) {
                             {savingValues ? "Saving..." : "Save & re-check"}
                           </button>
                           <button
-                            style={btnAction("linear-gradient(135deg,#64748b,#475569)")}
+                            style={btnAction("#475467")}
                             onClick={() => setEditingValues(false)}
                           >
                             <X size={15} />
@@ -1132,7 +1132,7 @@ export default function ReportsPage({ darkMode }) {
                         style={{
                           border: "none",
                           background: "none",
-                          color: "#2563eb",
+                          color: "#1f5fad",
                           fontWeight: 700,
                           cursor: "pointer",
                           padding: 0,
@@ -1163,8 +1163,8 @@ export default function ReportsPage({ darkMode }) {
                         style={{
                           padding: 25,
                           textAlign: "center",
-                          borderRadius: 14,
-                          background: darkMode ? "#1e293b" : "#f8fafc",
+                          borderRadius: 10,
+                          background: darkMode ? "#152235" : "#f8fafc",
                           color: mutedColor,
                         }}
                       >
@@ -1198,36 +1198,36 @@ export default function ReportsPage({ darkMode }) {
                           const statusConfig = {
                             low: {
                               label: "LOW",
-                              color: "#dc2626",
-                              background: darkMode ? "#3f1d1d" : "#fef2f2",
+                              color: "#b42318",
+                              background: darkMode ? "#3f1d1d" : "#fcedeb",
                             },
                             high: {
                               label: "HIGH",
-                              color: "#d97706",
-                              background: darkMode ? "#422006" : "#fff7ed",
+                              color: "#b25e09",
+                              background: darkMode ? "#422006" : "#fbf1e3",
                             },
                             normal: {
                               label: "NORMAL",
-                              color: "#16a34a",
-                              background: darkMode ? "#14351f" : "#f0fdf4",
+                              color: "#18794e",
+                              background: darkMode ? "#14351f" : "#e8f4ee",
                             },
                             uncertain: {
                               label: "DEPENDS ON SEX",
-                              color: "#7c3aed",
-                              background: darkMode ? "#2e1065" : "#f5f3ff",
+                              color: "#475c8a",
+                              background: darkMode ? "#2e1065" : "#eef0f6",
                             },
                             unknown: {
                               label: "UNKNOWN",
                               color: mutedColor,
-                              background: darkMode ? "#1e293b" : "#f8fafc",
+                              background: darkMode ? "#152235" : "#f8fafc",
                             },
                           };
 
                           const config = parameter.suspect
                             ? {
                                 label: "CHECK",
-                                color: "#d97706",
-                                background: darkMode ? "#422006" : "#fffbeb",
+                                color: "#b25e09",
+                                background: darkMode ? "#422006" : "#fbf1e3",
                               }
                             : statusConfig[status] || statusConfig.unknown;
 
@@ -1236,7 +1236,7 @@ export default function ReportsPage({ darkMode }) {
                               key={`${name}-${index}`}
                               style={{
                                 border: `1px solid ${border}`,
-                                borderRadius: 18,
+                                borderRadius: 12,
                                 padding: 20,
                                 background: cardBg,
                                 boxShadow: "0 4px 14px rgba(0,0,0,0.04)",
@@ -1379,7 +1379,7 @@ export default function ReportsPage({ darkMode }) {
                                     height: 10,
                                     borderRadius: 999,
                                     background: darkMode
-                                      ? "#334155"
+                                      ? "#253650"
                                       : "#e2e8f0",
                                     overflow: "hidden",
                                   }}
@@ -1391,7 +1391,7 @@ export default function ReportsPage({ darkMode }) {
                                       right: "15%",
                                       height: "100%",
                                       borderRadius: 999,
-                                      background: "#22c55e",
+                                      background: "#18794e",
                                     }}
                                   />
 
@@ -1459,12 +1459,12 @@ export default function ReportsPage({ darkMode }) {
                                     padding: 10,
                                     borderRadius: 12,
                                     fontSize: 13,
-                                    background: darkMode ? "#422006" : "#fffbeb",
-                                    color: darkMode ? "#fde68a" : "#92400e",
+                                    background: darkMode ? "#422006" : "#fbf1e3",
+                                    color: darkMode ? "#fde68a" : "#8a4a06",
                                   }}
                                 >
                                   <div style={{ fontWeight: 700 }}>
-                                    ⚠️ Please verify this value
+                                    Please verify this value
                                   </div>
                                   {(parameter.notes || []).map((n, i) => (
                                     <div key={i} style={{ marginTop: 4 }}>
@@ -1485,7 +1485,7 @@ export default function ReportsPage({ darkMode }) {
                                   )}
                                   <button
                                     style={{
-                                      ...btnAction("linear-gradient(135deg,#f59e0b,#f97316)"),
+                                      ...btnAction("#475467"),
                                       marginTop: 8,
                                       padding: "6px 12px",
                                       fontSize: 13,
@@ -1532,7 +1532,7 @@ export default function ReportsPage({ darkMode }) {
                   <Card darkMode={darkMode}>
                     <div style={{ padding: 20 }}>
                       <h2 style={{ color: textColor, marginBottom: 8 }}>
-                        🚩 Risk Flags
+                        Risk Flags
                       </h2>
                       <p
                         style={{
@@ -1553,7 +1553,7 @@ export default function ReportsPage({ darkMode }) {
                               key={index}
                               style={{
                                 padding: 16,
-                                borderRadius: 14,
+                                borderRadius: 10,
                                 background: config.background,
                               }}
                             >
@@ -1613,7 +1613,7 @@ export default function ReportsPage({ darkMode }) {
                   extractedParameters.length > 0 && (
                     <Card darkMode={darkMode}>
                       <div style={{ padding: 20, color: mutedColor }}>
-                        🩺 {analysis?.prediction
+                        {analysis?.prediction
                           ? "Trend analysis is unavailable right now. Please try Analyze again."
                           : "Report analysis is unavailable right now. Make sure the Python service is running on port 8000."}
                       </div>
@@ -1639,7 +1639,7 @@ const inputStyle = (dark) => ({
   borderRadius: 12,
   border: "1px solid #cbd5e1",
   marginBottom: 12,
-  background: dark ? "#0f172a" : "#fff",
+  background: dark ? "#0b1522" : "#fff",
   color: dark ? "#fff" : "#000",
   outline: "none",
   boxSizing: "border-box",
@@ -1650,7 +1650,7 @@ const btnPrimary = () => ({
   padding: 12,
   borderRadius: 12,
   border: "none",
-  background: "#2563eb",
+  background: "#1f5fad",
   color: "white",
   cursor: "pointer",
   marginTop: 16,
@@ -1675,7 +1675,7 @@ const btnView = () => ({
   padding: "10px 16px",
   borderRadius: 12,
   border: "none",
-  background: "#2563eb",
+  background: "#1f5fad",
   color: "white",
   cursor: "pointer",
   fontWeight: 600,
@@ -1685,7 +1685,7 @@ const btnAnalyze = () => ({
   padding: "10px 16px",
   borderRadius: 12,
   border: "none",
-  background: "#16a34a",
+  background: "#18794e",
   color: "white",
   cursor: "pointer",
   fontWeight: 600,

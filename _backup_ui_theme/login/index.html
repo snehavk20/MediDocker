@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MediDocker - Smart Health Records</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav>
+    <div class="logo">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: inline-block; vertical-align: middle; margin-right: 12px;">
+        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" fill="url(#heartGradient)" stroke="url(#heartGradient)" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M3.5 12h3l2-3 2 6 2-3h3" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+        <defs>
+          <linearGradient id="heartGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" style="stop-color:#0077b6;stop-opacity:1" />
+            <stop offset="100%" style="stop-color:#00b4d8;stop-opacity:1" />
+          </linearGradient>
+        </defs>
+      </svg>
+      MediDocker
+    </div>
+    <ul>
+      <li><a href="#home">Home</a></li>
+      <li><a href="#features">Features</a></li>
+      <!-- ✅ Full Vite URL — works even when this file is opened directly in browser -->
+      <li><a href="http://localhost:5173/login/signup.html">Sign Up</a></li>
+    </ul>
+  </nav>
+ 
+  <section class="hero" id="home">
+    <div class="hero-text">
+      <h1>Your Health. Your Records. One Smart Platform.</h1>
+      <p>MediDocker helps you store, simplify, and understand all your medical documents with AI powered insights and a modern dashboard experience.</p>
+      <!-- ✅ Full Vite URL -->
+      <a href="http://localhost:5173/login/signup.html">
+        <button class="cta-button">Get Started</button>
+      </a>
+    </div>
+    <div class="hero-image">
+      <img src="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=500&h=350&fit=crop">
+    </div>
+  </section>
+ 
+  <section class="section" id="features">
+    <h2>Our Highlights</h2>
+    <p class="section-subtitle">Everything you need to manage your health records efficiently and securely in one comprehensive platform.</p>
+    <div class="features-grid">
+      <div class="card">
+        <div class="card-icon">💊</div>
+        <h3>Prescription Simplification</h3>
+        <p>Simplify complex prescriptions into easy-to-understand formats.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">📄</div>
+        <h3>Report Scanning</h3>
+        <p>Upload paper reports easily with OCR technology.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">📊</div>
+        <h3>Health Dashboard</h3>
+        <p>Track your health trends with intuitive charts and timelines that make understanding your medical history simple.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🤖</div>
+        <h3>Symptom-based Guidance</h3>
+        <p>Get AI-powered insights based on your symptoms to help you make informed health decisions.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">📁</div>
+        <h3>Secure Document Storage</h3>
+        <p>Store all your medical documents under one roof for anytime access.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔗</div>
+        <h3>Shareable Report Links</h3>
+        <p>Generate secure links to share specific reports for a file free visit.</p>
+      </div>
+    </div>
+  </section>
+ 
+  <section class="section" id="signup" style="background: linear-gradient(135deg, #f8fcfe 0%, #e8f7ff 100%); padding: 100px 80px; border-radius: 32px; margin: 0 80px 80px;">
+    <h2>Ready to Get Started?</h2>
+    <p class="section-subtitle">Join thousands of users who trust MediDocker with their health records. Sign up today and experience the future of medical document management.</p>
+    <!-- ✅ Full Vite URL -->
+    <a href="http://localhost:5173/login/signup.html">
+      <button class="cta-button" style="margin-top: 20px;">Create Account</button>
+    </a>
+  </section>
+ 
+  <footer class="footer">
+    <div class="footer-bottom">
+      <p>MediDocker. Built with care for your health.</p>
+    </div>
+  </footer>
+ 
+  <script src="script.js"></script>
+</body>
+</html>

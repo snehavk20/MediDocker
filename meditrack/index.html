@@ -3,19 +3,39 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MediTrack — Personal Health Dashboard</title>
+    <title>MediDocker — Personal Health Records</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <style>
       * { margin: 0; padding: 0; box-sizing: border-box; }
-      body { font-family: 'Nunito', system-ui, sans-serif; }
-      ::-webkit-scrollbar { width: 6px; height: 6px; }
+      html, body { background: #f4f6f9; }
+      body {
+        font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+        color: #101828;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        font-feature-settings: "tnum" 1; /* aligned numbers in values and tables */
+      }
+      h1, h2, h3 { letter-spacing: -0.01em; font-weight: 700; }
+      button, input, select, textarea { font-family: inherit; }
+      button { transition: filter 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease; }
+      button:not(:disabled):hover { filter: brightness(0.96); }
+      button:disabled { opacity: 0.6; cursor: not-allowed; }
+      input:focus, select:focus, textarea:focus {
+        outline: none;
+        border-color: #1f5fad !important;
+        box-shadow: 0 0 0 3px rgba(31, 95, 173, 0.15);
+      }
+      button:focus-visible { outline: 2px solid #1f5fad; outline-offset: 2px; }
+      ::selection { background: rgba(31, 95, 173, 0.18); }
+      ::-webkit-scrollbar { width: 8px; height: 8px; }
       ::-webkit-scrollbar-track { background: transparent; }
-      ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+      ::-webkit-scrollbar-thumb { background: #c5cdd8; border-radius: 4px; }
+      ::-webkit-scrollbar-thumb:hover { background: #a9b4c3; }
     </style>
   </head>
   <body>

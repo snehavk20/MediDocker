@@ -1,3 +1,4 @@
+import Icon from "./Icon.jsx";
 import { useState, useEffect } from "react";
 
 import { palette } from "../data/constants.js";
@@ -14,8 +15,8 @@ import { Card, Tag } from "./SharedUI.jsx";
 export default function DoctorVisitsPage({ darkMode }) {
   const textColor = darkMode ? "#e2e8f0" : palette.text;
   const mutedColor = darkMode ? "#94a3b8" : palette.textMuted;
-  const border = darkMode ? "#334155" : palette.border;
-  const bgLight = darkMode ? "#0f172a" : palette.bg;
+  const border = darkMode ? "#253650" : palette.border;
+  const bgLight = darkMode ? "#0b1522" : palette.bg;
 
   const cardProps = { darkMode };
 
@@ -87,7 +88,7 @@ export default function DoctorVisitsPage({ darkMode }) {
       {/* FORM */}
       <Card {...cardProps}>
         <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 18, color: textColor }}>
-          ➕ Log Doctor Visit
+          Log Doctor Visit
         </div>
 
         <div
@@ -167,14 +168,14 @@ export default function DoctorVisitsPage({ darkMode }) {
           style={{
             marginTop: 18,
             padding: "12px 22px",
-            background: `linear-gradient(135deg, ${palette.primary}, ${palette.teal})`,
+            background: `${palette.primary}`,
             color: "#fff",
             border: "none",
             borderRadius: 12,
             fontWeight: 700,
             cursor: "pointer",
             fontSize: 14,
-            boxShadow: "0 6px 18px rgba(59,130,246,0.25)",
+            boxShadow: "0 1px 2px rgba(16,24,40,0.08)",
           }}
         >
           {editingId ? "Update Visit" : "+ Save Visit"}
@@ -184,7 +185,7 @@ export default function DoctorVisitsPage({ darkMode }) {
       {/* LIST */}
       <Card {...cardProps}>
         <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 18, color: textColor }}>
-          🩺 Visit History
+          Visit History
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -202,21 +203,30 @@ export default function DoctorVisitsPage({ darkMode }) {
                 borderLeft: `4px solid ${palette.primary}`,
               }}
             >
-              <div>
-                <div style={{ fontWeight: 700, color: textColor }}>
-                  👨‍⚕️ {v.doctor}
+              <div style={{ display: "grid", gap: 6 }}>
+                <div style={{ fontWeight: 700, fontSize: 15, color: textColor }}>
+                  {v.doctor}
+                  {v.reason && (
+                    <span style={{ fontWeight: 500, color: mutedColor }}> · {v.reason}</span>
+                  )}
                 </div>
-                <div style={{ color: mutedColor }}>🏥 {v.hospital}</div>
-                <div style={{ color: mutedColor }}>📅 {v.date}</div>
-                <div style={{ color: mutedColor }}>
-                  📞 Doctor: {v.doctorPhone || "N/A"}
-                </div>
-                <div style={{ color: mutedColor }}>
-                  ☎️ Hospital: {v.hospitalPhone || "N/A"}
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px", fontSize: 13, color: mutedColor }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <Icon name="Building2" size={14} /> {v.hospital}
+                  </span>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <Icon name="CalendarDays" size={14} /> {v.date}
+                  </span>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <Icon name="Phone" size={14} /> Doctor: {v.doctorPhone || "N/A"}
+                  </span>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <Icon name="Phone" size={14} /> Hospital: {v.hospitalPhone || "N/A"}
+                  </span>
                 </div>
               </div>
 
-              {/* ✅ FIXED BUTTONS */}
+              {/* FIXED BUTTONS */}
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                 
                 {/* EDIT */}
@@ -259,9 +269,9 @@ const inputStyle = (dark) => ({
   borderRadius: 12,
   fontSize: 14,
   border: dark
-    ? "1px solid #334155"
+    ? "1px solid #253650"
     : "1px solid #d1d5db",
-  background: dark ? "#0f172a" : "#fff",
+  background: dark ? "#0b1522" : "#fff",
   color: dark ? "#e2e8f0" : "#111827",
   outline: "none",
 });
@@ -276,8 +286,8 @@ const actionBtnBlue = () => ({
   fontWeight: 700,
   cursor: "pointer",
   color: "#fff",
-  background: "linear-gradient(135deg,#3b82f6,#60a5fa)",
-  boxShadow: "0 4px 10px rgba(59,130,246,0.25)",
+  background: "#1f5fad",
+  boxShadow: "0 1px 2px rgba(16,24,40,0.08)",
 });
 
 const actionBtnRed = () => ({
@@ -288,6 +298,6 @@ const actionBtnRed = () => ({
   fontWeight: 700,
   cursor: "pointer",
   color: "#fff",
-  background: "linear-gradient(135deg,#ef4444,#f87171)",
-  boxShadow: "0 4px 10px rgba(239,68,68,0.25)",
+  background: "#b42318",
+  boxShadow: "0 1px 2px rgba(16,24,40,0.08)",
 });

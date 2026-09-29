@@ -17,8 +17,8 @@ export default function SettingsPage({
 
   const textColor = darkMode ? "#e2e8f0" : palette.text;
   const mutedColor = darkMode ? "#94a3b8" : palette.textMuted;
-  const border = darkMode ? "#334155" : palette.border;
-  const inputBg = darkMode ? "#0f172a" : palette.bg;
+  const border = darkMode ? "#253650" : palette.border;
+  const inputBg = darkMode ? "#0b1522" : palette.bg;
 
   const cardProps = { darkMode };
 
@@ -203,7 +203,7 @@ const handleDownloadWallpaper = async () => {
             color: textColor,
           }}
         >
-          👤 Patient Profile
+          Patient Profile
         </div>
 
         <div
@@ -320,7 +320,7 @@ const handleDownloadWallpaper = async () => {
             transition: "background 0.3s",
           }}
         >
-          {saved ? "✅ Saved!" : "💾 Save Profile"}
+          {saved ? "Saved!" : "Save Profile"}
         </button>
 
       </Card>
@@ -337,7 +337,7 @@ const handleDownloadWallpaper = async () => {
           color: textColor,
         }}
       >
-        🚨 Emergency QR Wallpaper
+        Emergency QR Wallpaper
       </div>
 
       <button
@@ -367,7 +367,7 @@ const handleDownloadWallpaper = async () => {
             color: textColor,
           }}
         >
-          🎨 Appearance
+          Appearance
         </div>
 
         <Toggle

@@ -7,9 +7,9 @@ import { useState } from "react";
 import { palette } from "../data/constants.js";
 
 const STATUS_STYLE = {
-  LOW: { label: "Low", color: "#dc2626", bg: "#fef2f2", bgDark: "#3f1d1d" },
-  HIGH: { label: "High", color: "#d97706", bg: "#fff7ed", bgDark: "#422006" },
-  UNCERTAIN: { label: "Depends on sex", color: "#7c3aed", bg: "#f5f3ff", bgDark: "#2e1065" },
+  LOW: { label: "Low", color: "#b42318", bg: "#fcedeb", bgDark: "#3f1d1d" },
+  HIGH: { label: "High", color: "#b25e09", bg: "#fbf1e3", bgDark: "#422006" },
+  UNCERTAIN: { label: "Depends on sex", color: "#475c8a", bg: "#eef0f6", bgDark: "#2e1065" },
 };
 const DEVIATION = { mild: "Slight", moderate: "Moderate", marked: "Marked" };
 
@@ -23,7 +23,7 @@ function AttentionItem({ item, darkMode, textColor, mutedColor, border }) {
         borderLeft: `4px solid ${st.color}`,
         borderRadius: 12,
         padding: 14,
-        background: darkMode ? "#0f172a" : "#fff",
+        background: darkMode ? "#0b1522" : "#fff",
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
@@ -76,8 +76,8 @@ export default function CurrentReportSummary({ currentReport, reportDate, darkMo
   if (!currentReport) return null;
   const textColor = darkMode ? "#e2e8f0" : palette.text;
   const mutedColor = darkMode ? "#94a3b8" : palette.textMuted;
-  const border = darkMode ? "#334155" : palette.border;
-  const soft = darkMode ? "#1e293b" : "#f8fafc";
+  const border = darkMode ? "#253650" : palette.border;
+  const soft = darkMode ? "#152235" : "#f8fafc";
   const { attention = [], importantNormal = [], needsVerification = [], alerts = [] } = currentReport;
 
   return (
@@ -96,10 +96,10 @@ export default function CurrentReportSummary({ currentReport, reportDate, darkMo
           {alerts.map((a, i) => (
             <div key={i} style={{
               padding: 12, borderRadius: 10, fontWeight: 600, fontSize: 14,
-              background: a.level === "critical" ? (darkMode ? "#450a0a" : "#fee2e2") : (darkMode ? "#422006" : "#fff7ed"),
-              color: a.level === "critical" ? (darkMode ? "#fecaca" : "#b91c1c") : (darkMode ? "#fed7aa" : "#c2410c"),
+              background: a.level === "critical" ? (darkMode ? "#450a0a" : "#fcedeb") : (darkMode ? "#422006" : "#fbf1e3"),
+              color: a.level === "critical" ? (darkMode ? "#fecaca" : "#912018") : (darkMode ? "#fed7aa" : "#c2410c"),
             }}>
-              {a.level === "critical" ? "🚨" : "⚠️"} {a.message}
+              {a.level === "critical" ? "" : ""} {a.message}
             </div>
           ))}
         </div>
@@ -121,12 +121,12 @@ export default function CurrentReportSummary({ currentReport, reportDate, darkMo
 
       {needsVerification.length > 0 && (
         <div style={{ marginTop: 14, padding: 12, borderRadius: 12, fontSize: 13,
-                      background: darkMode ? "#422006" : "#fffbeb", color: darkMode ? "#fde68a" : "#92400e" }}>
-          <b>⚠️ Needs verification:</b>{" "}
+                      background: darkMode ? "#422006" : "#fbf1e3", color: darkMode ? "#fde68a" : "#8a4a06" }}>
+          <b>Needs verification:</b>{" "}
           {needsVerification.map((v) => `${v.name} (read as ${v.rawValue}${v.suggestedValue != null ? `, maybe ${v.suggestedValue}` : ""})`).join(", ")}.
           These values may have been read wrongly from the image and are not used until you check them.{" "}
           {onEditValues && (
-            <button onClick={onEditValues} style={{ border: "none", background: "none", color: "#2563eb",
+            <button onClick={onEditValues} style={{ border: "none", background: "none", color: "#1f5fad",
                                                      cursor: "pointer", fontWeight: 700, padding: 0 }}>
               Edit values
             </button>
@@ -143,7 +143,7 @@ export default function CurrentReportSummary({ currentReport, reportDate, darkMo
             {importantNormal.map((n) => (
               <span key={n.key} style={{ background: soft, border: `1px solid ${border}`, borderRadius: 999,
                                          padding: "6px 12px", fontSize: 13, color: textColor }}>
-                {n.name} — <b>{n.value}</b> {n.unit} <span style={{ color: "#16a34a" }}>✓</span>
+                {n.name} — <b>{n.value}</b> {n.unit} <span style={{ color: "#18794e" }}>✓</span>
               </span>
             ))}
           </div>

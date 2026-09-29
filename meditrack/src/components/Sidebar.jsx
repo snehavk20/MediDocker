@@ -1,4 +1,5 @@
 import { palette, navItems } from "../data/constants.js";
+import Icon from "./Icon.jsx";
 
 /**
  * Sidebar
@@ -20,142 +21,154 @@ export default function Sidebar({
   setDarkMode,
   onLogout,
 }) {
+  const muted = "#9aa8bb";
+  const line = "rgba(255,255,255,0.08)";
+
+  const footerBtn = {
+    width: "100%",
+    padding: "9px 12px",
+    background: "transparent",
+    border: `1px solid ${line}`,
+    borderRadius: 8,
+    color: muted,
+    cursor: "pointer",
+    fontSize: 13,
+    fontWeight: 500,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: collapsed ? "center" : "flex-start",
+    gap: 10,
+  };
+
   return (
     <div
       style={{
-        width: collapsed ? 64 : 220,
+        width: collapsed ? 68 : 232,
         minHeight: "100vh",
         background: palette.sidebar,
         flexShrink: 0,
         display: "flex",
         flexDirection: "column",
-        transition: "width 0.3s",
+        transition: "width 0.25s ease",
         position: "sticky",
         top: 0,
         height: "100vh",
         overflowY: "auto",
         overflowX: "hidden",
+        borderRight: `1px solid ${line}`,
       }}
     >
-      {/* Logo */}
+      {/* Brand */}
       <div
         style={{
-          padding: "20px 16px",
+          padding: "18px 16px",
           display: "flex",
           alignItems: "center",
           gap: 10,
-          borderBottom: "1px solid #1e293b",
+          borderBottom: `1px solid ${line}`,
+          minHeight: 68,
         }}
       >
-        <span style={{ fontSize: 24, flexShrink: 0 }}>🏥</span>
-        {!collapsed && (
-          <span
-            style={{
-              color: "#fff",
-              fontWeight: 800,
-              fontSize: 20,
-              whiteSpace: "nowrap",
-            }}
-          >
-            MediDocker
-          </span>
-        )}
-        <button
-          onClick={() => setCollapsed((p) => !p)}
+        <div
           style={{
-            marginLeft: "auto",
-            background: "none",
-            border: "none",
-            color: "#94a3b8",
-            cursor: "pointer",
-            fontSize: 16,
+            width: 34,
+            height: 34,
+            borderRadius: 8,
+            background: palette.primary,
+            color: "#fff",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
             flexShrink: 0,
           }}
         >
-          {collapsed ? "→" : "←"}
-        </button>
+          <Icon name="HeartPulse" size={19} strokeWidth={2.2} />
+        </div>
+        {!collapsed && (
+          <div style={{ lineHeight: 1.15, whiteSpace: "nowrap" }}>
+            <div style={{ color: "#fff", fontWeight: 700, fontSize: 16, letterSpacing: 0.2 }}>MediDocker</div>
+            <div style={{ color: muted, fontSize: 11 }}>Personal health records</div>
+          </div>
+        )}
+        {!collapsed && (
+          <button
+            onClick={() => setCollapsed(true)}
+            title="Collapse menu"
+            style={{ marginLeft: "auto", background: "none", border: "none", color: muted, cursor: "pointer", padding: 4, display: "flex" }}
+          >
+            <Icon name="PanelLeftClose" size={18} />
+          </button>
+        )}
       </div>
+      {collapsed && (
+        <button
+          onClick={() => setCollapsed(false)}
+          title="Expand menu"
+          style={{ background: "none", border: "none", color: muted, cursor: "pointer", padding: "10px 0", display: "flex", justifyContent: "center" }}
+        >
+          <Icon name="PanelLeftOpen" size={18} />
+        </button>
+      )}
 
-      {/* Nav Items */}
-      <nav style={{ flex: 1, paddingTop: 8 }}>
+      {/* Navigation */}
+      <nav style={{ flex: 1, padding: "12px 10px", display: "grid", gap: 2, alignContent: "start" }}>
+        {!collapsed && (
+          <div style={{ color: "#6b7a8f", fontSize: 11, fontWeight: 600, letterSpacing: 0.8, padding: "4px 10px 8px" }}>
+            MENU
+          </div>
+        )}
         {navItems.map((item) => {
           const isActive = activePage === item.id;
           return (
             <button
               key={item.id}
               onClick={() => setActivePage(item.id)}
+              title={collapsed ? item.label : undefined}
               style={{
                 display: "flex",
                 alignItems: "center",
+                justifyContent: collapsed ? "center" : "flex-start",
                 gap: 12,
                 width: "100%",
-                padding: "11px 16px",
-                background: isActive ? palette.primary + "25" : "none",
+                padding: "10px 12px",
+                borderRadius: 8,
+                background: isActive ? "rgba(255,255,255,0.09)" : "transparent",
                 border: "none",
-                borderLeft: isActive
-                  ? `3px solid ${palette.primary}`
-                  : "3px solid transparent",
-                color: isActive ? palette.primary : "#94a3b8",
+                boxShadow: isActive ? `inset 3px 0 0 ${palette.primary}` : "none",
+                color: isActive ? "#fff" : muted,
                 cursor: "pointer",
                 fontSize: 14,
-                fontWeight: isActive ? 700 : 500,
-                transition: "all 0.2s",
+                fontWeight: isActive ? 600 : 500,
+                transition: "background 0.15s, color 0.15s",
                 textAlign: "left",
                 whiteSpace: "nowrap",
               }}
+              onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = "rgba(255,255,255,0.05)"; }}
+              onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.background = "transparent"; }}
             >
-              <span style={{ fontSize: 18, flexShrink: 0 }}>{item.icon}</span>
+              <Icon name={item.icon} size={18} />
               {!collapsed && <span>{item.label}</span>}
             </button>
           );
         })}
       </nav>
 
-      {/* Dark Mode Toggle */}
-      <div style={{ padding: 16, borderTop: "1px solid #1e293b" }}>
-        <button
-          onClick={() => setDarkMode((p) => !p)}
-          style={{
-            width: "100%",
-            padding: "8px 12px",
-            background: "#1e293b",
-            border: "none",
-            borderRadius: 8,
-            color: "#94a3b8",
-            cursor: "pointer",
-            fontSize: 13,
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-          }}
-        >
-          <span>{darkMode ? "☀️" : "🌙"}</span>
-          {!collapsed && <span>{darkMode ? "Light Mode" : "Dark Mode"}</span>}
+      {/* Footer: theme + logout */}
+      <div style={{ padding: 12, borderTop: `1px solid ${line}`, display: "grid", gap: 8 }}>
+        <button onClick={() => setDarkMode((p) => !p)} style={footerBtn} title="Toggle theme">
+          <Icon name={darkMode ? "Sun" : "Moon"} size={16} />
+          {!collapsed && <span>{darkMode ? "Light mode" : "Dark mode"}</span>}
         </button>
 
-        {/* Logout Button */}
         <button
           onClick={onLogout}
-          title="Log Out"
-          style={{
-            width: "100%",
-            marginTop: 8,
-            padding: "8px 12px",
-            background: "#1e293b",
-            border: "none",
-            borderRadius: 8,
-            color: "#ef4444",
-            cursor: "pointer",
-            fontSize: 13,
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.background = "#450a0a")}
-          onMouseLeave={(e) => (e.currentTarget.style.background = "#1e293b")}
+          title="Log out"
+          style={{ ...footerBtn, color: "#f3a59d" }}
+          onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(180,35,24,0.18)")}
+          onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
         >
-          <span>🚪</span>
-          {!collapsed && <span>Log Out</span>}
+          <Icon name="LogOut" size={16} />
+          {!collapsed && <span>Log out</span>}
         </button>
       </div>
     </div>

@@ -19,23 +19,23 @@ import {
 } from "lucide-react";
 
 const STATUS_BADGE = {
-  rxnorm: { label: "RxNorm verified", color: "#16a34a", bg: "rgba(34,197,94,0.15)" },
-  known: { label: "Known medicine", color: "#2563eb", bg: "rgba(37,99,235,0.15)" },
-  unverified: { label: "Not verified", color: "#dc2626", bg: "rgba(239,68,68,0.15)" },
+  rxnorm: { label: "RxNorm verified", color: "#18794e", bg: "rgba(34,197,94,0.15)" },
+  known: { label: "Known medicine", color: "#1f5fad", bg: "rgba(37,99,235,0.15)" },
+  unverified: { label: "Not verified", color: "#b42318", bg: "rgba(239,68,68,0.15)" },
 };
 
 const confidenceStyle = (c) => ({
   background:
     c >= 80 ? "rgba(34,197,94,0.15)" : c >= 60 ? "rgba(245,158,11,0.15)" : "rgba(239,68,68,0.15)",
-  color: c >= 80 ? "#16a34a" : c >= 60 ? "#d97706" : "#dc2626",
+  color: c >= 80 ? "#18794e" : c >= 60 ? "#b25e09" : "#b42318",
 });
 
 export default function PrescriptionsPage({ darkMode }) {
 
   const cardBg = darkMode ? "#111827" : "#ffffff";
-  const textColor = darkMode ? "#f1f5f9" : "#0f172a";
+  const textColor = darkMode ? "#f1f5f9" : "#0b1522";
   const mutedColor = darkMode ? "#94a3b8" : "#64748b";
-  const border = darkMode ? "#1e293b" : "#e2e8f0";
+  const border = darkMode ? "#152235" : "#e2e8f0";
 
   const [file, setFile] = useState(null);
 
@@ -339,7 +339,7 @@ export default function PrescriptionsPage({ darkMode }) {
         style={{
           background: cardBg,
           border: `1px solid ${border}`,
-          borderRadius: 20,
+          borderRadius: 12,
           padding: 24,
         }}
       >
@@ -359,7 +359,7 @@ export default function PrescriptionsPage({ darkMode }) {
               height: 40,
               borderRadius: 12,
               background:
-                "linear-gradient(135deg,#2563eb,#06b6d4)",
+                "#1f5fad",
               display: "flex",
               justifyContent: "center",
               alignItems: "center",
@@ -403,7 +403,7 @@ export default function PrescriptionsPage({ darkMode }) {
             padding: 14,
             borderRadius: 12,
             border: `1px solid ${border}`,
-            background: darkMode ? "#0f172a" : "#f8fafc",
+            background: darkMode ? "#0b1522" : "#f8fafc",
             color: textColor,
             outline: "none",
             marginBottom: 16,
@@ -423,7 +423,7 @@ export default function PrescriptionsPage({ darkMode }) {
           {/* FILE BUTTON */}
           <label
             style={{
-              background: darkMode ? "#1e293b" : "#eef2ff",
+              background: darkMode ? "#152235" : "#eef2ff",
               border: `1px solid ${border}`,
               padding: "10px 16px",
               borderRadius: 10,
@@ -451,7 +451,7 @@ export default function PrescriptionsPage({ darkMode }) {
             style={{
               ...buttonStyle,
               background:
-                "linear-gradient(135deg,#2563eb,#06b6d4)",
+                "#1f5fad",
             }}
           >
             Upload
@@ -479,7 +479,7 @@ export default function PrescriptionsPage({ darkMode }) {
         style={{
           background: cardBg,
           border: `1px solid ${border}`,
-          borderRadius: 20,
+          borderRadius: 12,
           padding: 24,
         }}
       >
@@ -493,7 +493,7 @@ export default function PrescriptionsPage({ darkMode }) {
           }}
         >
 
-          <FileText size={20} color="#06b6d4" />
+          <FileText size={20} color="#0e7c86" />
 
           <div
             style={{
@@ -521,10 +521,10 @@ export default function PrescriptionsPage({ darkMode }) {
               key={p._id}
               style={{
                 padding: 18,
-                borderRadius: 16,
+                borderRadius: 10,
                 border: `1px solid ${border}`,
                 background:
-                  darkMode ? "#0f172a" : "#f8fafc",
+                  darkMode ? "#0b1522" : "#f8fafc",
               }}
             >
 
@@ -542,7 +542,7 @@ export default function PrescriptionsPage({ darkMode }) {
                     height: 38,
                     borderRadius: 10,
                     background:
-                      "linear-gradient(135deg,#06b6d4,#2563eb)",
+                      "#1f5fad",
                     display: "flex",
                     justifyContent: "center",
                     alignItems: "center",
@@ -566,7 +566,7 @@ export default function PrescriptionsPage({ darkMode }) {
                         border: `1px solid ${border}`,
                         background:
                           darkMode
-                            ? "#1e293b"
+                            ? "#152235"
                             : "#fff",
                         color: textColor,
                         outline: "none",
@@ -619,7 +619,7 @@ export default function PrescriptionsPage({ darkMode }) {
                   style={{
                     ...buttonStyle,
                     background:
-                      "linear-gradient(135deg,#14b8a6,#06b6d4)",
+                      "#1f5fad",
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
@@ -638,7 +638,7 @@ export default function PrescriptionsPage({ darkMode }) {
                   style={{
                     ...buttonStyle,
                     background:
-                      "linear-gradient(135deg,#2563eb,#7c3aed)",
+                      "#1f5fad",
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
@@ -659,7 +659,7 @@ export default function PrescriptionsPage({ darkMode }) {
                       style={{
                         ...buttonStyle,
                         background:
-                          "linear-gradient(135deg,#16a34a,#22c55e)",
+                          "#18794e",
                         display: "flex",
                         alignItems: "center",
                         gap: 6,
@@ -680,7 +680,7 @@ export default function PrescriptionsPage({ darkMode }) {
                       style={{
                         ...buttonStyle,
                         background:
-                          "linear-gradient(135deg,#64748b,#475569)",
+                          "#475467",
                         display: "flex",
                         alignItems: "center",
                         gap: 6,
@@ -704,7 +704,7 @@ export default function PrescriptionsPage({ darkMode }) {
                     style={{
                       ...buttonStyle,
                       background:
-                        "linear-gradient(135deg,#f59e0b,#f97316)",
+                        "#475467",
                       display: "flex",
                       alignItems: "center",
                       gap: 6,
@@ -724,7 +724,7 @@ export default function PrescriptionsPage({ darkMode }) {
                   style={{
                     ...buttonStyle,
                     background:
-                      "linear-gradient(135deg,#ef4444,#dc2626)",
+                      "#b42318",
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
@@ -751,7 +751,7 @@ export default function PrescriptionsPage({ darkMode }) {
           style={{
             background: cardBg,
             border: `1px solid ${border}`,
-            borderRadius: 18,
+            borderRadius: 12,
             padding: 20,
             textAlign: "center",
             color: textColor,
@@ -772,7 +772,7 @@ export default function PrescriptionsPage({ darkMode }) {
           style={{
             background: cardBg,
             border: `1px solid ${border}`,
-            borderRadius: 20,
+            borderRadius: 12,
             padding: 24,
           }}
         >
@@ -806,7 +806,7 @@ export default function PrescriptionsPage({ darkMode }) {
 
             <div
               style={{
-                color: "#dc2626",
+                color: "#b42318",
                 background: "rgba(239,68,68,0.12)",
                 borderRadius: 10,
                 padding: 12,
@@ -850,7 +850,7 @@ export default function PrescriptionsPage({ darkMode }) {
           style={{
             background: cardBg,
             border: `1px solid ${border}`,
-            borderRadius: 20,
+            borderRadius: 12,
             padding: 24,
           }}
         >
@@ -904,7 +904,7 @@ export default function PrescriptionsPage({ darkMode }) {
                 onClick={() => setShowShare(true)}
                 style={{
                   ...buttonStyle,
-                  background: "linear-gradient(135deg,#2563eb,#06b6d4)",
+                  background: "#1f5fad",
                   display: "flex",
                   alignItems: "center",
                   gap: 6,
@@ -921,7 +921,7 @@ export default function PrescriptionsPage({ darkMode }) {
                   title="Read the image again instead of using the saved result"
                   style={{
                     ...buttonStyle,
-                    background: "linear-gradient(135deg,#64748b,#475569)",
+                    background: "#475467",
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
@@ -952,7 +952,7 @@ export default function PrescriptionsPage({ darkMode }) {
                   style={{
                     background:
                       darkMode
-                        ? "#0f172a"
+                        ? "#0b1522"
                         : "#f1f5f9",
                   }}
                 >
@@ -1017,7 +1017,7 @@ export default function PrescriptionsPage({ darkMode }) {
                       <td style={{ padding: 14, color: mutedColor }}>
                         {m.dosage || "—"}
                         {m.dosageVerified && (
-                          <div style={{ color: "#16a34a", fontSize: 12 }}>
+                          <div style={{ color: "#18794e", fontSize: 12 }}>
                             ✓ standard strength
                           </div>
                         )}
@@ -1030,7 +1030,7 @@ export default function PrescriptionsPage({ darkMode }) {
                       <td style={{ padding: 14, color: mutedColor, fontSize: 13 }}>
                         {m.warning ? (
                           <div style={{ display: "flex", gap: 6 }}>
-                            <AlertTriangle size={14} color="#d97706" style={{ flexShrink: 0, marginTop: 2 }} />
+                            <AlertTriangle size={14} color="#b25e09" style={{ flexShrink: 0, marginTop: 2 }} />
                             <span>{m.warning}</span>
                           </div>
                         ) : "—"}
@@ -1107,7 +1107,7 @@ export default function PrescriptionsPage({ darkMode }) {
             style={{
               maxWidth: "85%",
               maxHeight: "85%",
-              borderRadius: 14,
+              borderRadius: 10,
             }}
           />
 

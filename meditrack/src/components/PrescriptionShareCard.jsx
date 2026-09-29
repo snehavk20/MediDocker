@@ -10,16 +10,16 @@ const STATUS_LABEL = {
 };
 
 const STATUS_COLOR = {
-  rxnorm: "#16a34a",
-  known: "#2563eb",
-  unverified: "#dc2626",
+  rxnorm: "#18794e",
+  known: "#1f5fad",
+  unverified: "#b42318",
 };
 
 const DISCLAIMER =
   "Simplified from a prescription photo by MediDocker. Always follow your doctor's instructions.";
 
 const confidenceColor = (c) =>
-  c >= 80 ? "#16a34a" : c >= 60 ? "#d97706" : "#dc2626";
+  c >= 80 ? "#18794e" : c >= 60 ? "#b25e09" : "#b42318";
 
 const titleFor = (m) =>
   `${m.name}${m.dosage ? ` (${m.dosage})` : ""}`;
@@ -27,7 +27,7 @@ const titleFor = (m) =>
 /** Plain-text version for WhatsApp / SMS / clipboard. */
 export const prescriptionToText = (title, medicines, confidence, date) => {
   const lines = [
-    `💊 ${title}`,
+    `${title}`,
     `Simplified prescription · ${date}`,
     "",
   ];
@@ -79,8 +79,8 @@ const paint = (ctx, { title, medicines, confidence, date }, draw) => {
   // header band
   if (draw) {
     const g = ctx.createLinearGradient(0, 0, W, 0);
-    g.addColorStop(0, "#2563eb");
-    g.addColorStop(1, "#06b6d4");
+    g.addColorStop(0, "#1f5fad");
+    g.addColorStop(1, "#0e7c86");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, 190);
     ctx.fillStyle = "#ffffff";
@@ -106,7 +106,7 @@ const paint = (ctx, { title, medicines, confidence, date }, draw) => {
     ctx.font = `700 32px ${FONT}`;
     const nameLines = wrap(ctx, `${i + 1}. ${titleFor(m)}`, textW - 190);
     if (draw) {
-      ctx.fillStyle = "#0f172a";
+      ctx.fillStyle = "#0b1522";
       nameLines.forEach((l, k) => ctx.fillText(l, textX, cy + k * 40));
     }
     cy += nameLines.length * 40;
@@ -124,7 +124,7 @@ const paint = (ctx, { title, medicines, confidence, date }, draw) => {
     ctx.font = `400 26px ${FONT}`;
     const pl = wrap(ctx, `For: ${m.purpose}`, textW);
     if (draw) {
-      ctx.fillStyle = "#1e293b";
+      ctx.fillStyle = "#152235";
       pl.forEach((l, k) => ctx.fillText(l, textX, cy + 6 + k * 34));
     }
     cy += pl.length * 34 + 10;
@@ -134,9 +134,9 @@ const paint = (ctx, { title, medicines, confidence, date }, draw) => {
       const wl = wrap(ctx, `⚠ ${m.warning}`, textW - 24);
       const wh = wl.length * 32 + 24;
       if (draw) {
-        ctx.fillStyle = "#fef3c7";
+        ctx.fillStyle = "#fbf1e3";
         ctx.fillRect(textX - 4, cy, textW + 8, wh);
-        ctx.fillStyle = "#92400e";
+        ctx.fillStyle = "#8a4a06";
         wl.forEach((l, k) => ctx.fillText(l, textX + 10, cy + 34 + k * 32));
       }
       cy += wh + 8;
@@ -149,13 +149,13 @@ const paint = (ctx, { title, medicines, confidence, date }, draw) => {
       ctx.strokeStyle = "#e2e8f0";
       ctx.lineWidth = 2;
       ctx.strokeRect(PAD, boxTop, inner, boxH);
-      ctx.fillStyle = STATUS_COLOR[m.status] || "#dc2626";
+      ctx.fillStyle = STATUS_COLOR[m.status] || "#b42318";
       ctx.fillRect(PAD, boxTop, 8, boxH);
 
       ctx.font = `600 22px ${FONT}`;
       const badge = `${STATUS_LABEL[m.status] || "Not verified"} · ${Math.round(m.confidence || 0)}%`;
       const bw = ctx.measureText(badge).width + 28;
-      ctx.fillStyle = STATUS_COLOR[m.status] || "#dc2626";
+      ctx.fillStyle = STATUS_COLOR[m.status] || "#b42318";
       ctx.fillRect(W - PAD - bw - 20, boxTop + 20, bw, 38);
       ctx.fillStyle = "#ffffff";
       ctx.fillText(badge, W - PAD - bw - 6, boxTop + 47);
@@ -310,7 +310,7 @@ export default function PrescriptionShareCard({
         onClick={(e) => e.stopPropagation()}
         style={{
           background: darkMode ? "#111827" : "#ffffff",
-          borderRadius: 20,
+          borderRadius: 12,
           padding: 20,
           width: "min(560px, 100%)",
           maxHeight: "92vh",
@@ -320,7 +320,7 @@ export default function PrescriptionShareCard({
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontSize: 18, fontWeight: 700, color: darkMode ? "#f1f5f9" : "#0f172a" }}>
+          <div style={{ fontSize: 18, fontWeight: 700, color: darkMode ? "#f1f5f9" : "#0b1522" }}>
             Share prescription card
           </div>
           <button
@@ -349,21 +349,21 @@ export default function PrescriptionShareCard({
         </div>
 
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <button onClick={handleShare} style={btn("linear-gradient(135deg,#2563eb,#06b6d4)")}>
+          <button onClick={handleShare} style={btn("#1f5fad")}>
             <Share2 size={15} /> Share
           </button>
-          <button onClick={handleWhatsApp} style={btn("linear-gradient(135deg,#16a34a,#22c55e)")}>
+          <button onClick={handleWhatsApp} style={btn("#18794e")}>
             <MessageCircle size={15} /> WhatsApp
           </button>
-          <button onClick={handleDownload} style={btn("linear-gradient(135deg,#7c3aed,#6366f1)")}>
+          <button onClick={handleDownload} style={btn("#1f5fad")}>
             <Download size={15} /> Download image
           </button>
-          <button onClick={handleCopy} style={btn("linear-gradient(135deg,#64748b,#475569)")}>
+          <button onClick={handleCopy} style={btn("#475467")}>
             <Copy size={15} /> Copy text
           </button>
         </div>
 
-        {notice && <div style={{ fontSize: 13, color: "#16a34a" }}>{notice}</div>}
+        {notice && <div style={{ fontSize: 13, color: "#18794e" }}>{notice}</div>}
       </div>
     </div>
   );

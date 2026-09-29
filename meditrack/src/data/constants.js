@@ -1,30 +1,35 @@
 // ─── THEME / PALETTE ────────────────────────────────────────────────────────
+// Professional "clinical" theme. Every page reads its colours from here.
 export const palette = {
-  bg:            "#f0f4f8",
-  sidebar:       "#0f172a",
-  sidebarAccent: "#1e293b",
+  bg:            "#f4f6f9",   // app background
+  sidebar:       "#0e1b2c",   // deep navy
+  sidebarAccent: "#172a40",
   card:          "#ffffff",
-  primary:       "#0ea5e9",
-  primaryDark:   "#0284c7",
-  teal:          "#14b8a6",
-  green:         "#10b981",
-  amber:         "#f59e0b",
-  red:           "#ef4444",
-  purple:        "#8b5cf6",
-  text:          "#1e293b",
-  textMuted:     "#64748b",
-  border:        "#e2e8f0",
+  primary:       "#1f5fad",   // clinical blue
+  primaryDark:   "#174a87",
+  primarySoft:   "#eaf1fa",
+  teal:          "#0e7c86",   // muted teal accent
+  green:         "#18794e",   // success
+  greenSoft:     "#e8f4ee",
+  amber:         "#b25e09",   // warning
+  amberSoft:     "#fbf1e3",
+  red:           "#b42318",   // danger
+  redSoft:       "#fcedeb",
+  purple:        "#475c8a",   // muted indigo (replaces bright purple)
+  text:          "#101828",
+  textMuted:     "#5b6474",
+  border:        "#e3e7ed",
 };
 
 // ─── NAVIGATION ──────────────────────────────────────────────────────────────
 export const navItems = [
-  { id: "dashboard",     icon: "🏠", label: "Dashboard"          },
-  { id: "expenses",      icon: "💰", label: "Expenses"            },
-  { id: "prescriptions", icon: "💊", label: "Prescriptions"       },
-  { id: "reports",       icon: "📊", label: "Reports"             },
-  { id: "doctors",       icon: "🩺", label: "Doctor Visits"       },
-  { id: "calendar",      icon: "📅", label: "Calendar"            },
-  { id: "settings",      icon: "⚙️", label: "Settings"            },
+  { id: "dashboard",     icon: "LayoutDashboard", label: "Dashboard"          },
+  { id: "expenses",      icon: "Wallet", label: "Expenses"            },
+  { id: "prescriptions", icon: "Pill", label: "Prescriptions"       },
+  { id: "reports",       icon: "FileText", label: "Reports"             },
+  { id: "doctors",       icon: "Stethoscope", label: "Doctor Visits"       },
+  { id: "calendar",      icon: "CalendarDays", label: "Calendar"            },
+  { id: "settings",      icon: "Settings", label: "Settings"            },
 ];
 
 export const pageTitles = {

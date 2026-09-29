@@ -1,3 +1,4 @@
+import Icon from "./Icon.jsx";
 import { palette } from "../data/constants.js";
 import { Card, Tag } from "./SharedUI.jsx";
 import { useState, useEffect } from "react";
@@ -24,10 +25,10 @@ export default function CalendarPage({
     darkMode ? "#94a3b8" : palette.textMuted;
 
   const border =
-    darkMode ? "#334155" : palette.border;
+    darkMode ? "#253650" : palette.border;
 
   const bgLight =
-    darkMode ? "#0f172a" : palette.bg;
+    darkMode ? "#0b1522" : palette.bg;
 
   const cardProps = { darkMode };
 
@@ -56,10 +57,10 @@ export default function CalendarPage({
 
   // EVENT COLORS
   const typeColors = {
-    appointment: "#f59e0b",
-    medicine: "#22c55e",
+    appointment: "#b25e09",
+    medicine: "#18794e",
     test: "#ec4899",
-    exercise: "#8b5cf6",
+    exercise: "#475c8a",
   };
 
   // MONTH NAME
@@ -256,10 +257,10 @@ export default function CalendarPage({
             width: 320,
 
             background: darkMode
-              ? "#1e293b"
+              ? "#152235"
               : "#fff",
 
-            borderRadius: 16,
+            borderRadius: 10,
 
             padding: 20,
 
@@ -269,7 +270,7 @@ export default function CalendarPage({
             zIndex: 999,
 
             borderLeft:
-              "5px solid #f59e0b",
+              "5px solid #b25e09",
           }}
         >
 
@@ -280,7 +281,7 @@ export default function CalendarPage({
               color: textColor,
             }}
           >
-            📅 Appointment Tomorrow
+            Appointment Tomorrow
           </div>
 
           <div
@@ -394,7 +395,7 @@ export default function CalendarPage({
             </button>
 
             <div>
-              📅 {monthName}
+              {monthName}
               {" "}
               {currentYear}
             </div>
@@ -654,7 +655,7 @@ export default function CalendarPage({
             color: textColor,
           }}
         >
-          📌 Upcoming Appointments
+          Upcoming Appointments
         </div>
 
         <div
@@ -739,7 +740,7 @@ export default function CalendarPage({
                           marginTop: 4,
                         }}
                       >
-                        ⏰ {e.time}
+                        {e.time}
                       </div>
 
                     )}
@@ -782,7 +783,7 @@ export default function CalendarPage({
       fontSize: 18,
     }}
   >
-    ✏️
+    <Icon name="Pencil" size={16} />
   </button>
 
   {/* DELETE */}
@@ -807,7 +808,7 @@ export default function CalendarPage({
       fontSize: 18,
     }}
   >
-    🗑
+    <Icon name="Trash2" size={16} />
   </button>
 
 </div>
@@ -845,10 +846,10 @@ export default function CalendarPage({
           <div
             style={{
               background: darkMode
-                ? "#1e293b"
+                ? "#152235"
                 : "#fff",
 
-              borderRadius: 16,
+              borderRadius: 10,
 
               padding: 28,
 
@@ -867,7 +868,7 @@ export default function CalendarPage({
                 marginBottom: 20,
               }}
             >
-              ➕ Add Event
+              Add Event
             </div>
 
             {/* DAY */}

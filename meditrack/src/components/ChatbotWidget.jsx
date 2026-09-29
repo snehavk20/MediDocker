@@ -1,3 +1,4 @@
+import Icon from "./Icon.jsx";
 import {
   useEffect,
   useState,
@@ -23,7 +24,7 @@ export default function ChatbotWidget({
     useState([
       {
         from: "bot",
-        text: "Hello 👋 I'm your AI Health Assistant. Describe symptoms and I’ll suggest which specialist doctor you should consult.",
+        text: "Hello I'm your AI Health Assistant. Describe symptoms and I’ll suggest which specialist doctor you should consult.",
       },
     ]);
 
@@ -44,14 +45,14 @@ export default function ChatbotWidget({
 
   const textColor = darkMode
     ? "#e2e8f0"
-    : "#0f172a";
+    : "#0b1522";
 
   const border = darkMode
-    ? "#334155"
+    ? "#253650"
     : "#e2e8f0";
 
   const bgLight = darkMode
-    ? "#1e293b"
+    ? "#152235"
     : "#f8fafc";
 
   const send = async () => {
@@ -108,9 +109,9 @@ export default function ChatbotWidget({
             right: 24,
             width: 300,
             padding: 18,
-            borderRadius: 18,
+            borderRadius: 12,
             background:
-              "linear-gradient(135deg,#2563eb,#06b6d4)",
+              "#1f5fad",
             color: "white",
             zIndex: 1000,
             boxShadow:
@@ -126,7 +127,7 @@ export default function ChatbotWidget({
               marginBottom: 8,
             }}
           >
-            🩺 AI Health Assistant
+            AI Health Assistant
           </div>
 
           <div
@@ -152,7 +153,7 @@ export default function ChatbotWidget({
             width: 380,
             height: 560,
             background: cardBg,
-            borderRadius: 24,
+            borderRadius: 12,
             overflow: "hidden",
             border: `1px solid ${border}`,
             boxShadow:
@@ -167,7 +168,7 @@ export default function ChatbotWidget({
             style={{
               padding: 20,
               background:
-                "linear-gradient(135deg,#2563eb,#06b6d4)",
+                "#1f5fad",
               color: "white",
             }}
           >
@@ -177,7 +178,7 @@ export default function ChatbotWidget({
                 fontWeight: 700,
               }}
             >
-              🤖 Health Assistant
+              Health Assistant
             </div>
 
             <div
@@ -220,10 +221,10 @@ export default function ChatbotWidget({
                     maxWidth: "80%",
                     padding:
                       "12px 16px",
-                    borderRadius: 18,
+                    borderRadius: 12,
                     background:
                       m.from === "user"
-                        ? "#2563eb"
+                        ? "#1f5fad"
                         : cardBg,
                     color:
                       m.from === "user"
@@ -282,7 +283,7 @@ export default function ChatbotWidget({
                 flex: 1,
                 padding:
                   "14px 16px",
-                borderRadius: 14,
+                borderRadius: 10,
                 border: `1px solid ${border}`,
                 background:
                   bgLight,
@@ -296,16 +297,16 @@ export default function ChatbotWidget({
               onClick={send}
               style={{
                 width: 52,
-                borderRadius: 14,
+                borderRadius: 10,
                 border: "none",
                 background:
-                  "#2563eb",
+                  "#1f5fad",
                 color: "white",
                 fontSize: 18,
                 cursor: "pointer",
               }}
             >
-              ➤
+              <Icon name="SendHorizontal" size={17} />
             </button>
           </div>
         </div>
@@ -320,21 +321,21 @@ export default function ChatbotWidget({
           position: "fixed",
           bottom: 24,
           right: 24,
-          width: 82,
-          height: 82,
+          width: 58,
+          height: 58,
           borderRadius: "50%",
           border: "none",
           background:
-            "linear-gradient(135deg,#2563eb,#06b6d4)",
+            "#1f5fad",
           color: "white",
           fontSize: 36,
           cursor: "pointer",
           zIndex: 1000,
           boxShadow:
-            "0 10px 30px rgba(37,99,235,0.5)",
+            "0 1px 2px rgba(16,24,40,0.08)",
         }}
       >
-        {open ? "✕" : "🤖"}
+        <Icon name={open ? "X" : "MessageCircle"} size={26} />
       </button>
 
       {/* ANIMATION */}
@@ -367,6 +368,6 @@ const dot = () => ({
   width: 10,
   height: 10,
   borderRadius: "50%",
-  background: "#2563eb",
+  background: "#1f5fad",
   animation: "bounce 1s infinite",
 });

@@ -1,3 +1,4 @@
+import Icon from "./components/Icon.jsx";
 import { useState } from "react";
 import { saveProfile } from "./data/api";
 const STEPS = [
@@ -16,7 +17,7 @@ const inputStyle = {
   outline: "none",
   transition: "border 0.2s",
   background: "#f8fafc",
-  color: "#1e293b",
+  color: "#152235",
 };
  
 const labelStyle = {
@@ -128,11 +129,11 @@ export default function OnboardingPage({ onComplete }) {
     <div
       style={{
         minHeight: "100vh",
-        background: "linear-gradient(135deg, #e8f4f8 0%, #f0f9ff 50%, #e8f7ff 100%)",
+        background: "#f4f6f9",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        fontFamily: "'Nunito', 'Segoe UI', system-ui, sans-serif",
+        fontFamily: "'Inter', 'Segoe UI', system-ui, sans-serif",
         padding: "24px",
       }}
     >
@@ -150,8 +151,8 @@ export default function OnboardingPage({ onComplete }) {
  
       <div style={{
         background: "white",
-        borderRadius: 24,
-        boxShadow: "0 20px 60px rgba(0,119,182,0.12), 0 4px 16px rgba(0,0,0,0.06)",
+        borderRadius: 12,
+        boxShadow: "0 1px 2px rgba(16,24,40,0.08)",
         padding: "48px 44px",
         width: "100%",
         maxWidth: 520,
@@ -162,11 +163,11 @@ export default function OnboardingPage({ onComplete }) {
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 32 }}>
           <div style={{
             width: 36, height: 36, borderRadius: 10,
-            background: "linear-gradient(135deg, #0077b6, #00b4d8)",
+            background: "#1f5fad",
             display: "flex", alignItems: "center", justifyContent: "center",
             fontSize: 18,
-          }}>🏥</div>
-          <span style={{ fontWeight: 800, fontSize: 18, color: "#0077b6", letterSpacing: "-0.3px" }}>
+          }}><Icon name="HeartPulse" size={19} style={{ color: "#fff" }} /></div>
+          <span style={{ fontWeight: 800, fontSize: 18, color: "#1f5fad", letterSpacing: "-0.3px" }}>
             MediDocker
           </span>
         </div>
@@ -176,7 +177,7 @@ export default function OnboardingPage({ onComplete }) {
           {STEPS.map((s) => (
             <div key={s.id} style={{
               flex: 1, height: 4, borderRadius: 4,
-              background: s.id <= step ? "linear-gradient(90deg, #0077b6, #00b4d8)" : "#e2e8f0",
+              background: s.id <= step ? "#1f5fad" : "#e2e8f0",
               transition: "background 0.4s ease",
             }} />
           ))}
@@ -187,7 +188,7 @@ export default function OnboardingPage({ onComplete }) {
  
         {/* Title */}
         <div style={{ marginBottom: 32 }}>
-          <h1 style={{ fontSize: 26, fontWeight: 800, color: "#0f172a", margin: 0, letterSpacing: "-0.5px" }}>
+          <h1 style={{ fontSize: 26, fontWeight: 800, color: "#0b1522", margin: 0, letterSpacing: "-0.5px" }}>
             {STEPS[step - 1].title}
           </h1>
           <p style={{ fontSize: 15, color: "#64748b", marginTop: 6 }}>
@@ -201,21 +202,21 @@ export default function OnboardingPage({ onComplete }) {
             <div>
               <label style={labelStyle}>Full Name</label>
               <input
-                style={{ ...inputStyle, border: `1.5px solid ${errors.name ? "#ef4444" : focused === "name" ? "#0077b6" : "#e2e8f0"}` }}
+                style={{ ...inputStyle, border: `1.5px solid ${errors.name ? "#b42318" : focused === "name" ? "#1f5fad" : "#e2e8f0"}` }}
                 placeholder="e.g. Sneha Kanhurkar"
                 value={form.name}
                 onChange={(e) => set("name", e.target.value)}
                 onFocus={() => setFocused("name")}
                 onBlur={() => setFocused(null)}
               />
-              {errors.name && <div style={{ color: "#ef4444", fontSize: 12, marginTop: 4 }}>{errors.name}</div>}
+              {errors.name && <div style={{ color: "#b42318", fontSize: 12, marginTop: 4 }}>{errors.name}</div>}
             </div>
  
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
               <div>
                 <label style={labelStyle}>Age</label>
                 <input
-                  style={{ ...inputStyle, border: `1.5px solid ${errors.age ? "#ef4444" : focused === "age" ? "#0077b6" : "#e2e8f0"}` }}
+                  style={{ ...inputStyle, border: `1.5px solid ${errors.age ? "#b42318" : focused === "age" ? "#1f5fad" : "#e2e8f0"}` }}
                   placeholder="e.g. 24"
                   type="number"
                   min="1" max="120"
@@ -224,13 +225,13 @@ export default function OnboardingPage({ onComplete }) {
                   onFocus={() => setFocused("age")}
                   onBlur={() => setFocused(null)}
                 />
-                {errors.age && <div style={{ color: "#ef4444", fontSize: 12, marginTop: 4 }}>{errors.age}</div>}
+                {errors.age && <div style={{ color: "#b42318", fontSize: 12, marginTop: 4 }}>{errors.age}</div>}
               </div>
  
               <div>
                 <label style={labelStyle}>Gender</label>
                 <select
-                  style={{ ...inputStyle, cursor: "pointer", border: `1.5px solid ${errors.gender ? "#ef4444" : focused === "gender" ? "#0077b6" : "#e2e8f0"}` }}
+                  style={{ ...inputStyle, cursor: "pointer", border: `1.5px solid ${errors.gender ? "#b42318" : focused === "gender" ? "#1f5fad" : "#e2e8f0"}` }}
                   value={form.gender}
                   onChange={(e) => set("gender", e.target.value)}
                   onFocus={() => setFocused("gender")}
@@ -242,7 +243,7 @@ export default function OnboardingPage({ onComplete }) {
                   <option>Other</option>
                   <option>Prefer not to say</option>
                 </select>
-                {errors.gender && <div style={{ color: "#ef4444", fontSize: 12, marginTop: 4 }}>{errors.gender}</div>}
+                {errors.gender && <div style={{ color: "#b42318", fontSize: 12, marginTop: 4 }}>{errors.gender}</div>}
               </div>
             </div>
           </div>
@@ -255,7 +256,7 @@ export default function OnboardingPage({ onComplete }) {
               <div>
                 <label style={labelStyle}>Weight (kg)</label>
                 <input
-                  style={{ ...inputStyle, border: `1.5px solid ${errors.weight ? "#ef4444" : focused === "weight" ? "#0077b6" : "#e2e8f0"}` }}
+                  style={{ ...inputStyle, border: `1.5px solid ${errors.weight ? "#b42318" : focused === "weight" ? "#1f5fad" : "#e2e8f0"}` }}
                   placeholder="e.g. 62"
                   type="number" min="1"
                   value={form.weight}
@@ -263,13 +264,13 @@ export default function OnboardingPage({ onComplete }) {
                   onFocus={() => setFocused("weight")}
                   onBlur={() => setFocused(null)}
                 />
-                {errors.weight && <div style={{ color: "#ef4444", fontSize: 12, marginTop: 4 }}>{errors.weight}</div>}
+                {errors.weight && <div style={{ color: "#b42318", fontSize: 12, marginTop: 4 }}>{errors.weight}</div>}
               </div>
  
               <div>
                 <label style={labelStyle}>Height (cm)</label>
                 <input
-                  style={{ ...inputStyle, border: `1.5px solid ${errors.height ? "#ef4444" : focused === "height" ? "#0077b6" : "#e2e8f0"}` }}
+                  style={{ ...inputStyle, border: `1.5px solid ${errors.height ? "#b42318" : focused === "height" ? "#1f5fad" : "#e2e8f0"}` }}
                   placeholder="e.g. 165"
                   type="number" min="1"
                   value={form.height}
@@ -277,14 +278,14 @@ export default function OnboardingPage({ onComplete }) {
                   onFocus={() => setFocused("height")}
                   onBlur={() => setFocused(null)}
                 />
-                {errors.height && <div style={{ color: "#ef4444", fontSize: 12, marginTop: 4 }}>{errors.height}</div>}
+                {errors.height && <div style={{ color: "#b42318", fontSize: 12, marginTop: 4 }}>{errors.height}</div>}
               </div>
             </div>
  
             <div>
               <label style={labelStyle}>Blood Group</label>
               <select
-                style={{ ...inputStyle, cursor: "pointer", border: `1.5px solid ${errors.bloodGroup ? "#ef4444" : focused === "bloodGroup" ? "#0077b6" : "#e2e8f0"}` }}
+                style={{ ...inputStyle, cursor: "pointer", border: `1.5px solid ${errors.bloodGroup ? "#b42318" : focused === "bloodGroup" ? "#1f5fad" : "#e2e8f0"}` }}
                 value={form.bloodGroup}
                 onChange={(e) => set("bloodGroup", e.target.value)}
                 onFocus={() => setFocused("bloodGroup")}
@@ -295,21 +296,21 @@ export default function OnboardingPage({ onComplete }) {
                   <option key={b}>{b}</option>
                 ))}
               </select>
-              {errors.bloodGroup && <div style={{ color: "#ef4444", fontSize: 12, marginTop: 4 }}>{errors.bloodGroup}</div>}
+              {errors.bloodGroup && <div style={{ color: "#b42318", fontSize: 12, marginTop: 4 }}>{errors.bloodGroup}</div>}
             </div>
  
             {/* BMI preview */}
             {form.weight && form.height && (
               <div style={{
-                background: "linear-gradient(135deg, #e8f7ff, #f0f9ff)",
+                background: "#eaf1fa",
                 borderRadius: 12, padding: "14px 18px",
-                border: "1px solid #bae6fd",
+                border: "1px solid #cfdced",
                 display: "flex", alignItems: "center", gap: 12,
               }}>
-                <span style={{ fontSize: 22 }}>📊</span>
+                <Icon name="Activity" size={22} style={{ color: "#1f5fad" }} />
                 <div>
-                  <div style={{ fontSize: 12, color: "#0077b6", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>Your BMI</div>
-                  <div style={{ fontSize: 20, fontWeight: 800, color: "#0f172a" }}>
+                  <div style={{ fontSize: 12, color: "#1f5fad", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>Your BMI</div>
+                  <div style={{ fontSize: 20, fontWeight: 800, color: "#0b1522" }}>
                     {(form.weight / ((form.height / 100) ** 2)).toFixed(1)}
                     <span style={{ fontSize: 13, fontWeight: 500, color: "#64748b", marginLeft: 8 }}>
                       {(() => {
@@ -333,7 +334,7 @@ export default function OnboardingPage({ onComplete }) {
             <div>
               <label style={labelStyle}>Allergies</label>
               <input
-                style={{ ...inputStyle, border: `1.5px solid ${focused === "allergies" ? "#0077b6" : "#e2e8f0"}` }}
+                style={{ ...inputStyle, border: `1.5px solid ${focused === "allergies" ? "#1f5fad" : "#e2e8f0"}` }}
                 placeholder="e.g. Penicillin, Peanuts, Dust (comma separated)"
                 value={form.allergies}
                 onChange={(e) => set("allergies", e.target.value)}
@@ -346,7 +347,7 @@ export default function OnboardingPage({ onComplete }) {
             <div>
               <label style={labelStyle}>Existing Conditions</label>
               <input
-                style={{ ...inputStyle, border: `1.5px solid ${focused === "conditions" ? "#0077b6" : "#e2e8f0"}` }}
+                style={{ ...inputStyle, border: `1.5px solid ${focused === "conditions" ? "#1f5fad" : "#e2e8f0"}` }}
                 placeholder="e.g. Diabetes, Hypertension (comma separated)"
                 value={form.conditions}
                 onChange={(e) => set("conditions", e.target.value)}
@@ -359,7 +360,7 @@ export default function OnboardingPage({ onComplete }) {
             <div>
               <label style={labelStyle}>Emergency Contact</label>
               <input
-                style={{ ...inputStyle, border: `1.5px solid ${focused === "emergencyContact" ? "#0077b6" : "#e2e8f0"}` }}
+                style={{ ...inputStyle, border: `1.5px solid ${focused === "emergencyContact" ? "#1f5fad" : "#e2e8f0"}` }}
                 placeholder="e.g. +91 98765 43210"
                 value={form.emergencyContact}
                 onChange={(e) => set("emergencyContact", e.target.value)}
@@ -370,7 +371,7 @@ export default function OnboardingPage({ onComplete }) {
  
             {/* Summary card */}
             <div style={{
-              background: "#f8fafc", borderRadius: 14,
+              background: "#f8fafc", borderRadius: 10,
               border: "1.5px solid #e2e8f0", padding: "16px 20px",
             }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12 }}>
@@ -387,7 +388,7 @@ export default function OnboardingPage({ onComplete }) {
                 ].map(([label, val]) => (
                   <div key={label}>
                     <span style={{ fontSize: 11, color: "#94a3b8", fontWeight: 600 }}>{label}: </span>
-                    <span style={{ fontSize: 13, color: "#1e293b", fontWeight: 700 }}>{val}</span>
+                    <span style={{ fontSize: 13, color: "#152235", fontWeight: 700 }}>{val}</span>
                   </div>
                 ))}
               </div>
@@ -415,10 +416,10 @@ export default function OnboardingPage({ onComplete }) {
             style={{
               flex: 2, padding: "13px", borderRadius: 12,
               border: "none",
-              background: "linear-gradient(135deg, #0077b6, #00b4d8)",
+              background: "#1f5fad",
               fontSize: 15, fontWeight: 700, color: "white",
               cursor: "pointer", fontFamily: "inherit",
-              boxShadow: "0 4px 16px rgba(0,119,182,0.3)",
+              boxShadow: "0 1px 2px rgba(16,24,40,0.08)",
               transition: "transform 0.15s, box-shadow 0.15s",
             }}
             onMouseEnter={(e) => { e.target.style.transform = "translateY(-1px)"; e.target.style.boxShadow = "0 6px 20px rgba(0,119,182,0.4)"; }}

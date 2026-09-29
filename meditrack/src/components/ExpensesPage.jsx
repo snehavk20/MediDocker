@@ -27,7 +27,7 @@ import { Card, Tag } from "./SharedUI.jsx";
 export default function ExpensesPage({ darkMode }) {
   const textColor = darkMode ? "#e2e8f0" : palette.text;
   const mutedColor = darkMode ? "#94a3b8" : palette.textMuted;
-  const border = darkMode ? "#334155" : palette.border;
+  const border = darkMode ? "#253650" : palette.border;
   const cardProps = { darkMode };
 
   const [expenses, setExpenses] = useState([]);
@@ -49,9 +49,9 @@ export default function ExpensesPage({ darkMode }) {
     fontSize: 14,
     borderRadius: 10,
     border: darkMode
-      ? "1px solid #334155"
+      ? "1px solid #253650"
       : "1px solid #d1d5db",
-    background: darkMode ? "#0f172a" : "#ffffff",
+    background: darkMode ? "#0b1522" : "#ffffff",
     color: darkMode ? "#e2e8f0" : "#111827",
     outline: "none",
   };
@@ -229,7 +229,7 @@ export default function ExpensesPage({ darkMode }) {
       >
         <Card {...cardProps}>
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
-            💰 Monthly Medical Expenses
+            Monthly Medical Expenses
           </div>
 
           <ResponsiveContainer width="100%" height={220}>
@@ -324,7 +324,7 @@ export default function ExpensesPage({ darkMode }) {
       {/* FORM */}
       <Card {...cardProps}>
         <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
-          ➕ Add Expense
+          Add Expense
         </div>
 
         <div
@@ -336,7 +336,7 @@ export default function ExpensesPage({ darkMode }) {
           }}
         >
           <input
-            placeholder="💰 Amount"
+            placeholder="Amount"
             type="number"
             value={form.amount}
             onChange={(e) =>
@@ -361,7 +361,7 @@ export default function ExpensesPage({ darkMode }) {
           />
 
           <input
-            placeholder="📝 Reason"
+            placeholder="Reason"
             value={form.reason}
             onChange={(e) =>
               setForm((p) => ({
@@ -414,7 +414,7 @@ export default function ExpensesPage({ darkMode }) {
       {/* LOG */}
       <Card {...cardProps}>
         <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
-          🧾 Expense Log
+          Expense Log
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -426,7 +426,7 @@ export default function ExpensesPage({ darkMode }) {
                 justifyContent: "space-between",
                 padding: "12px 14px",
                 borderRadius: 10,
-                background: darkMode ? "#1e293b" : palette.bg,
+                background: darkMode ? "#152235" : palette.bg,
                 borderLeft: `3px solid ${catColor[e.category]}`,
               }}
             >
