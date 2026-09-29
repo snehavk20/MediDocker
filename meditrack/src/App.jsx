@@ -161,6 +161,7 @@ export default function App() {
   const pageProps = {
     darkMode,
     setDarkMode,
+    setActivePage,
     userProfile,
     setUserProfile,
 

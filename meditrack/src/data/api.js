@@ -129,6 +129,14 @@ export const addReport = (data) =>
 export const deleteReport = (id) =>
   del(`${BASE}/reports/${id}`);
 
+// Dashboard summary of stored reports + analysed CBC values
+export const getReportOverview = () =>
+  get(`${BASE}/report/overview`);
+
+// Trend / pattern analysis across CBC reports (uses the analysis service)
+export const getReportHistory = () =>
+  get(`${BASE}/report/history`);
+
 
 
 // ─── USER PROFILE ────────────────────────────────────────────────────────────

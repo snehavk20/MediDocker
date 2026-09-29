@@ -752,6 +752,131 @@ router.get(
 
 
 /* =========================================================
+   DASHBOARD OVERVIEW
+   Read-only summary of stored reports + analyses for the
+   dashboard. Uses only saved data (no AI service call).
+========================================================= */
+
+// Parameters shown as small trend charts on the dashboard
+const OVERVIEW_KEYS = ["HGB", "WBC", "PLT"];
+
+const OVERVIEW_NAMES = {
+  HGB: "Hemoglobin",
+  WBC: "White blood cells",
+  PLT: "Platelets",
+};
+
+const normStatus = (s) => {
+  const v = String(s || "").toUpperCase();
+  return ["LOW", "NORMAL", "HIGH", "UNCERTAIN"].includes(v)
+    ? v
+    : "UNKNOWN";
+};
+
+router.get("/overview", auth, async (req, res) => {
+  try {
+    const [reports, analyses] = await Promise.all([
+      Report.find({ userId: req.userId })
+        .select("fileName reportDate createdAt")
+        .lean(),
+      ReportAnalysis.find({ userId: req.userId })
+        .select("reportId reportDate parameters prediction.currentReport")
+        .lean(),
+    ]);
+
+    const byReport = new Map(
+      analyses.map((a) => [String(a.reportId), a])
+    );
+
+    const items = reports
+      .map((r) => {
+        const a = byReport.get(String(r._id));
+        const params = Array.isArray(a?.parameters) ? a.parameters : [];
+        const usable = params.filter((p) => !p.suspect || p.userVerified);
+        const cr = a?.prediction?.currentReport || null;
+
+        const attention = usable
+          .filter((p) => ["LOW", "HIGH"].includes(normStatus(p.status)))
+          .map((p) => ({ name: p.name, status: normStatus(p.status) }));
+
+        return {
+          id: String(r._id),
+          fileName: r.fileName || "Report",
+          reportDate: toISODate(a?.reportDate || r.reportDate || r.createdAt),
+          uploadedAt: toISODate(r.createdAt),
+          analyzed: params.length > 0,
+          parameterCount: params.length,
+          headline: cr?.headline || null,
+          attention,
+          needsVerification: params.filter((p) => p.suspect && !p.userVerified).length,
+          params: usable,
+        };
+      })
+      .sort((x, y) => String(y.reportDate || "").localeCompare(String(x.reportDate || "")));
+
+    // Per-parameter series across analysed reports (oldest -> newest),
+    // in the normalized unit so different lab units stay comparable.
+    const chronological = items.filter((i) => i.analyzed).slice().reverse();
+
+    const keyParameters = OVERVIEW_KEYS.map((key) => {
+      const points = [];
+      let unit = "";
+      let low = null;
+      let high = null;
+
+      chronological.forEach((item) => {
+        const p = item.params.find((x) => x.key === key);
+        const value = p?.normalizedValue ?? p?.value;
+        if (p && typeof value === "number" && Number.isFinite(value)) {
+          unit = p.normalizedUnit || p.unit || unit;
+          if (p.normalizedReferenceLow != null) low = p.normalizedReferenceLow;
+          if (p.normalizedReferenceHigh != null) high = p.normalizedReferenceHigh;
+          points.push({
+            date: item.reportDate,
+            value,
+            status: normStatus(p.status),
+          });
+        }
+      });
+
+      return {
+        key,
+        name: OVERVIEW_NAMES[key],
+        unit,
+        referenceLow: low,
+        referenceHigh: high,
+        points,
+      };
+    }).filter((k) => k.points.length > 0);
+
+    const analyzed = items.filter((i) => i.analyzed);
+
+    res.json({
+      reportCount: items.length,
+      analyzedCount: analyzed.length,
+      latestReportDate: items[0]?.reportDate || null,
+      latestAnalyzed: analyzed[0]
+        ? {
+            id: analyzed[0].id,
+            fileName: analyzed[0].fileName,
+            reportDate: analyzed[0].reportDate,
+            headline: analyzed[0].headline,
+            attention: analyzed[0].attention,
+            needsVerification: analyzed[0].needsVerification,
+            parameterCount: analyzed[0].parameterCount,
+          }
+        : null,
+      recentReports: items.slice(0, 5).map(({ params, ...rest }) => rest),
+      keyParameters,
+    });
+  } catch (err) {
+    console.error("REPORT OVERVIEW ERROR:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+/* =========================================================
    PATIENT CONTEXT
 ========================================================= */
 
