@@ -1,6 +1,7 @@
 import { palette } from "../data/constants.js";
 import { useEffect, useState } from "react";
 import axios from "axios";
+import PrescriptionShareCard from "./PrescriptionShareCard.jsx";
 
 import {
   Upload,
@@ -12,7 +13,22 @@ import {
   Trash2,
   Save,
   X,
+  Share2,
+  RefreshCw,
+  AlertTriangle,
 } from "lucide-react";
+
+const STATUS_BADGE = {
+  rxnorm: { label: "RxNorm verified", color: "#16a34a", bg: "rgba(34,197,94,0.15)" },
+  known: { label: "Known medicine", color: "#2563eb", bg: "rgba(37,99,235,0.15)" },
+  unverified: { label: "Not verified", color: "#dc2626", bg: "rgba(239,68,68,0.15)" },
+};
+
+const confidenceStyle = (c) => ({
+  background:
+    c >= 80 ? "rgba(34,197,94,0.15)" : c >= 60 ? "rgba(245,158,11,0.15)" : "rgba(239,68,68,0.15)",
+  color: c >= 80 ? "#16a34a" : c >= 60 ? "#d97706" : "#dc2626",
+});
 
 export default function PrescriptionsPage({ darkMode }) {
 
@@ -38,6 +54,11 @@ export default function PrescriptionsPage({ darkMode }) {
   const [list, setList] = useState([]);
 
   const [selectedImage, setSelectedImage] = useState(null);
+
+  // prescription whose result is shown (for re-read + share card)
+  const [active, setActive] = useState(null);
+
+  const [showShare, setShowShare] = useState(false);
 
   // NEW STATES
   const [editingId, setEditingId] = useState(null);
@@ -122,11 +143,18 @@ export default function PrescriptionsPage({ darkMode }) {
   };
 
   // SIMPLIFY / PARSE
-  const handleSimplify = async (id) => {
+  // force = true re-reads the image instead of using the saved result
+  const handleSimplify = async (prescription, force = false) => {
+
+    const id = prescription._id;
 
     try {
 
       setLoading(true);
+
+      setActive(prescription);
+
+      setMedicines([]);
 
       setExtractionError("");
 
@@ -134,7 +162,7 @@ export default function PrescriptionsPage({ darkMode }) {
 
       const res = await axios.post(
         `http://localhost:5000/api/prescription/simplify/${id}`,
-        {},
+        { force },
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -148,31 +176,9 @@ export default function PrescriptionsPage({ darkMode }) {
 
       setExtractionConfidence(res.data.confidence ?? null);
 
-      if (res.data.medicines && Array.isArray(res.data.medicines)) {
-
-        setMedicines(res.data.medicines);
-
-      } else if (res.data.simplified) {
-
-        let raw = res.data.simplified;
-
-        raw = raw.replace(/```json|```/g, "").trim();
-
-        const parsed = JSON.parse(raw);
-
-        setMedicines(
-          parsed.map((m) => ({
-            name: m.Name || m.name || "",
-            dosage: m.Dosage || m.dosage || "",
-            purpose: m.Purpose || m.purpose || "",
-          }))
-        );
-
-      } else {
-
-        setMedicines([]);
-
-      }
+      setMedicines(
+        Array.isArray(res.data.medicines) ? res.data.medicines : []
+      );
 
       fetchPrescriptions();
 
@@ -221,6 +227,12 @@ export default function PrescriptionsPage({ darkMode }) {
           },
         }
       );
+
+      if (active?._id === id) {
+        setActive(null);
+        setMedicines([]);
+        setExtractionConfidence(null);
+      }
 
       fetchPrescriptions();
 
@@ -620,8 +632,9 @@ export default function PrescriptionsPage({ darkMode }) {
                 {/* SIMPLIFY */}
                 <button
                   onClick={() =>
-                    handleSimplify(p._id)
+                    handleSimplify(p)
                   }
+                  disabled={loading}
                   style={{
                     ...buttonStyle,
                     background:
@@ -830,7 +843,7 @@ export default function PrescriptionsPage({ darkMode }) {
 
       )}
 
-      {/* TABLE */}
+      {/* RESULT TABLE */}
       {medicines.length > 0 && (
 
         <div
@@ -844,40 +857,83 @@ export default function PrescriptionsPage({ darkMode }) {
 
           <div
             style={{
-              color: textColor,
-              fontSize: 18,
-              fontWeight: 700,
-              marginBottom: 18,
               display: "flex",
               alignItems: "center",
+              justifyContent: "space-between",
               gap: 12,
+              flexWrap: "wrap",
+              marginBottom: 18,
             }}
           >
-            Simplified Prescription
-            {extractionConfidence !== null && (
-              <span
+
+            <div
+              style={{
+                color: textColor,
+                fontSize: 18,
+                fontWeight: 700,
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                flexWrap: "wrap",
+              }}
+            >
+              Simplified Prescription
+              {active?.name && (
+                <span style={{ color: mutedColor, fontSize: 14, fontWeight: 500 }}>
+                  · {active.name}
+                </span>
+              )}
+              {extractionConfidence !== null && (
+                <span
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 600,
+                    padding: "4px 10px",
+                    borderRadius: 8,
+                    ...confidenceStyle(extractionConfidence),
+                  }}
+                >
+                  {Math.round(extractionConfidence)}% overall confidence
+                </span>
+              )}
+            </div>
+
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+
+              <button
+                onClick={() => setShowShare(true)}
                 style={{
-                  fontSize: 13,
-                  fontWeight: 600,
-                  padding: "4px 10px",
-                  borderRadius: 8,
-                  background:
-                    extractionConfidence >= 80
-                      ? "rgba(34,197,94,0.15)"
-                      : extractionConfidence >= 60
-                        ? "rgba(245,158,11,0.15)"
-                        : "rgba(239,68,68,0.15)",
-                  color:
-                    extractionConfidence >= 80
-                      ? "#16a34a"
-                      : extractionConfidence >= 60
-                        ? "#d97706"
-                        : "#dc2626",
+                  ...buttonStyle,
+                  background: "linear-gradient(135deg,#2563eb,#06b6d4)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
                 }}
               >
-                {extractionConfidence}% confidence
-              </span>
-            )}
+                <Share2 size={15} />
+                Share card
+              </button>
+
+              {active && (
+                <button
+                  onClick={() => handleSimplify(active, true)}
+                  disabled={loading}
+                  title="Read the image again instead of using the saved result"
+                  style={{
+                    ...buttonStyle,
+                    background: "linear-gradient(135deg,#64748b,#475569)",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                  }}
+                >
+                  <RefreshCw size={15} />
+                  Re-read
+                </button>
+              )}
+
+            </div>
+
           </div>
 
           <div style={{ overflowX: "auto" }}>
@@ -886,6 +942,7 @@ export default function PrescriptionsPage({ darkMode }) {
               style={{
                 width: "100%",
                 borderCollapse: "collapse",
+                minWidth: 760,
               }}
             >
 
@@ -899,83 +956,105 @@ export default function PrescriptionsPage({ darkMode }) {
                         : "#f1f5f9",
                   }}
                 >
-
-                  <th
-                    style={{
-                      padding: 14,
-                      textAlign: "left",
-                      color: textColor,
-                    }}
-                  >
-                    Name
-                  </th>
-
-                  <th
-                    style={{
-                      padding: 14,
-                      textAlign: "left",
-                      color: textColor,
-                    }}
-                  >
-                    Dosage
-                  </th>
-
-                  <th
-                    style={{
-                      padding: 14,
-                      textAlign: "left",
-                      color: textColor,
-                    }}
-                  >
-                    Purpose
-                  </th>
-
+                  {["Medicine", "Dosage", "Purpose", "Warning", "Confidence"].map((h) => (
+                    <th
+                      key={h}
+                      style={{
+                        padding: 14,
+                        textAlign: "left",
+                        color: textColor,
+                      }}
+                    >
+                      {h}
+                    </th>
+                  ))}
                 </tr>
 
               </thead>
 
               <tbody>
 
-                {medicines.map((m, i) => (
+                {medicines.map((m, i) => {
 
-                  <tr
-                    key={i}
-                    style={{
-                      borderBottom:
-                        `1px solid ${border}`,
-                    }}
-                  >
+                  const badge = STATUS_BADGE[m.status] || STATUS_BADGE.unverified;
 
-                    <td
+                  return (
+
+                    <tr
+                      key={i}
                       style={{
-                        padding: 14,
-                        color: textColor,
+                        borderBottom:
+                          `1px solid ${border}`,
+                        verticalAlign: "top",
                       }}
                     >
-                      {m.name || m.Name}
-                    </td>
 
-                    <td
-                      style={{
-                        padding: 14,
-                        color: mutedColor,
-                      }}
-                    >
-                      {m.dosage || m.Dosage}
-                    </td>
+                      <td style={{ padding: 14, color: textColor }}>
+                        <div style={{ fontWeight: 600 }}>{m.name}</div>
+                        {m.genericName &&
+                          m.genericName.toLowerCase() !== m.name.toLowerCase() && (
+                          <div style={{ color: mutedColor, fontSize: 13, fontStyle: "italic" }}>
+                            {m.genericName}
+                          </div>
+                        )}
+                        <span
+                          title={m.source}
+                          style={{
+                            display: "inline-block",
+                            marginTop: 6,
+                            fontSize: 11,
+                            fontWeight: 600,
+                            padding: "2px 8px",
+                            borderRadius: 6,
+                            color: badge.color,
+                            background: badge.bg,
+                          }}
+                        >
+                          {badge.label}
+                        </span>
+                      </td>
 
-                    <td
-                      style={{
-                        padding: 14,
-                        color: mutedColor,
-                      }}
-                    >
-                      {m.purpose || m.Purpose || "—"}
-                    </td>
+                      <td style={{ padding: 14, color: mutedColor }}>
+                        {m.dosage || "—"}
+                        {m.dosageVerified && (
+                          <div style={{ color: "#16a34a", fontSize: 12 }}>
+                            ✓ standard strength
+                          </div>
+                        )}
+                      </td>
 
-                  </tr>
+                      <td style={{ padding: 14, color: mutedColor }}>
+                        {m.purpose || "—"}
+                      </td>
 
-                ))}
+                      <td style={{ padding: 14, color: mutedColor, fontSize: 13 }}>
+                        {m.warning ? (
+                          <div style={{ display: "flex", gap: 6 }}>
+                            <AlertTriangle size={14} color="#d97706" style={{ flexShrink: 0, marginTop: 2 }} />
+                            <span>{m.warning}</span>
+                          </div>
+                        ) : "—"}
+                      </td>
+
+                      <td style={{ padding: 14 }}>
+                        <span
+                          style={{
+                            fontSize: 13,
+                            fontWeight: 600,
+                            padding: "4px 10px",
+                            borderRadius: 8,
+                            ...confidenceStyle(m.confidence || 0),
+                          }}
+                        >
+                          {Math.round(m.confidence || 0)}%
+                        </span>
+                      </td>
+
+                    </tr>
+
+                  );
+
+                })}
 
               </tbody>
 
@@ -983,8 +1062,25 @@ export default function PrescriptionsPage({ darkMode }) {
 
           </div>
 
+          <div style={{ color: mutedColor, fontSize: 12, marginTop: 14 }}>
+            Names are verified against RxNorm (US National Library of Medicine). Purpose and
+            warnings come from a checked drug list or the FDA drug label. Always follow your
+            doctor's instructions.
+          </div>
+
         </div>
 
+      )}
+
+      {/* SHARE CARD */}
+      {showShare && medicines.length > 0 && (
+        <PrescriptionShareCard
+          title={active?.name}
+          medicines={medicines}
+          confidence={extractionConfidence}
+          darkMode={darkMode}
+          onClose={() => setShowShare(false)}
+        />
       )}
 
       {/* IMAGE MODAL */}

@@ -1,8 +1,9 @@
 const { extractPrescription } = require("./prescriptionServiceClient");
 
 /**
- * Extract structured medicine data from a prescription image
- * using the Qwen vision extraction service.
+ * Read a prescription image with the Python service:
+ * Qwen reads it, RxNorm verifies every medicine, and each medicine comes back
+ * with name, genericName, dosage, purpose, warning and confidence.
  */
 const simplifyPrescription = async (imagePath) => {
   const result = await extractPrescription(imagePath);
@@ -14,14 +15,6 @@ const simplifyPrescription = async (imagePath) => {
     ocrText: result.ocrText || "",
     ocrConfidence: result.ocrConfidence || 0,
     error: result.error || null,
-    // Keep the legacy wrapper only for API consumers that still use it.
-    simplified: JSON.stringify(
-      (result.medicines || []).map((m) => ({
-        Name: m.name,
-        Dosage: m.dosage,
-        Purpose: m.purpose,
-      }))
-    ),
   };
 };
 

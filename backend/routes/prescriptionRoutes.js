@@ -14,7 +14,11 @@ const { friendlyAiError } = require("../utils/aiServiceHttp");
 
 const Prescription = require("../models/PrescriptionModel");
 
+// Bump when the Python pipeline output changes; older saved results are re-read.
+const PIPELINE_VERSION = 2;
+
 const buildExtractedData = (result) => ({
+  version: PIPELINE_VERSION,
   success: result.success,
   confidence: result.confidence,
   medicines: result.medicines || [],
@@ -192,180 +196,84 @@ router.get("/", auth, async (req, res) => {
 });
 
 // ─────────────────────────────────────────────
-// 3. SIMPLIFY PRESCRIPTION
+// 3. SIMPLIFY / PARSE PRESCRIPTION
+// Qwen reads the image, RxNorm verifies each medicine, and the result
+// (name, generic, dosage, purpose, warning, confidence) is saved.
 // ─────────────────────────────────────────────
 
-router.post(
-  "/simplify/:id",
-  auth,
-  async (req, res) => {
+const simplifyHandler = async (req, res) => {
 
-    try {
+  try {
 
-      const prescription =
-        await Prescription.findOne({
-
-          _id: req.params.id,
-
-          userId: req.userId,
-
-        });
-
-      if (!prescription) {
-
-        return res.status(404).json({
-          error: "Prescription not found",
-        });
-
-      }
-
-      // Already read successfully? Return the saved result instantly.
-      // Send { force: true } in the body to re-read the image.
-      const saved = prescription.extractedData;
-
-      if (
-        !req.body?.force &&
-        saved?.success &&
-        saved.medicines?.length > 0
-      ) {
-        const data = saved.toObject ? saved.toObject() : saved;
-
-        return res.json({
-          ...data,
-          simplified: JSON.stringify(
-            data.medicines.map((m) => ({
-              Name: m.name,
-              Dosage: m.dosage,
-              Purpose: m.purpose,
-            }))
-          ),
-          cached: true,
-        });
-      }
-
-      const result =
-        await simplifyPrescription(
-          prescription.imageUrl
-        );
-
-      const updated = await saveExtractedData(
-        prescription._id,
-        req.userId,
-        buildExtractedData(result)
-      );
-
-      if (!updated) {
-
-        return res.status(404).json({
-          error: "Prescription not found",
-        });
-
-      }
-
-      if (!result.success) {
-        console.log("Prescription not read:", result.error);
-      }
-
-      res.json(result);
-
-    } catch (err) {
-
-      console.error("SIMPLIFY ERROR:", err.message);
-
-      res.status(500).json({
-        error: friendlyAiError(err),
+    const prescription =
+      await Prescription.findOne({
+        _id: req.params.id,
+        userId: req.userId,
       });
 
+    if (!prescription) {
+      return res.status(404).json({
+        error: "Prescription not found",
+      });
     }
 
-  }
-);
+    // Already read successfully with the current pipeline? Return it instantly.
+    // Send { force: true } in the body to re-read the image.
+    const saved = prescription.extractedData;
 
-// ─────────────────────────────────────────────
-// 4. PARSE / EXTRACT PRESCRIPTION (alias for simplify)
-// ─────────────────────────────────────────────
+    if (
+      !req.body?.force &&
+      saved?.success &&
+      saved.version === PIPELINE_VERSION &&
+      saved.medicines?.length > 0
+    ) {
+      const data = saved.toObject ? saved.toObject() : saved;
 
-router.post(
-  "/parse/:id",
-  auth,
-  async (req, res) => {
+      return res.json({
+        ...data,
+        cached: true,
+      });
+    }
 
-    try {
-
-      const prescription =
-        await Prescription.findOne({
-
-          _id: req.params.id,
-
-          userId: req.userId,
-
-        });
-
-      if (!prescription) {
-
-        return res.status(404).json({
-          error: "Prescription not found",
-        });
-
-      }
-
-      // Already read successfully? Return the saved result instantly.
-      // Send { force: true } in the body to re-read the image.
-      const saved = prescription.extractedData;
-
-      if (
-        !req.body?.force &&
-        saved?.success &&
-        saved.medicines?.length > 0
-      ) {
-        const data = saved.toObject ? saved.toObject() : saved;
-
-        return res.json({
-          ...data,
-          simplified: JSON.stringify(
-            data.medicines.map((m) => ({
-              Name: m.name,
-              Dosage: m.dosage,
-              Purpose: m.purpose,
-            }))
-          ),
-          cached: true,
-        });
-      }
-
-      const result =
-        await simplifyPrescription(
-          prescription.imageUrl
-        );
-
-      const updated = await saveExtractedData(
-        prescription._id,
-        req.userId,
-        buildExtractedData(result)
+    const result =
+      await simplifyPrescription(
+        prescription.imageUrl
       );
 
-      if (!updated) {
+    const updated = await saveExtractedData(
+      prescription._id,
+      req.userId,
+      buildExtractedData(result)
+    );
 
-        return res.status(404).json({
-          error: "Prescription not found",
-        });
-
-      }
-
-      res.json(result);
-
-    } catch (err) {
-
-      console.error("PARSE ERROR:", err);
-
-      res.status(500).json({
-        error: friendlyAiError(err),
+    if (!updated) {
+      return res.status(404).json({
+        error: "Prescription not found",
       });
-
     }
 
+    if (!result.success) {
+      console.log("Prescription not read:", result.error);
+    }
+
+    res.json(result);
+
+  } catch (err) {
+
+    console.error("SIMPLIFY ERROR:", err.message);
+
+    res.status(500).json({
+      error: friendlyAiError(err),
+    });
+
   }
-);
+
+};
+
+router.post("/simplify/:id", auth, simplifyHandler);
+
+// alias kept for older clients
+router.post("/parse/:id", auth, simplifyHandler);
 
 // ─────────────────────────────────────────────
 // 5. GET STORED EXTRACTION

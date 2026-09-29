@@ -4,6 +4,7 @@ __pycache__/
 venv/
 .env
 app/data/rxnorm_cache.json
+app/data/drug_cache.json
 *.egg-info/
 node_modules/
 uploads/

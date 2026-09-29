@@ -77,14 +77,7 @@ async def extract_prescription(
     )
 
 
-    medicines = [
-        MedicineItem(
-            name=m["name"],
-            dosage=m.get("dosage", ""),
-            purpose=m.get("purpose", ""),
-        )
-        for m in result.get("medicines", [])
-    ]
+    medicines = [MedicineItem(**m) for m in result.get("medicines", [])]
 
 
     return ExtractionResponse(
