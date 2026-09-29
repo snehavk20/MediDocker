@@ -16,11 +16,16 @@ ML model in model.py is not used by either section.)
 
 from __future__ import annotations
 
+import logging
+
 from app.blood.current_report import analyze_current_report
+from app.blood.insight import build_insight
 from app.blood.reference import normalize_sex
 from app.blood.rules import run_patterns
 from app.blood.structured import build_structured, canonical_values
 from app.blood.trends import analyze_trends, parse_date
+
+logger = logging.getLogger(__name__)
 
 DISCLAIMER = (
     "MediDocker gives information, not a diagnosis. It has not been clinically validated. Pattern match "
@@ -95,7 +100,8 @@ def analyze_history(reports: list[dict], current_report_id: str | None = None,
                                        "results": results})
     if not structured_reports:
         return {"mode": "none", "reportCount": 0, "patterns": [], "trends": [], "timeline": None,
-                "notes": ["No analysed CBC reports with a date were found."], "disclaimer": DISCLAIMER}
+                "notes": ["No analysed CBC reports with a date were found."], "disclaimer": DISCLAIMER,
+                "insight": None}
 
     structured_reports.sort(key=lambda r: parse_date(r["reportDate"]))
     current = next((r for r in structured_reports if r["reportId"] == str(current_report_id)),
@@ -135,7 +141,16 @@ def analyze_history(reports: list[dict], current_report_id: str | None = None,
             used_factors.append({"label": line.split(":")[0], "value": line.split(":", 1)[-1].strip(),
                                  "source": "Information you provided", "why": f"Relevant to: {p['title']}"})
 
+    # Simple view for the Reports page: last 3 reports -> trend, pattern match, advice.
+    # Never allowed to break the detailed analysis above.
+    try:
+        insight = build_insight(upto, patient)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Health insight failed")
+        insight = {"available": False, "reason": f"Health insight unavailable: {exc}"}
+
     return {
+        "insight": insight,
         "mode": trends["mode"],
         "reportCount": trends["reportCount"],
         "currentReportId": current["reportId"],

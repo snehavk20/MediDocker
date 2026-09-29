@@ -228,6 +228,82 @@ def run_cbc_pipeline(
     errors = []
 
     # =========================================================
+    # STEP 0 — PDF REPORTS
+    # Text PDFs are read exactly (no OCR); scanned PDFs are
+    # rendered to an image and continue through OCR below.
+    # =========================================================
+
+    from app.cbc.pdf_input import is_pdf
+
+    if is_pdf(image_bytes):
+
+        try:
+            from app.cbc.pdf_input import read_pdf
+        except ImportError:
+            return CBCPipelineResult(
+                success=False,
+                parameters=[],
+                engine="pdf",
+                error=(
+                    "PDF reports need the pypdfium2 package. "
+                    "Run: pip install pypdfium2  (then restart the service)"
+                ),
+            )
+
+        try:
+            items, page_png = read_pdf(image_bytes)
+        except Exception as exc:
+            logger.exception("Could not read PDF report")
+            return CBCPipelineResult(
+                success=False,
+                parameters=[],
+                engine="pdf",
+                error=f"Could not read this PDF: {exc}",
+            )
+
+        if items:
+            from app.cbc.ocr_extract import extract_from_items
+
+            raw, pdf_text, pdf_patient = extract_from_items(None, items, None)
+            # Digital PDF text is exact (no OCR), so OCR-misread checks don't apply:
+            # these values are trusted like values the user has confirmed.
+            pdf_params = [
+                CBCParameter(**p, userVerified=True, readFrom="pdf_text")
+                for p in raw
+            ]
+            core = sum(p.name in CORE_NAMES for p in pdf_params)
+
+            if core >= MIN_OCR_PARAMS:
+                logger.info("PDF text extraction: %d values", len(pdf_params))
+                return CBCPipelineResult(
+                    success=True,
+                    parameters=pdf_params,
+                    ocrText=pdf_text,
+                    engine="pdf_text",
+                    **pdf_patient,
+                )
+
+            logger.info(
+                "PDF text gave only %d core CBC values - reading it as an image",
+                core,
+            )
+
+        if page_png is None:
+            import pypdfium2 as pdfium
+
+            pdf = pdfium.PdfDocument(image_bytes)
+            try:
+                import io
+
+                buf = io.BytesIO()
+                pdf[0].render(scale=200 / 72).to_pil().save(buf, format="PNG")
+                page_png = buf.getvalue()
+            finally:
+                pdf.close()
+
+        image_bytes = page_png
+
+    # =========================================================
     # STEP 1 — OCR
     # =========================================================
 

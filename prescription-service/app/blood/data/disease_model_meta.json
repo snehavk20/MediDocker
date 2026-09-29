@@ -1,0 +1,15 @@
+{
+  "trainedOn": "1,500 CBC records, 40 conditions, 11 groups",
+  "features": [
+    "Hb",
+    "WBC",
+    "Platelets",
+    "RBC",
+    "HCT",
+    "MCV"
+  ],
+  "protocol": "5-fold stratified cross-validation, Random Forest (300 trees)",
+  "exactAccuracy": 0.56,
+  "top3Accuracy": 0.877,
+  "groupAccuracy": 0.813
+}

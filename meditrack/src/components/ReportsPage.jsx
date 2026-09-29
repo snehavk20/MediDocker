@@ -5,6 +5,7 @@ import { palette } from "../data/constants.js";
 import { Card } from "./SharedUI.jsx";
 import BloodPredictionPanel from "./BloodPredictionPanel.jsx"; // SECTION B
 import CurrentReportSummary from "./CurrentReportSummary.jsx"; // SECTION A
+import HealthInsightCard from "./HealthInsightCard.jsx"; // simple summary (last 3 reports)
 import { Eye, Sparkles, Pencil, Trash2, Save, X } from "lucide-react";
 
 /* =========================================================
@@ -164,6 +165,8 @@ export default function ReportsPage({ darkMode }) {
   const [reports, setReports] = useState([]);
   const [selected, setSelected] = useState(null);
   const [imageUrl, setImageUrl] = useState(null);
+  const [previewType, setPreviewType] = useState(""); // "application/pdf" for PDF reports
+  const [showPreview, setShowPreview] = useState(true); // report file (collapsed after Analyze)
   const [loading, setLoading] = useState(false);
   const [analyzingId, setAnalyzingId] = useState(null);
 
@@ -172,6 +175,7 @@ export default function ReportsPage({ darkMode }) {
   const [editName, setEditName] = useState("");
   const [editDate, setEditDate] = useState("");
   const [showAllResults, setShowAllResults] = useState(false);
+  const [showFullReport, setShowFullReport] = useState(false); // full values + detailed analysis
 
   // correct values that OCR read wrongly
   const [editingValues, setEditingValues] = useState(false);
@@ -245,6 +249,7 @@ export default function ReportsPage({ darkMode }) {
       );
 
       const url = URL.createObjectURL(res.data);
+      setPreviewType(res.data?.type || "");
       setImageUrl(url);
     } catch (err) {
       console.log("IMAGE LOAD ERROR:", err);
@@ -263,6 +268,9 @@ export default function ReportsPage({ darkMode }) {
       setEditingValues(false);
 
       setSelected({ ...report, analysis: null });
+      setShowPreview(false); // keep the summary on top; file stays one click away
+      setShowFullReport(false);
+      fetchImage(report._id); // show this report's file next to its analysis
 
       const res = await axios.post(
         "http://localhost:5000/api/report/analyze",
@@ -637,6 +645,7 @@ export default function ReportsPage({ darkMode }) {
                         onClick={async () => {
                           setSelected(r);
                           setEditingValues(false);
+                          setShowPreview(true);
                           await fetchImage(r._id);
                         }}
                       >
@@ -746,11 +755,50 @@ export default function ReportsPage({ darkMode }) {
             {/* REPORT IMAGE */}
             <Card darkMode={darkMode}>
               <div style={{ padding: 20 }}>
-                <h2 style={{ color: textColor, marginBottom: 20 }}>
-                  📷 {selected.fileName || selected.name || "Medical Report"}
-                </h2>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 12,
+                    marginBottom: showPreview || !analysis ? 20 : 0,
+                  }}
+                >
+                  <h2 style={{ color: textColor, margin: 0 }}>
+                    {previewType === "application/pdf" ? "📄" : "📷"}{" "}
+                    {selected.fileName || selected.name || "Medical Report"}
+                  </h2>
+                  {analysis && (
+                    <button
+                      onClick={() => setShowPreview((v) => !v)}
+                      style={{
+                        border: `1px solid ${border}`,
+                        background: "none",
+                        color: textColor,
+                        borderRadius: 10,
+                        padding: "8px 14px",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {showPreview ? "Hide file ▲" : "Show file ▼"}
+                    </button>
+                  )}
+                </div>
 
-                {imageUrl ? (
+                {!(showPreview || !analysis) ? null : imageUrl && previewType === "application/pdf" ? (
+                  <iframe
+                    src={imageUrl}
+                    title="medical report (PDF)"
+                    style={{
+                      width: "100%",
+                      height: 650,
+                      border: "none",
+                      borderRadius: 18,
+                      background: darkMode ? "#0f172a" : "#f8fafc",
+                    }}
+                  />
+                ) : imageUrl ? (
                   <img
                     src={imageUrl}
                     alt="medical report"
@@ -780,11 +828,12 @@ export default function ReportsPage({ darkMode }) {
             {/* AI ANALYSIS */}
             {analysis && (
               <>
-                {/* SUMMARY + HEALTH SCORE */}
+                {/* SUMMARY + HEALTH SCORE (older view - hidden when the new health summary is shown) */}
+                {!analysis?.history?.insight?.available && (
                 <div
                   style={{
                     display: "grid",
-                    gridTemplateColumns: "1fr 320px",
+                    gridTemplateColumns: healthScore !== null ? "1fr 320px" : "1fr",
                     gap: 20,
                   }}
                 >
@@ -807,6 +856,12 @@ export default function ReportsPage({ darkMode }) {
                           "Not enough data was extracted from this report to generate a summary."}
                       </p>
 
+                      {extractedParameters.length === 0 && analysis.extractionError && (
+                        <p style={{ color: darkMode ? "#fde68a" : "#92400e", fontSize: 13, marginBottom: 14 }}>
+                          ⚠️ Reason: {analysis.extractionError}
+                        </p>
+                      )}
+
                       {analysis.disclaimer && (
                         <p
                           style={{
@@ -822,7 +877,8 @@ export default function ReportsPage({ darkMode }) {
                     </div>
                   </Card>
 
-                  {/* HEALTH SCORE */}
+                  {/* HEALTH SCORE (only when one was calculated) */}
+                  {healthScore !== null && (
                   <Card darkMode={darkMode}>
                     <div
                       style={{
@@ -884,8 +940,42 @@ export default function ReportsPage({ darkMode }) {
                       )}
                     </div>
                   </Card>
+                  )}
                 </div>
+                )}
 
+                {/* SIMPLE HEALTH SUMMARY - last 3 reports: trend, pattern, diet & exercise */}
+                {analysis?.history?.insight && (
+                  <HealthInsightCard
+                    insight={analysis.history.insight}
+                    darkMode={darkMode}
+                    onShowDetails={() => setShowFullReport(true)}
+                  />
+                )}
+
+                {analysis?.history?.insight?.available && (
+                  <button
+                    onClick={() => setShowFullReport((v) => !v)}
+                    style={{
+                      width: "100%",
+                      border: `1px solid ${border}`,
+                      background: darkMode ? "#1e293b" : "#fff",
+                      color: darkMode ? "#e2e8f0" : "#334155",
+                      fontWeight: 700,
+                      fontSize: 14,
+                      borderRadius: 12,
+                      padding: "12px 16px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {showFullReport
+                      ? "Hide full report ▲"
+                      : "View full report — all values & detailed analysis ▼"}
+                  </button>
+                )}
+
+                {(showFullReport || !analysis?.history?.insight?.available) && (
+                <>
                 {/* CBC PARAMETERS */}
                 <Card darkMode={darkMode}>
                   <div style={{ padding: 20 }}>
@@ -1415,7 +1505,9 @@ export default function ReportsPage({ darkMode }) {
                                   )}
                                   {parameter.userVerified && (
                                     <div style={{ marginTop: 8, fontSize: 12, color: mutedColor }}>
-                                      ✔ Checked by you
+                                      {parameter.readFrom === "pdf_text"
+                                        ? "✔ Read exactly from the PDF"
+                                        : "✔ Checked by you"}
                                     </div>
                                   )}
                                   {(parameter.notes || []).length > 0 && (
@@ -1498,18 +1590,25 @@ export default function ReportsPage({ darkMode }) {
                   </Card>
                 )}
 
+                </>
+                )}
+
                 {/* SECTION B - trends across reports + possible patterns */}
                 {analysis?.history ? (
-                  <BloodPredictionPanel
-                    history={analysis.history}
-                    reportId={selected?._id}
-                    darkMode={darkMode}
-                    onHistory={(h) =>
-                      setSelected((cur) =>
-                        cur ? { ...cur, analysis: { ...cur.analysis, history: h } } : cur
-                      )
-                    }
-                  />
+                  <>
+                    {(showFullReport || !analysis.history.insight?.available) && (
+                      <BloodPredictionPanel
+                        history={analysis.history}
+                        reportId={selected?._id}
+                        darkMode={darkMode}
+                        onHistory={(h) =>
+                          setSelected((cur) =>
+                            cur ? { ...cur, analysis: { ...cur.analysis, history: h } } : cur
+                          )
+                        }
+                      />
+                    )}
+                  </>
                 ) : (
                   extractedParameters.length > 0 && (
                     <Card darkMode={darkMode}>
@@ -1520,7 +1619,6 @@ export default function ReportsPage({ darkMode }) {
                       </div>
                     </Card>
                   )
-                )}
                 )}
               </>
             )}

@@ -1,0 +1,569 @@
+{
+  "_about": "General lifestyle guidance shown with each pattern group. Educational only - not a treatment plan. Please have a doctor or dietitian review this text before real-world use. 'quick' holds the short version shown on the main card; the full lists are shown under 'More tips'.",
+  "groups": {
+    "iron_type": {
+      "urgency": "routine",
+      "explain": "Your red cells look smaller and carry less hemoglobin than normal. This is most often linked to low iron - from diet, heavy periods or slow blood loss - but an inherited trait (thalassemia) can look similar.",
+      "doctor": "General physician",
+      "tests": [
+        "Serum ferritin & iron studies",
+        "Peripheral blood smear",
+        "Stool test for hidden blood (if advised)",
+        "Hb electrophoresis (to rule out thalassemia)"
+      ],
+      "diet": {
+        "eat": [
+          "Iron-rich foods: spinach, beans, lentils (dal), chickpeas, jaggery, dates",
+          "Eggs, fish, chicken or lean red meat (if you eat non-veg)",
+          "Vitamin C with meals: lemon, orange, amla, guava - helps iron absorption",
+          "Fortified cereals, pumpkin & sesame seeds"
+        ],
+        "limit": [
+          "Tea or coffee within 1 hour of meals (blocks iron)",
+          "Calcium supplements at the same time as iron-rich meals",
+          "Junk food that replaces proper meals"
+        ]
+      },
+      "exercise": [
+        "Light to moderate activity: 20-30 min walking or yoga most days",
+        "Build up slowly - stop if you feel dizzy or breathless",
+        "Avoid intense workouts until your hemoglobin improves"
+      ],
+      "redFlags": [
+        "Breathlessness at rest or chest pain",
+        "Fainting or severe dizziness",
+        "Black or bloody stools, or very heavy periods"
+      ],
+      "quick": {
+        "summary": "Low iron is the most common cause.",
+        "doctor": "General physician",
+        "tests": [
+          "Ferritin",
+          "Iron studies"
+        ],
+        "eat": [
+          "Spinach, dal, chickpeas",
+          "Dates, jaggery, eggs",
+          "Lemon or amla with meals"
+        ],
+        "avoid": [
+          "Tea/coffee with meals"
+        ],
+        "move": [
+          "Walk 20–30 min daily",
+          "Skip heavy workouts for now"
+        ]
+      }
+    },
+    "b12_folate_type": {
+      "urgency": "routine",
+      "explain": "Your red cells look larger than normal. This is commonly linked to low vitamin B12 or folate, and sometimes to thyroid or liver problems or certain medicines (like metformin).",
+      "doctor": "General physician",
+      "tests": [
+        "Vitamin B12 level",
+        "Folate (folic acid) level",
+        "Thyroid test (TSH)",
+        "Liver function test"
+      ],
+      "diet": {
+        "eat": [
+          "B12: milk, curd, paneer, eggs, fish, chicken",
+          "Folate: green leafy vegetables, beans, lentils, peas, oranges",
+          "B12-fortified foods if you are vegetarian or vegan",
+          "Whole grains and sprouts"
+        ],
+        "limit": [
+          "Alcohol - it lowers folate and harms the liver",
+          "Overcooking vegetables (destroys folate)"
+        ]
+      },
+      "exercise": [
+        "Regular walking, cycling or yoga, 30 min a day",
+        "Balance exercises if you feel tingling or numbness in feet",
+        "Rest when tired - energy usually improves with treatment"
+      ],
+      "redFlags": [
+        "Numbness, tingling or trouble walking",
+        "Confusion or memory problems",
+        "Severe tiredness or breathlessness"
+      ],
+      "quick": {
+        "summary": "Often low vitamin B12 or folate.",
+        "doctor": "General physician",
+        "tests": [
+          "Vitamin B12",
+          "Folate",
+          "Thyroid (TSH)"
+        ],
+        "eat": [
+          "Milk, curd, paneer",
+          "Eggs or fish",
+          "Leafy greens, beans"
+        ],
+        "avoid": [
+          "Alcohol"
+        ],
+        "move": [
+          "Walk or yoga 30 min",
+          "Rest when tired"
+        ]
+      }
+    },
+    "red_cell_breakdown": {
+      "urgency": "soon",
+      "explain": "Your red cells are low while their size is normal. This can happen with recent blood loss or when red cells break down faster than usual (some inherited conditions, infections or medicines).",
+      "doctor": "General physician, then a hematologist if needed",
+      "tests": [
+        "Reticulocyte count",
+        "Peripheral blood smear",
+        "Bilirubin and LDH",
+        "G6PD test (if advised)"
+      ],
+      "diet": {
+        "eat": [
+          "Balanced meals with protein: dal, eggs, paneer, fish, chicken",
+          "Folate-rich foods: green leafy vegetables, beans, citrus fruits",
+          "Plenty of water through the day"
+        ],
+        "limit": [
+          "Fava beans (broad beans) if G6PD deficiency is suspected",
+          "Self-medication - some painkillers and antibiotics can trigger red-cell breakdown",
+          "Alcohol"
+        ]
+      },
+      "exercise": [
+        "Gentle activity only (short walks, stretching) until reviewed by a doctor",
+        "Stay well hydrated, avoid overheating",
+        "Stop immediately if you feel faint or your heart races"
+      ],
+      "redFlags": [
+        "Yellow eyes or skin, or dark (cola-coloured) urine",
+        "Heavy bleeding or fainting",
+        "Severe tiredness or breathlessness"
+      ],
+      "quick": {
+        "summary": "Red cells are being lost or broken down.",
+        "doctor": "General physician",
+        "tests": [
+          "Reticulocyte count",
+          "Blood smear"
+        ],
+        "eat": [
+          "Protein at every meal",
+          "Leafy greens",
+          "Plenty of water"
+        ],
+        "avoid": [
+          "Self-medication"
+        ],
+        "move": [
+          "Gentle walks only"
+        ]
+      }
+    },
+    "chronic_illness": {
+      "urgency": "routine",
+      "explain": "Your results show a mild anemia together with small changes in other counts. This pattern is often seen with long-term conditions such as kidney disease, arthritis or long infections.",
+      "doctor": "General physician (may refer to a nephrologist or rheumatologist)",
+      "tests": [
+        "Kidney function (creatinine, eGFR)",
+        "CRP / ESR (inflammation)",
+        "Ferritin and iron studies",
+        "Tests for any condition you already have"
+      ],
+      "diet": {
+        "eat": [
+          "Balanced plate: vegetables, whole grains, lentils, some protein at every meal",
+          "Anti-inflammatory foods: fruits, nuts, seeds, turmeric, fish",
+          "Enough water (unless your doctor has restricted fluids)"
+        ],
+        "limit": [
+          "Excess salt and processed or packaged foods",
+          "Sugary drinks and fried food",
+          "Painkillers without advice (they can affect the kidneys)"
+        ]
+      },
+      "exercise": [
+        "Regular low-impact exercise: walking, swimming, cycling, yoga",
+        "Aim for 150 minutes a week, split into short sessions",
+        "Gentle stretching for stiff joints"
+      ],
+      "redFlags": [
+        "Swelling of feet or face, or passing much less urine",
+        "Unexplained weight loss or night sweats",
+        "Persistent fever"
+      ],
+      "quick": {
+        "summary": "Often linked to a long-term condition.",
+        "doctor": "General physician",
+        "tests": [
+          "Kidney function",
+          "CRP / ESR"
+        ],
+        "eat": [
+          "Balanced plate",
+          "Fruits, nuts, fish"
+        ],
+        "avoid": [
+          "Excess salt",
+          "Painkillers without advice"
+        ],
+        "move": [
+          "Low-impact 30 min, 5 days/week"
+        ]
+      }
+    },
+    "infection": {
+      "urgency": "soon",
+      "explain": "Your white blood cells are raised. This usually means your body is fighting an infection or inflammation. It is often temporary and settles once the cause is treated.",
+      "doctor": "General physician",
+      "tests": [
+        "Repeat CBC with differential after recovery",
+        "CRP (inflammation marker)",
+        "Urine test or chest X-ray if you have symptoms",
+        "Blood culture (if fever is high)"
+      ],
+      "diet": {
+        "eat": [
+          "Plenty of fluids: water, soups, coconut water, ORS",
+          "Easy-to-digest protein: dal, eggs, curd, khichdi",
+          "Fruits and vegetables rich in vitamin C and zinc",
+          "Warm, freshly cooked meals"
+        ],
+        "limit": [
+          "Outside or street food while unwell",
+          "Alcohol and smoking",
+          "Sugary drinks"
+        ]
+      },
+      "exercise": [
+        "Rest while you have fever",
+        "Return to light walking once fever-free for 24-48 hours",
+        "Build back to normal activity over about a week"
+      ],
+      "redFlags": [
+        "High fever that does not come down, or shivering",
+        "Fast breathing, confusion or very low blood pressure",
+        "Fever lasting more than 3 days"
+      ],
+      "quick": {
+        "summary": "Your body may be fighting an infection.",
+        "doctor": "General physician",
+        "tests": [
+          "Repeat CBC",
+          "CRP"
+        ],
+        "eat": [
+          "Fluids, soups, ORS",
+          "Dal, eggs, curd"
+        ],
+        "avoid": [
+          "Street food",
+          "Alcohol"
+        ],
+        "move": [
+          "Rest while you have fever",
+          "Light walks after recovery"
+        ]
+      }
+    },
+    "low_wbc": {
+      "urgency": "soon",
+      "explain": "Your white blood cells are lower than normal, which can make it harder to fight infections. Common causes are recent viral infections and some medicines; it often recovers on its own.",
+      "doctor": "General physician",
+      "tests": [
+        "Repeat CBC with differential in 2-4 weeks",
+        "Peripheral blood smear",
+        "Vitamin B12 and folate",
+        "Review of any medicines you take"
+      ],
+      "diet": {
+        "eat": [
+          "Protein at every meal: dal, eggs, paneer, fish, chicken",
+          "Fruits and vegetables for vitamins A, C and zinc",
+          "Well-cooked, freshly prepared food"
+        ],
+        "limit": [
+          "Raw or undercooked meat, eggs and unwashed salads",
+          "Street food and unboiled water",
+          "Alcohol"
+        ]
+      },
+      "exercise": [
+        "Light to moderate exercise is fine: walking, yoga",
+        "Avoid crowded gyms and pools while counts are low",
+        "Wash hands well and rest enough"
+      ],
+      "redFlags": [
+        "Any fever above 38 C (100.4 F)",
+        "Mouth ulcers or sore throat that won't heal",
+        "Frequent infections"
+      ],
+      "quick": {
+        "summary": "Lower defence against infections.",
+        "doctor": "General physician",
+        "tests": [
+          "Repeat CBC in 2–4 weeks"
+        ],
+        "eat": [
+          "Protein at every meal",
+          "Freshly cooked food"
+        ],
+        "avoid": [
+          "Raw or undercooked food"
+        ],
+        "move": [
+          "Light walks or yoga",
+          "Avoid crowded gyms"
+        ]
+      }
+    },
+    "low_platelets": {
+      "urgency": "soon",
+      "explain": "Your platelets are low. Platelets help blood clot, so very low levels raise the risk of bleeding. Common causes include dengue, malaria, other viral infections and some medicines.",
+      "doctor": "General physician (urgently if you have fever or bleeding)",
+      "tests": [
+        "Repeat platelet count",
+        "Dengue NS1 / IgM test (if you have fever)",
+        "Malaria test (if you have fever)",
+        "Peripheral blood smear"
+      ],
+      "diet": {
+        "eat": [
+          "Plenty of fluids: water, coconut water, ORS, soups",
+          "Fruits: papaya, pomegranate, kiwi, oranges",
+          "Leafy greens and protein-rich foods",
+          "Soft, easy-to-digest meals"
+        ],
+        "limit": [
+          "Aspirin and painkillers like ibuprofen - they increase bleeding (paracetamol only if advised)",
+          "Alcohol",
+          "Hard or sharp foods that can cut the gums"
+        ]
+      },
+      "exercise": [
+        "Rest if you have fever",
+        "Only gentle walking until platelets recover",
+        "Avoid contact sports, heavy lifting and anything with a risk of falls"
+      ],
+      "redFlags": [
+        "Bleeding gums, nosebleeds, or blood in urine or stool",
+        "Many new bruises or red spots on the skin",
+        "Severe stomach pain or vomiting (with fever)"
+      ],
+      "quick": {
+        "summary": "Higher risk of bleeding and bruising.",
+        "doctor": "General physician — soon",
+        "tests": [
+          "Platelet count",
+          "Dengue / malaria test"
+        ],
+        "eat": [
+          "Fluids, coconut water",
+          "Papaya, pomegranate"
+        ],
+        "avoid": [
+          "Aspirin, ibuprofen",
+          "Alcohol"
+        ],
+        "move": [
+          "Rest, gentle walks only",
+          "No contact sports"
+        ]
+      }
+    },
+    "marrow_low": {
+      "urgency": "urgent",
+      "explain": "Your red cells, white cells and platelets are all low together. This needs a doctor's review soon, because it can mean the bone marrow is not making enough blood cells.",
+      "doctor": "Hematologist (blood specialist) - please book soon",
+      "tests": [
+        "Repeat CBC with peripheral smear",
+        "Reticulocyte count",
+        "Vitamin B12 and folate",
+        "Further tests as advised by the specialist"
+      ],
+      "diet": {
+        "eat": [
+          "Well-cooked, freshly prepared balanced meals",
+          "Protein and fruits (washed and peeled)",
+          "Safe, boiled or filtered water"
+        ],
+        "limit": [
+          "Raw or undercooked food and street food",
+          "Alcohol",
+          "Any supplements or herbal remedies without advice"
+        ]
+      },
+      "exercise": [
+        "No exercise plan is suggested - please see a doctor first",
+        "Rest and avoid injury or crowded places until reviewed"
+      ],
+      "redFlags": [
+        "Any fever",
+        "Any bleeding or unusual bruising",
+        "Severe tiredness or breathlessness"
+      ],
+      "quick": {
+        "summary": "All counts are low — needs a specialist soon.",
+        "doctor": "Hematologist — book soon",
+        "tests": [
+          "Specialist review"
+        ],
+        "eat": [
+          "Freshly cooked meals",
+          "Safe drinking water"
+        ],
+        "avoid": [
+          "Raw food",
+          "Supplements without advice"
+        ],
+        "move": []
+      }
+    },
+    "high_counts": {
+      "urgency": "soon",
+      "explain": "Some of your blood counts (red cells and/or platelets) are higher than normal. This can happen with dehydration, smoking, lung problems or inflammation, and less often with a bone-marrow condition.",
+      "doctor": "General physician, then a hematologist if it persists",
+      "tests": [
+        "Repeat CBC after good hydration",
+        "Ferritin and CRP",
+        "Oxygen level check",
+        "JAK2 test (only if advised by a specialist)"
+      ],
+      "diet": {
+        "eat": [
+          "Drink plenty of water through the day",
+          "Fruits, vegetables, whole grains",
+          "Heart-healthy fats: nuts, seeds, fish"
+        ],
+        "limit": [
+          "Smoking and tobacco (raises red cells)",
+          "Alcohol",
+          "Very salty and fried food"
+        ]
+      },
+      "exercise": [
+        "Regular moderate exercise: brisk walking, cycling, swimming",
+        "Stay hydrated before, during and after exercise",
+        "Avoid long periods of sitting - get up and move every hour"
+      ],
+      "redFlags": [
+        "Severe headache, blurred vision or dizziness",
+        "Pain or swelling in one leg",
+        "Chest pain or sudden breathlessness"
+      ],
+      "quick": {
+        "summary": "Blood counts are higher than normal.",
+        "doctor": "General physician",
+        "tests": [
+          "Repeat CBC",
+          "Ferritin, CRP"
+        ],
+        "eat": [
+          "Plenty of water",
+          "Fruits, whole grains"
+        ],
+        "avoid": [
+          "Smoking",
+          "Alcohol"
+        ],
+        "move": [
+          "Brisk walk 30 min",
+          "Get up every hour"
+        ]
+      }
+    },
+    "blood_cancer": {
+      "urgency": "urgent",
+      "explain": "Your white blood cells are very high together with other changes. A pattern like this needs prompt review by a specialist. Many causes are treatable, and only proper tests can tell what it is.",
+      "doctor": "Hematologist (blood specialist) - please book soon",
+      "tests": [
+        "Peripheral blood smear",
+        "Repeat CBC with differential",
+        "Further tests as advised by the specialist"
+      ],
+      "diet": {
+        "eat": [
+          "Well-cooked, balanced meals with enough protein",
+          "Plenty of fluids",
+          "Washed and peeled fruits"
+        ],
+        "limit": [
+          "Raw or undercooked food",
+          "Alcohol and smoking",
+          "Supplements or herbal remedies without advice"
+        ]
+      },
+      "exercise": [
+        "No exercise plan is suggested - please see a doctor first"
+      ],
+      "redFlags": [
+        "Fever, night sweats or weight loss",
+        "Any bleeding or unusual bruising",
+        "Swollen glands, bone pain or severe tiredness"
+      ],
+      "quick": {
+        "summary": "This pattern needs a specialist check soon.",
+        "doctor": "Hematologist — book soon",
+        "tests": [
+          "Blood smear",
+          "Specialist review"
+        ],
+        "eat": [
+          "Balanced cooked meals",
+          "Plenty of fluids"
+        ],
+        "avoid": [
+          "Raw food",
+          "Smoking"
+        ],
+        "move": []
+      }
+    },
+    "normal": {
+      "urgency": "routine",
+      "explain": "Your key blood values are close to a healthy profile. Keep up your current habits and repeat a routine check-up as advised.",
+      "doctor": "No specific visit needed - routine yearly check-up",
+      "tests": [
+        "Routine CBC once a year (or as advised)"
+      ],
+      "diet": {
+        "eat": [
+          "A balanced plate: half vegetables and fruit, a quarter whole grains, a quarter protein",
+          "Iron and B12 sources a few times a week",
+          "7-8 glasses of water a day"
+        ],
+        "limit": [
+          "Sugary drinks and packaged snacks",
+          "Excess salt",
+          "Alcohol and smoking"
+        ]
+      },
+      "exercise": [
+        "At least 150 minutes of moderate activity a week (brisk walk, cycling, sport)",
+        "Strength exercises 2 days a week",
+        "Stretching or yoga for flexibility"
+      ],
+      "redFlags": [],
+      "quick": {
+        "summary": "Keep up your healthy habits.",
+        "doctor": "Routine yearly check-up",
+        "tests": [
+          "Yearly CBC"
+        ],
+        "eat": [
+          "Balanced plate",
+          "7–8 glasses of water"
+        ],
+        "avoid": [
+          "Sugary drinks",
+          "Excess salt"
+        ],
+        "move": [
+          "150 min activity a week",
+          "Strength training 2×/week"
+        ]
+      }
+    }
+  }
+}

@@ -255,6 +255,7 @@ def _build_one(p: dict, sex: str | None, age: float | None) -> dict | None:
         "suggestedValue": _num(p.get("alternateReading")) if "ocr_disagreement" in flags else None,
         "alternateReading": p.get("alternateReading") if "ocr_disagreement" in flags else None,
         "userVerified": verified,
+        "readFrom": p.get("readFrom"),
         "notes": notes_low + notes_init,
     }
 
