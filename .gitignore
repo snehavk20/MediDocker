@@ -148,3 +148,5 @@ node_modules/
 uploads/
 uploads1/
 *.enc
+# CBC training data (downloaded, large)
+prescription-service/ml/data/

@@ -153,7 +153,7 @@ def test_units_are_compared_on_the_same_scale():
 def test_iron_deficiency_type_pattern_over_time():
     b = analyze_history(IRON, None, {**FEMALE, "symptoms": ["tiredness"]})
     p = pattern(b, "iron_deficiency_type")
-    assert p and p["strength"] == "Strong" and p["title"] == "Possible iron-deficiency-type anemia pattern"
+    assert p and p["strength"] == "Strong" and p["medicalTitle"] == "Possible iron-deficiency-type anemia pattern"
     joined = " ".join(p["why"])
     for s in ("13.2 → 12.6 → 11.8 → 10.9", "86 → 84 → 81 → 78", "29 → 28 → 27 → 25"):
         assert s in joined, s
@@ -169,13 +169,13 @@ def test_developing_pattern_while_hb_still_in_range():
     reps = [iron_report("d1", "2026-01-10", 14.6, 90, 31), iron_report("d2", "2026-04-12", 13.9, 86, 29.5),
             iron_report("d3", "2026-07-15", 13.2, 82, 28), iron_report("d4", "2026-09-18", 12.6, 79, 26.5)]
     p = pattern(analyze_history(reps, None, FEMALE), "iron_deficiency_type")
-    assert p and "developing" in p["title"].lower()
+    assert p and "developing" in p["medicalTitle"].lower() and "starting" in p["title"]
 
 
 def test_eosinophil_percentage_vs_absolute():
     b = analyze_history(EOS, None, {"sex": "male", "age": 28, "allergies": ["dust mite"]})
     p = pattern(b, "eosinophil")
-    assert p["title"] == "Persistent elevation in eosinophil percentage"
+    assert p["medicalTitle"] == "Persistent elevation in eosinophil percentage"
     assert p["strength"] in ("Weak", "Moderate")
     assert any("absolute eosinophil count is within" in c for c in p["contradicting"])
     assert any("dust mite" in c for c in p["patientContext"])
@@ -185,7 +185,7 @@ def test_eosinophil_percentage_vs_absolute():
     hi = [eos_report("h1", "2026-02-01", 9.5, 0.62, 6.5), eos_report("h2", "2026-05-01", 10.1, 0.71, 7.0),
           eos_report("h3", "2026-08-20", 11.0, 0.80, 7.3)]
     p2 = pattern(analyze_history(hi, None, {"sex": "male"}), "eosinophil")
-    assert p2["title"] == "Persistently raised eosinophil count" and p2["score"] > p["score"]
+    assert p2["medicalTitle"] == "Persistently raised eosinophil count" and p2["score"] > p["score"]
 
 
 def test_persistent_platelets_need_repeat_reports():

@@ -10,8 +10,9 @@ SECTION B  analyze_history()         "What do my current + previous reports sugg
                -> rules.run_patterns             (deterministic multi-parameter patterns)
                -> plain-language text built from the detected evidence
 
-No model or LLM decides a value's status, a trend, or a pattern. (The experimental
-ML model in model.py is not used by either section.)
+No model or LLM decides a value's status, a trend, or a pattern. Trend statistics come from
+setpoint.py (published biological variation); the optional screening models in risk_models.py
+are trained on real lab-confirmed data (ml/) and only shown once they pass their tests.
 """
 
 from __future__ import annotations
@@ -141,10 +142,10 @@ def analyze_history(reports: list[dict], current_report_id: str | None = None,
             used_factors.append({"label": line.split(":")[0], "value": line.split(":", 1)[-1].strip(),
                                  "source": "Information you provided", "why": f"Relevant to: {p['title']}"})
 
-    # Simple view for the Reports page: last 3 reports -> trend, pattern match, advice.
+    # One-screen summary for the Reports page (all reports, trends, patterns, screening models).
     # Never allowed to break the detailed analysis above.
     try:
-        insight = build_insight(upto, patient)
+        insight = build_insight(upto, patient, trends, pat["patterns"])
     except Exception as exc:  # noqa: BLE001
         logger.exception("Health insight failed")
         insight = {"available": False, "reason": f"Health insight unavailable: {exc}"}

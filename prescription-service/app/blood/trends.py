@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
+from app.blood.setpoint import is_real_change, personal_normal, project, rcv_pct
 from app.blood.structured import DISPLAY_NAMES
 from app.blood.units import pretty_unit
 
@@ -65,8 +66,12 @@ def duration_text(days: int) -> str:
     return f"about {round(days / 365, 1):g} years"
 
 
-def _significant(delta: float, lo, hi, base: float) -> bool:
-    """Is a change clinically noticeable? 15% of the reference width, or 5% of the value."""
+def _significant(delta: float, lo, hi, base: float, key: str | None = None) -> bool:
+    """Is a change real? Uses the published Reference Change Value (setpoint.py) when the
+    parameter has known biological variation; otherwise 15% of the range width / 5% of the value."""
+    r = rcv_pct(key) if key else None
+    if r is not None and base:
+        return abs(delta) >= r / 100 * abs(base)
     if lo is not None and hi is not None and hi > lo:
         return abs(delta) >= 0.15 * (hi - lo)
     return abs(delta) >= 0.05 * max(abs(base), 1e-9)
@@ -169,7 +174,7 @@ def analyze_parameter(key: str, pts: list[dict]) -> dict:
     series_txt = " → ".join(_fmt(p["displayValue"]) for p in pts)
 
     if len(pts) == 2:
-        sig = _significant(delta, lo, hi, pts[0]["value"])
+        sig = _significant(delta, lo, hi, pts[0]["value"], key)
         out["direction"] = ("increasing" if delta > 0 else "decreasing") if sig else "stable"
         if sig:
             types.append("gradual_increase" if delta > 0 else "gradual_decrease")
@@ -178,16 +183,16 @@ def analyze_parameter(key: str, pts: list[dict]) -> dict:
     else:
         slope = _slope_per_day(pts)
         fitted_change = slope * days if days else delta
-        sig = _significant(fitted_change, lo, hi, pts[0]["value"]) and _significant(delta, lo, hi, pts[0]["value"])
+        sig = _significant(fitted_change, lo, hi, pts[0]["value"], key) and _significant(delta, lo, hi, pts[0]["value"], key)
         steps = [b["value"] - a["value"] for a, b in zip(pts, pts[1:])]
-        sig_steps = [s for s in steps if _significant(s, lo, hi, pts[0]["value"])]
+        sig_steps = [s for s in steps if _significant(s, lo, hi, pts[0]["value"], key)]
         same_dir = sum(1 for s in steps if s * fitted_change > 0) / len(steps) if fitted_change else 0
         sign_changes = sum(1 for a, b in zip(sig_steps, sig_steps[1:]) if a * b < 0)
         last = steps[-1]
         earlier = [abs(s) for s in steps[:-1]] or [0]
         width = (hi - lo) if (lo is not None and hi is not None and hi > lo) else abs(pts[0]["value"]) or 1
         sudden = abs(last) >= 0.5 * width and abs(last) >= 2 * max(earlier)
-        earlier_quiet = not any(_significant(s, lo, hi, pts[0]["value"]) for s in steps[:-1])
+        earlier_quiet = not any(_significant(s, lo, hi, pts[0]["value"], key) for s in steps[:-1])
         if sign_changes >= 2 or (sign_changes >= 1 and abs(delta) < 0.5 * max(abs(x) for x in sig_steps)):
             # goes up and down more than it moves overall
             out["direction"] = "fluctuating"
@@ -216,6 +221,15 @@ def analyze_parameter(key: str, pts: list[dict]) -> dict:
             types.append("stable_abnormal")
     out["types"] = types
     out["seriesText"] = series_txt
+    # trend statistics (setpoint.py): real change, personal normal, projection
+    out["realChange"] = bool(is_real_change(key, pts[0]["value"], latest["value"])) \
+        if is_real_change(key, pts[0]["value"], latest["value"]) is not None else "stable" not in types
+    out["lastStepReal"] = bool(is_real_change(key, pts[-2]["value"], latest["value"]))
+    pn = personal_normal(key, [p["value"] for p in pts[:-1]])
+    if pn:
+        pn["latestOutside"] = not (pn["low"] <= latest["value"] <= pn["high"])
+    out["personalNormal"] = pn
+    out["projection"] = project(pts, lo, hi, out["direction"], key) if len(pts) >= 3 else None
 
     # one-sentence interpretation
     unit = pretty_unit(pts[-1]["displayUnit"])

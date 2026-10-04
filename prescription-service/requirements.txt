@@ -26,10 +26,11 @@ httpx==0.28.1
 # SciSpacy model (install separately):
 # pip install https://s3-us-west-2.amazonaws.com/ai2-s2-scispacy/releases/v0.5.4/en_ner_bc5cdr_md-0.5.4.tar.gz
 
-# Blood disease prediction (ML)
+# CBC screening models (ml/ trains them, app/blood/risk_models.py loads them)
 scikit-learn>=1.4
 pandas>=2.0
 joblib>=1.3
+lightgbm>=4.0
 
 # CBC reports uploaded as PDF (text + page rendering)
 pypdfium2>=4.30

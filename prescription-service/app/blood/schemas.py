@@ -22,25 +22,6 @@ class BloodPredictRequest(BaseModel):
     gender: str | None = None
 
 
-class BloodCondition(BaseModel):
-    id: str
-    name: str
-    medicalName: str = ""
-    category: str
-    confidence: int                     # pattern confidence 0-100, NOT diagnostic accuracy
-    patternConfidence: int | None = None
-    confidenceLabel: str = ""
-    likelihood: str = ""
-    severity: str
-    evidence: list[str] = Field(default_factory=list)
-    description: str = ""
-    specialist: str = ""
-    advice: str = ""
-    limitations: list[str] = Field(default_factory=list)
-    source: str = "rules"
-    mlProbability: int | None = None
-
-
 class BloodAlert(BaseModel):
     level: str
     message: str
@@ -51,9 +32,7 @@ class BloodPredictResponse(BaseModel):
     results: list[dict[str, Any]] = Field(default_factory=list)   # structured CBC results
     currentReport: dict[str, Any] | None = None                   # SECTION A (this report only)
     values: dict[str, float] = Field(default_factory=dict)
-    conditions: list[BloodCondition] = Field(default_factory=list)
     alerts: list[BloodAlert] = Field(default_factory=list)
-    mlPrediction: dict[str, Any] | None = None
     missingParameters: list[str] = Field(default_factory=list)
     excludedParameters: list[str] = Field(default_factory=list)
     sexUsed: str | None = None

@@ -1,221 +1,49 @@
-"""Simple health insight for the Reports page.
+"""Health summary for the Reports page - ONE simple screen built from all of a user's reports.
 
-Takes the patient's last 3 CBC reports (the selected one + up to 2 earlier ones) and
-produces one easy-to-read summary:
+    status        one line: good / watch / see_doctor
+    alerts        dangerous values (fixed medical cut-offs) - always first
+    outOfRange    single report only: values outside the lab range
+    changing      up to 3 values that are REALLY changing (setpoint.py: change > lab noise),
+                  with personal normal, meaning, "if it keeps going" and a cautious projection
+    pointsTo      up to 2 patterns: medical rules (rules.py) + validated screening models
+                  (risk_models.py, trained on real lab-confirmed data). Never a disease guess.
+    todo          checklist: confirm test, doctor, 2 food tips, when to repeat the CBC
+    warningSigns  when to get help sooner
+    steady        reassurance - values that are stable and in range
+    footer        what this is based on + disclaimer
 
-    1. glance    - what is out of range in the latest report
-    2. trend     - how the 6 key values moved across the last 3 reports
-    3. match     - which disease GROUP the latest values look closest to
-                   (Random Forest trained on data/cbc_disease_dataset.csv)
-    4. heading   - if the trend continues one more step, what the values would resemble
-    5. advice    - hints, doctor, tests, diet and exercise for the matched group
-
-Why groups and not one disease name?
-    The dataset has 40 diseases but only 6 CBC values per record. Six values cannot tell
-    apart e.g. B12 vs folate deficiency, so exact-disease accuracy is low (~56%) while the
-    group is right ~81% of the time and the true disease is in the top 3 ~88% of the time
-    (5-fold cross-validation, see data/disease_model_meta.json). We therefore show the
-    group first and the 3 closest conditions second, and never call it a diagnosis.
-
-Only validated values are used (suspect OCR readings are excluded upstream).
-
-Re-check model accuracy:   python -m app.blood.insight --evaluate
+Every sentence comes from data/explanations.json or data/advice.json (doctor-reviewable text);
+nothing is invented at run time.
 """
 
 from __future__ import annotations
 
-import csv
 import json
-import logging
-import threading
 from functools import lru_cache
 from pathlib import Path
 
-from app.blood.trends import analyze_trends, parse_date
+from app.blood import risk_models
+from app.blood.setpoint import month_text
+from app.blood.trends import duration_text, parse_date
 from app.blood.units import pretty_unit
 
-logger = logging.getLogger(__name__)
+DATA = Path(__file__).resolve().parent / "data"
+MAX_CHANGING, MAX_POINTS_TO = 3, 2
+# order of importance when choosing which values to show
+IMPORTANT = ["HGB", "PLT", "WBC", "NEUT_abs", "MCV", "RDW", "LYM_abs", "MCH", "MCHC", "RBC", "HCT", "EOS_abs"]
+REDUNDANT_WITH_HGB = {"HCT", "RBC"}          # move together with hemoglobin - don't show 3 cards for one change
+CERTAINTY = {"Strong": "Clear pattern", "Moderate": "Early sign"}
+DISCLAIMER = "This shows patterns in your results, not a diagnosis. Please discuss them with your doctor."
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
-DATASET_PATH = DATA_DIR / "cbc_disease_dataset.csv"
-GROUPS_PATH = DATA_DIR / "disease_groups.json"
-ADVICE_PATH = DATA_DIR / "advice.json"
-META_PATH = DATA_DIR / "disease_model_meta.json"
-
-WINDOW = 3                     # number of reports used for the trend
-MAX_PROJECTION_DAYS = 180      # never project further than ~6 months ahead
-
-# (canonical key used by structured.py, dataset column, plain name)
-FEATURES = [
-    ("HGB", "Hb", "Hemoglobin"),
-    ("WBC", "WBC", "White blood cells"),
-    ("PLT", "Platelets", "Platelets"),
-    ("RBC", "RBC", "Red blood cells"),
-    ("HCT", "HCT", "Hematocrit"),
-    ("MCV", "MCV", "Red cell size (MCV)"),
-]
-KEYS = [k for k, _, _ in FEATURES]
-SHORT = {"HGB": "Hemoglobin", "WBC": "WBC", "PLT": "Platelets", "RBC": "RBC", "HCT": "Hematocrit", "MCV": "MCV"}
-COLUMNS = [c for _, c, _ in FEATURES]
-PLAIN = {k: p for k, _, p in FEATURES}
-MIN_FEATURES = 4               # need at least 4 of the 6 values to match a pattern
-
-# Plain-language reason for each abnormal key value
-REASON = {
-    ("HGB", "LOW"): "Hemoglobin is low", ("HGB", "HIGH"): "Hemoglobin is high",
-    ("WBC", "LOW"): "White blood cells are low", ("WBC", "HIGH"): "White blood cells are high",
-    ("PLT", "LOW"): "Platelets are low", ("PLT", "HIGH"): "Platelets are high",
-    ("RBC", "LOW"): "Red blood cell count is low", ("RBC", "HIGH"): "Red blood cell count is high",
-    ("HCT", "LOW"): "Hematocrit is low", ("HCT", "HIGH"): "Hematocrit is high",
-    ("MCV", "LOW"): "Red cells are smaller than normal", ("MCV", "HIGH"): "Red cells are larger than normal",
-}
-
-DISCLAIMER = ("This is a pattern match to help you understand your results - it is not a diagnosis. "
-              "Diet and exercise tips are general guidance. Please talk to a doctor about your report.")
-
-_model_lock = threading.Lock()
-_model_cache: dict = {}
-
-
-# ─── resources ────────────────────────────────────────────────────────────
 
 @lru_cache
-def _groups() -> dict:
-    data = json.loads(GROUPS_PATH.read_text(encoding="utf-8"))["groups"]
-    disease_to_group = {d: gid for gid, g in data.items() for d in g["diseases"]}
-    return {"groups": data, "disease_to_group": disease_to_group}
+def _text() -> dict:
+    return json.loads((DATA / "explanations.json").read_text(encoding="utf-8"))
 
 
 @lru_cache
 def _advice() -> dict:
-    return json.loads(ADVICE_PATH.read_text(encoding="utf-8"))["groups"]
-
-
-@lru_cache
-def _meta() -> dict:
-    try:
-        return json.loads(META_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
-
-def _load_dataset():
-    """-> (X: float array [n, 6], y: disease-name array). Uses only numpy + csv (no pandas)."""
-    import numpy as np
-
-    with open(DATASET_PATH, encoding="utf-8-sig", newline="") as f:
-        rows = [{(k or "").strip(): (v or "").strip() for k, v in r.items()} for r in csv.DictReader(f)]
-    X, y = [], []
-    for r in rows:
-        try:
-            X.append([float(r[c]) for c in COLUMNS])
-            y.append(r["Disease"])
-        except (KeyError, ValueError):
-            continue  # skip malformed rows
-    return np.array(X, dtype=float), np.array(y)
-
-
-def get_model():
-    """Train once per process (1,500 rows - takes about a second) and cache."""
-    if "clf" in _model_cache:
-        return _model_cache
-    with _model_lock:
-        if "clf" in _model_cache:
-            return _model_cache
-        import numpy as np
-        from sklearn.ensemble import RandomForestClassifier
-
-        X, y = _load_dataset()
-        unknown = set(y.tolist()) - set(_groups()["disease_to_group"])
-        if unknown:
-            logger.warning("Diseases without a group (shown as-is): %s", sorted(unknown))
-        clf = RandomForestClassifier(n_estimators=300, min_samples_leaf=2, random_state=42, n_jobs=1)
-        clf.fit(X, y)
-        healthy = X[y == "Healthy"]
-        base = healthy if len(healthy) else X
-        med, lo, hi = np.median(base, axis=0), X.min(axis=0), X.max(axis=0)
-        _model_cache.update(
-            clf=clf,
-            classes=[str(c) for c in clf.classes_],
-            healthy_median={c: float(med[i]) for i, c in enumerate(COLUMNS)},
-            col_min={c: float(lo[i]) for i, c in enumerate(COLUMNS)},
-            col_max={c: float(hi[i]) for i, c in enumerate(COLUMNS)},
-        )
-        logger.info("Health-insight model trained on %d CBC records (%d conditions)",
-                    len(y), len(_model_cache["classes"]))
-    return _model_cache
-
-
-# ─── model helpers ────────────────────────────────────────────────────────
-
-def _match(values: dict[str, float]) -> dict | None:
-    """values: {canonical key: value}. Returns group + top conditions, or None."""
-    present = [k for k in KEYS if values.get(k) is not None]
-    if len(present) < MIN_FEATURES:
-        return None
-    m = get_model()
-    row = [values[k] if values.get(k) is not None else m["healthy_median"][c] for k, c, _ in FEATURES]
-    probs = m["clf"].predict_proba([row])[0]
-    by_disease = sorted(zip(m["classes"], (float(p) for p in probs)), key=lambda t: -t[1])
-
-    d2g = _groups()["disease_to_group"]
-    by_group: dict[str, float] = {}
-    for d, p in by_disease:
-        g = d2g.get(d, "normal")
-        by_group[g] = by_group.get(g, 0.0) + p
-    groups = sorted(by_group.items(), key=lambda t: -t[1])
-    return {"groups": groups, "diseases": by_disease,
-            "missing": [PLAIN[k] for k in KEYS if values.get(k) is None]}
-
-
-def _level(p: float) -> str:
-    return "Strong match" if p >= 0.6 else "Moderate match" if p >= 0.35 else "Weak match"
-
-
-def _group_card(gid: str, p: float, by_disease: list) -> dict:
-    g = _groups()["groups"].get(gid, {"title": gid, "short": "", "diseases": []})
-    conditions = [] if gid == "normal" else [
-        {"name": d, "match": round(pr * 100)} for d, pr in by_disease
-        if _groups()["disease_to_group"].get(d) == gid and pr >= 0.03][:3]
-    return {"id": gid, "title": g["title"], "short": g.get("short", ""),
-            "match": round(p * 100), "level": _level(p), "conditions": conditions}
-
-
-# ─── trend helpers ────────────────────────────────────────────────────────
-
-def _towards(status: str, direction: str, value, lo, hi, previous_statuses: list) -> str:
-    """improving | worsening | drifting | steady | unchanged_abnormal"""
-    if direction in ("increasing", "decreasing"):
-        up = direction == "increasing"
-        if status == "LOW":
-            return "improving" if up else "worsening"
-        if status == "HIGH":
-            return "worsening" if up else "improving"
-        if any(s in ("LOW", "HIGH") for s in previous_statuses):
-            return "improving"
-        if lo is not None and hi is not None and hi > lo and value is not None:
-            pos = (value - lo) / (hi - lo)
-            if (not up and pos <= 0.25) or (up and pos >= 0.75):
-                return "drifting"
-        return "steady"
-    if status in ("LOW", "HIGH"):
-        return "unchanged_abnormal"
-    return "steady"
-
-
-def _slope(points: list[dict]) -> float:
-    xs = [p["day"] for p in points]
-    ys = [p["value"] for p in points]
-    n = len(xs)
-    mx, my = sum(xs) / n, sum(ys) / n
-    den = sum((x - mx) ** 2 for x in xs)
-    return 0.0 if den == 0 else sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / den
-
-
-def _join(names: list[str], limit: int = 3) -> str:
-    if len(names) <= limit:
-        return ", ".join(names)
-    return ", ".join(names[:limit]) + f" and {len(names) - limit} more"
+    return json.loads((DATA / "advice.json").read_text(encoding="utf-8"))["groups"]
 
 
 def _fmt(v) -> str:
@@ -224,252 +52,468 @@ def _fmt(v) -> str:
     return f"{v:.2f}".rstrip("0").rstrip(".") or "0"
 
 
+def _usable(r: dict) -> bool:
+    return not r.get("suspect") or r.get("userVerified")
+
+
+# ─── critical values (same cut-offs as current_report.critical_alerts) ───
+
+def _alerts(values: dict) -> list[str]:
+    out = []
+    if values.get("HGB") is not None and values["HGB"] < 7:
+        out.append(f"Hemoglobin is very low ({_fmt(values['HGB'])} g/dL). Please see a doctor today.")
+    if values.get("PLT") is not None and values["PLT"] < 20:
+        out.append(f"Platelets are very low ({_fmt(values['PLT'])}). This raises bleeding risk - please seek care today.")
+    elif values.get("PLT") is not None and values["PLT"] < 50:
+        out.append(f"Platelets are low ({_fmt(values['PLT'])}). Please see a doctor within a day or two.")
+    anc = values.get("NEUT_abs")
+    if anc is None and values.get("WBC") is not None and values.get("NEUTp") is not None:
+        anc = values["WBC"] * values["NEUTp"] / 100
+    if anc is not None and anc < 0.5:
+        out.append("Infection-fighting cells (neutrophils) are very low. If you get a fever, seek care immediately.")
+    if values.get("WBC") is not None and values["WBC"] > 50:
+        out.append(f"White cell count is extremely high ({_fmt(values['WBC'])}). Please see a doctor today.")
+    return out
+
+
+# ─── "What's changing" ────────────────────────────────────────────────────
+
+def _change_card(key: str, t: dict, mode: str) -> dict | None:
+    """t = trends.analyze_parameter() output. Returns a card only for a REAL change."""
+    text = _text()["parameters"].get(key)
+    if not text or t.get("points", 0) < 2:
+        return None
+    latest = t["latestStatus"]
+    direction = t.get("direction")
+    pn = t.get("personalNormal") if mode == "trend" else None
+    moving = direction in ("increasing", "decreasing") and t.get("realChange")
+    outside_personal = bool(pn and pn.get("latestOutside"))
+    abnormal = latest in ("LOW", "HIGH")
+    if not (moving or outside_personal or "persistent_abnormal" in t["types"] or "became_abnormal" in t["types"]
+            or "improved" in t["types"]):
+        return None
+
+    improving = "improved" in t["types"] or (abnormal and (
+        (latest == "LOW" and direction == "increasing") or (latest == "HIGH" and direction == "decreasing")))
+    if direction == "decreasing" or (not moving and (latest == "LOW" or (pn and t["lastValue"] < pn["low"]))):
+        side = "low"
+    else:
+        side = "high"
+    if improving:
+        headline, tone = "improving", "good"
+    elif moving:
+        headline = "falling" if direction == "decreasing" else "rising"
+        tone = "bad" if abnormal else "watch"
+    elif abnormal:
+        headline, tone = f"staying {'low' if latest == 'LOW' else 'high'}", "bad"
+    else:
+        headline = f"{'below' if side == 'low' else 'above'} your usual level"
+        tone = "watch"
+
+    days = t.get("durationDays") or 0
+    card = {
+        "key": key, "name": text["name"], "headline": headline, "tone": tone,
+        "arrow": {"increasing": "↑", "decreasing": "↓"}.get(direction, "→"),
+        "values": [round(v, 2) for v in t["values"]], "dates": t["dates"], "statuses": t["statuses"],
+        "unit": t.get("unit", ""), "refLow": t.get("refLow"), "refHigh": t.get("refHigh"),
+        "changeText": f"{t.get('seriesText', '')} {t.get('unit', '')}".strip()
+                      + (f" over {duration_text(days)}" if days else ""),
+        "realChange": bool(t.get("realChange")),
+        "badge": "Real change" if t.get("realChange") else ("Below your usual level" if outside_personal and side == "low"
+                                                           else "Above your usual level" if outside_personal else
+                                                           "Out of range"),
+        "personalNormal": ({"low": pn["low"], "high": pn["high"]} if pn else None),
+        "meaning": "Moving back toward the normal range." if improving else text[side]["meaning"],
+        "ifContinues": None if improving else text[side]["ifContinues"],
+        "projection": None,
+        "_rank": (0 if tone == "bad" else 1 if tone == "watch" else 2,
+                  IMPORTANT.index(key) if key in IMPORTANT else 99),
+    }
+    pr = t.get("projection")
+    if pr and mode == "trend" and not improving:
+        when = (f"between {month_text(pr['earliest'])} and {month_text(pr['latest'])}" if pr.get("latest")
+                else f"from about {month_text(pr['earliest'])}")
+        card["projection"] = (f"If it keeps changing at this speed, it may go "
+                              f"{'below' if pr['limit'] == 'lower' else 'above'} the normal range {when}.")
+    return card
+
+
+def _out_of_range(results: list[dict]) -> list[dict]:
+    """Single-report view: which values are outside the lab range, in plain words."""
+    out = []
+    for r in results:
+        text = _text()["parameters"].get(r["key"])
+        if not text or not _usable(r) or r.get("status") not in ("LOW", "HIGH"):
+            continue
+        side = "low" if r["status"] == "LOW" else "high"
+        out.append({"key": r["key"], "name": text["name"], "value": r["value"], "unit": pretty_unit(r.get("unit", "")),
+                    "status": r["status"], "range": r.get("referenceDisplay") or "",
+                    "meaning": text[side]["meaning"].replace(" than before", "").replace(" before", ""),
+                    "_rank": IMPORTANT.index(r["key"]) if r["key"] in IMPORTANT else 99})
+    out.sort(key=lambda c: c["_rank"])
+    for c in out:
+        c.pop("_rank")
+    return out[:MAX_CHANGING]
+
+
+# ─── "What this may point to" ─────────────────────────────────────────────
+
+def _reasons(p: dict, params: dict, by_key: dict) -> list[str]:
+    names = _text()["parameters"]
+    out = []
+    for k in p.get("keys", []):
+        n = names.get(k, {}).get("name")
+        if not n:
+            continue
+        t = params.get(k, {})
+        r = by_key.get(k)
+        if t.get("points", 0) >= 2 and t.get("realChange") and t.get("direction") in ("increasing", "decreasing"):
+            out.append(f"{n} {'falling' if t['direction'] == 'decreasing' else 'rising'} ({t.get('seriesText', '')})")
+        elif r and r.get("status") in ("LOW", "HIGH"):
+            out.append(f"{n} {'low' if r['status'] == 'LOW' else 'high'} ({_fmt(r['value'])})")
+        if len(out) == 3:
+            break
+    return out
+
+
+def _points_to(patterns: list[dict], screening: list[dict], params: dict, by_key: dict) -> list[dict]:
+    lib, scr_lib = _text()["patterns"], _text()["screening"]
+    cards = {}
+    for p in patterns:
+        info = lib.get(p["id"])
+        if not info or p["strength"] not in CERTAINTY:
+            continue                      # weak / single-marker patterns stay as "changing" cards only
+        cards[p["id"]] = {"id": p["id"], "title": info["title"], "certainty": CERTAINTY[p["strength"]],
+                          "why": _reasons(p, params, by_key), "whyItMatters": info["whyItMatters"],
+                          "confirmTest": info["confirmTest"], "doctor": info["doctor"], "when": info["when"],
+                          "urgent": bool(info.get("urgent")), "advice": info.get("advice"),
+                          "warningSigns": info.get("warningSigns", []), "model": None,
+                          "basedOn": p.get("basedOn"), "keys": p.get("keys", []), "_score": p["score"]}
+    for s in screening:
+        if not s.get("applicable") or s["id"] not in scr_lib:
+            continue
+        link = scr_lib[s["id"]]
+        m = s.get("model") or {}
+        met = m.get("metrics") or {}
+        ppv = met.get("ppvLikely")
+        note = ("Blood-count check tested on real lab data"
+                + (f": {round(ppv * 100)}% of people it flagged really had it" if ppv else ""))
+        existing = cards.get(link["pattern"])
+        if s["zone"] == "likely":
+            if existing:
+                existing["certainty"] = "Clear pattern"
+                existing["why"] = (existing["why"] + [note])[:4]
+                existing["model"] = s
+                existing["_score"] += 20
+            else:
+                info = lib[link["pattern"]]
+                names = _text()["parameters"]
+                why = [f"{names.get(f['feature'], {}).get('name') or f['name'][0].upper() + f['name'][1:]} "
+                       f"{_fmt(f['value'])}" for f in s.get("topFactors", [])][:3]
+                cards[s["id"]] = {"id": s["id"], "title": link["title"], "certainty": "Clear pattern",
+                                  "why": why + [note], "whyItMatters": info["whyItMatters"],
+                                  "confirmTest": s.get("confirmTest") or info["confirmTest"], "doctor": info["doctor"],
+                                  "when": info["when"], "urgent": False, "advice": link.get("advice"),
+                                  "warningSigns": info.get("warningSigns", []), "model": s,
+                                  "basedOn": "Your latest report", "keys": [f["feature"] for f in s.get("topFactors", [])],
+                                  "_score": 50}
+        elif s["zone"] == "unlikely" and existing and existing["certainty"] == "Early sign":
+            existing["why"].append("Blood-count check: no clear sign yet - the confirm test will tell")
+    out = sorted(cards.values(), key=lambda c: (not c["urgent"], -c["_score"]))[:MAX_POINTS_TO]
+    for c in out:
+        c.pop("_score")
+    return out
+
+
 # ─── main entry ───────────────────────────────────────────────────────────
 
-def build_insight(reports_upto: list[dict], patient: dict | None = None) -> dict:
-    """reports_upto: structured reports [{reportId, reportDate, results}] sorted by date,
-    ending with the report the user selected."""
+def build_insight(reports_upto: list[dict], patient: dict | None, trends: dict, patterns: list[dict]) -> dict:
+    """reports_upto: structured reports sorted by date, ending with the selected one.
+    trends: trends.analyze_trends(reports_upto). patterns: rules.run_patterns(...)['patterns']."""
     patient = patient or {}
     dated = [r for r in reports_upto if parse_date(r.get("reportDate"))]
     if not dated:
         return {"available": False, "reason": "No dated CBC report found."}
-    window = dated[-WINDOW:]
-    latest = window[-1]
+    latest = dated[-1]
     results = latest["results"]
-    by_key = {r["key"]: r for r in results}
+    by_key = {r["key"]: r for r in results if _usable(r)}
+    values = {k: r["normalizedValue"] for k, r in by_key.items()}
+    mode, n = trends["mode"], trends["reportCount"]
+    params = trends["parameters"]
 
-    # ── 1. at a glance ────────────────────────────────────────────────────
-    usable = [r for r in results if not r.get("suspect") or r.get("userVerified")]
-    abnormal = [r for r in usable if r.get("status") in ("LOW", "HIGH")]
-    abnormal.sort(key=lambda r: (r["key"] not in KEYS, KEYS.index(r["key"]) if r["key"] in KEYS else 0))
-    glance = {
-        "total": len(usable),
-        "normalCount": sum(1 for r in usable if r.get("status") == "NORMAL"),
-        "needsCheck": sum(1 for r in results if r.get("suspect") and not r.get("userVerified")),
-        "abnormal": [{"key": r["key"], "name": r["name"], "value": r["value"], "unit": pretty_unit(r.get("unit", "")),
-                      "status": r["status"]} for r in abnormal],
-    }
-    values_now = {k: by_key[k]["normalizedValue"] for k in KEYS
-                  if k in by_key and (not by_key[k].get("suspect") or by_key[k].get("userVerified"))}
-    key_abnormal = [k for k in KEYS if k in values_now and by_key[k]["status"] in ("LOW", "HIGH")]
+    alerts = _alerts(values)
 
-    # ── 2. trend over the last 3 reports ─────────────────────────────────
-    trend = {"mode": "single", "reportsUsed": [{"reportId": r["reportId"], "date": r["reportDate"]} for r in window],
-             "rows": [], "overall": "none", "sentence": ""}
-    series = {}
-    if len(window) >= 2:
-        t = analyze_trends(window)
-        trend["mode"] = "pair" if t["reportCount"] == 2 else "trend"
-        counts = {"improving": 0, "worsening": 0, "drifting": 0}
-        for k in KEYS:
-            p = t["parameters"].get(k)
-            if not p or p["points"] < 2:
-                continue
-            series[k] = p
-            where = _towards(p["latestStatus"], p["direction"] or "stable", p["lastValue"],
-                             p.get("refLow"), p.get("refHigh"), p["statuses"][:-1])
-            if where in counts:
-                counts[where] += 1
-            trend["rows"].append({
-                "key": k, "name": PLAIN[k], "unit": pretty_unit(by_key.get(k, {}).get("normalizedUnit", "")),
-                "values": [round(v, 2) for v in p["values"]], "dates": p["dates"], "statuses": p["statuses"],
-                "direction": p["direction"] or "stable",
-                "arrow": {"increasing": "↑", "decreasing": "↓"}.get(p["direction"], "→"),
-                "towards": where, "refLow": p.get("refLow"), "refHigh": p.get("refHigh"),
-            })
-        bad = counts["worsening"] + counts["drifting"]
-        worse = [SHORT[r["key"]] for r in trend["rows"] if r["towards"] in ("worsening", "drifting")]
-        better = [SHORT[r["key"]] for r in trend["rows"] if r["towards"] == "improving"]
-        if not worse and not better:
-            trend["overall"], trend["sentence"] = "stable", "Values are stable across your reports."
-        elif len(worse) > len(better):
-            trend["overall"] = "worsening"
-            trend["sentence"] = f"{_join(worse)} {'is' if len(worse) == 1 else 'are'} moving away from normal."
-        elif len(better) > len(worse):
-            trend["overall"] = "improving"
-            trend["sentence"] = f"{_join(better)} {'is' if len(better) == 1 else 'are'} improving."
-        else:
-            trend["overall"] = "mixed"
-            trend["sentence"] = f"{_join(better)} improving, {_join(worse)} getting worse."
-
-    # ── tiles: one per key value, with its series for a small line graph ─
-    rows_by_key = {r["key"]: r for r in trend["rows"]}
-    tiles = []
-    for k in KEYS:
-        r = by_key.get(k)
-        if not r or (r.get("suspect") and not r.get("userVerified")):
-            continue
-        row = rows_by_key.get(k)
-        points = row["values"] if row else [round(r["normalizedValue"], 2)]
-        tiles.append({
-            "key": k, "name": SHORT[k], "value": round(r["normalizedValue"], 2),
-            "unit": pretty_unit(r.get("normalizedUnit", "")), "status": r.get("status"),
-            "series": points, "dates": row["dates"] if row else [latest["reportDate"]],
-            "statuses": row["statuses"] if row else [r.get("status")],
-            "refLow": r.get("normalizedReferenceLow"), "refHigh": r.get("normalizedReferenceHigh"),
-            "change": round(points[-1] - points[0], 2) if len(points) > 1 else None,
-            "direction": row["direction"] if row else None,
-            "towards": row["towards"] if row else None,
-        })
-
-    # ── 3. pattern match on the latest values ────────────────────────────
-    match = None
-    raw = _match(values_now)
-    notes = []
-    if raw:
-        groups = raw["groups"]
-        top_gid, top_p = groups[0]
-        if not key_abnormal:
-            # every key value is within range -> never label a disease pattern
-            top_gid, top_p = "normal", max(dict(groups).get("normal", 0.0), 0.6)
-        elif top_gid == "normal":
-            alt = next(((g, p) for g, p in groups if g != "normal"), None)
-            if alt and alt[1] >= 0.25:
-                top_gid, top_p = alt
-            else:
-                notes.append("Only small changes were found - your values are still close to a healthy profile.")
-        card = _group_card(top_gid, top_p, raw["diseases"])
-        why = [f"{REASON[(k, by_key[k]['status'])]} ({_fmt(by_key[k]['value'])} "
-               f"{pretty_unit(by_key[k].get('unit', ''))})".replace(" )", ")") for k in key_abnormal]
-        for r in trend["rows"]:
-            if r["towards"] == "worsening":
-                why.append(f"{r['name']} has been {'rising' if r['direction'] == 'increasing' else 'falling'} "
-                           f"across your last {len(r['values'])} reports")
-        others = [_group_card(g, p, raw["diseases"]) for g, p in groups if g not in (top_gid, "normal") and p >= 0.15][:2]
-        match = {**card, "why": why[:5], "alsoPossible": others, "missing": raw["missing"]}
-        if raw["missing"]:
-            notes.append("Not in your report, so treated as normal: " + ", ".join(raw["missing"]) + ".")
+    # what's changing
+    changing, out_of_range = [], []
+    if mode == "single":
+        out_of_range = _out_of_range(results)
     else:
-        notes.append("Your report has fewer than 4 of the 6 key values (Hemoglobin, WBC, Platelets, RBC, "
-                     "Hematocrit, MCV), so no pattern match was made.")
+        cards = [c for k, t in params.items() if (c := _change_card(k, t, mode))]
+        keys = {c["key"] for c in cards}
+        if "HGB" in keys:
+            cards = [c for c in cards if c["key"] not in REDUNDANT_WITH_HGB]
+        cards.sort(key=lambda c: c["_rank"])
+        changing = cards[:MAX_CHANGING]
+        for c in changing:
+            c.pop("_rank")
 
-    # ── 4. where is it heading? (needs 3 reports and a real change) ──────
-    heading = {"available": False, "sentence": ""}
-    if match and trend["mode"] == "trend":
-        changing = [k for k, p in series.items() if p["direction"] in ("increasing", "decreasing")]
-        if not changing:
-            heading = {"available": True, "sentence": "Stable — no new pattern forming."}
-        elif trend["overall"] == "improving":
-            heading = {"available": True, "sentence": "Heading back toward normal."}
-        else:
-            m = get_model()
-            days = [parse_date(r["reportDate"]) for r in window]
-            gap = min(MAX_PROJECTION_DAYS, max(1, sum((b - a).days for a, b in zip(days, days[1:])) / (len(days) - 1)))
-            projected = dict(values_now)
-            for k in changing:
-                pts = [{"day": (parse_date(d) - days[0]).days, "value": v}
-                       for d, v in zip(series[k]["dates"], series[k]["values"])]
-                col = dict((kk, c) for kk, c, _ in FEATURES)[k]
-                nxt = values_now.get(k, pts[-1]["value"]) + _slope(pts) * gap
-                projected[k] = min(max(nxt, m["col_min"][col]), m["col_max"][col])
-            praw = _match(projected)
-            if praw:
-                pg, pp = praw["groups"][0]
-                pcard = _group_card(pg, pp, praw["diseases"])
-                months = round(gap / 30.4) or 1
-                if pg == match["id"]:
-                    sentence = f"If nothing changes, this pattern gets stronger in ~{months} month{'s' if months > 1 else ''}."
-                elif pg == "normal":
-                    sentence = "Stays close to a healthy profile."
-                else:
-                    sentence = f"If nothing changes: may turn into a {pcard['title'].lower()} in ~{months} month{'s' if months > 1 else ''}."
-                heading = {"available": True, "sentence": sentence, "group": pcard,
-                           "inDays": round(gap),
-                           "projected": [{"key": k, "name": PLAIN[k], "value": round(projected[k], 2)}
-                                         for k in changing]}
+    # screening models (only validated models, only for people inside their tested population)
+    screening = risk_models.screen(values, patient.get("sex"), patient.get("age"), patient.get("pregnant"))
+    points_to = _points_to(patterns, screening, params, by_key)
 
-    # ── 5. status + advice ───────────────────────────────────────────────
-    alerts = []
-    v = values_now
-    if v.get("HGB") is not None and v["HGB"] < 7:
-        alerts.append("Hemoglobin is very low.")
-    if v.get("HGB") is not None and v["HGB"] > 20:
-        alerts.append("Hemoglobin is very high.")
-    if v.get("PLT") is not None and v["PLT"] < 50:
-        alerts.append("Platelets are very low - there is a risk of bleeding.")
-    if v.get("WBC") is not None and (v["WBC"] < 2 or v["WBC"] > 30):
-        alerts.append("White blood cells are far outside the normal range.")
+    # status
+    worsening = [c for c in changing if c["tone"] == "bad"]
+    urgent_pattern = any(p["urgent"] for p in points_to)
+    if alerts or urgent_pattern:
+        level, headline = "see_doctor", "Please see a doctor soon."
+    elif points_to or worsening or out_of_range or any(c["tone"] == "watch" for c in changing):
+        k = len([c for c in changing if c["tone"] != "good"]) or len(out_of_range) or len(points_to)
+        what = "changing" if changing else "outside the normal range"
+        headline = f"{k} thing{'s' if k != 1 else ''} {what} - worth a check-up." if k else "Worth a check-up."
+        level = "watch"
+    else:
+        level = "good"
+        headline = ("All steady - your blood count looks healthy." if mode != "single"
+                    else "Your blood count is within the normal range.")
+        if any(c["tone"] == "good" for c in changing):
+            headline = "Your blood count is back on track."
 
-    gid = match["id"] if match else ("normal" if not abnormal else None)
-    adv = dict(_advice().get(gid, {})) if gid else {}
-    urgency = adv.get("urgency", "routine")
+    # to-do checklist
+    todo = []
     if alerts:
-        urgency = "urgent"
-    if urgency == "urgent":
-        adv["exercise"] = ["No exercise plan is suggested for now - please see a doctor first."]
-        if adv.get("quick"):
-            adv["quick"] = {**adv["quick"], "move": []}
-    tone = ("see_doctor" if urgency == "urgent" else
-            "watch" if (urgency == "soon" or abnormal or trend["overall"] in ("worsening", "mixed")) else "good")
-    headline = {"see_doctor": "Please see a doctor soon",
-                "watch": "A few things need attention",
-                "good": "Your blood count looks healthy"}[tone]
-    if tone == "good" and trend["overall"] == "improving":
-        headline = "Your blood count is back on track"
+        todo.append({"kind": "doctor", "text": "See a doctor today about the urgent result above."})
+    for p in points_to:
+        todo.append({"kind": "test", "text": f"Ask your doctor for this test: {p['confirmTest']}", "when": p["when"]})
+    if points_to:
+        todo.append({"kind": "doctor", "text": f"See a {points_to[0]['doctor'].lower()}"})
+        quick = (_advice().get(points_to[0].get("advice") or "", {}) or {}).get("quick", {})
+        for prefix, tips in (("Eat more: ", quick.get("eat")), ("Avoid: ", quick.get("avoid"))):
+            if tips:
+                todo.append({"kind": "diet", "text": prefix + tips[0][0].lower() + tips[0][1:]})
+    # model says "can't tell" while red-cell values are off -> suggest the test that gives a clear answer
+    red_off = any(by_key.get(k, {}).get("status") in ("LOW", "HIGH") for k in ("HGB", "MCV", "MCH", "MCHC", "RDW"))
+    shown_ids = {p["id"] for p in points_to} | {_text()["screening"].get(p["id"], {}).get("pattern") for p in points_to}
+    for sc in screening:
+        link = _text()["screening"].get(sc["id"], {})
+        if (sc.get("applicable") and sc.get("zone") == "uncertain" and red_off and sc.get("action")
+                and sc["id"] not in shown_ids and link.get("pattern") not in shown_ids):
+            todo.append({"kind": "test", "text": sc["action"]})
+    if not points_to and not alerts and level == "watch" and (out_of_range or worsening):
+        todo.append({"kind": "doctor", "text": "Show these results to a general physician"})
+    if level == "good":
+        todo.append({"kind": "recheck", "text": "Routine CBC once a year", "recheckInDays": 365})
+    elif not alerts:
+        todo.append({"kind": "recheck", "recheckInDays": 90,
+                     "text": "Repeat your CBC in 3 months to " + ("confirm the trend" if mode != "single"
+                                                                  else "see whether it changes")})
 
-    meta = _meta()
+    warning = []
+    for p in points_to:
+        warning += [w for w in p["warningSigns"] if w not in warning]
+
+    # steady & healthy
+    shown = {c["key"] for c in changing} | {c["key"] for c in out_of_range}
+    steady_names = []
+    for k in ["HGB", "WBC", "PLT", "MCV", "RDW", "NEUT_abs", "LYM_abs"]:
+        r, t = by_key.get(k), params.get(k, {})
+        if not r or k in shown or r.get("status") != "NORMAL":
+            continue
+        if mode != "single" and t.get("realChange") and t.get("direction") in ("increasing", "decreasing"):
+            continue
+        steady_names.append(_text()["parameters"][k]["name"])
+    steady = None
+    if steady_names:
+        lower = [steady_names[0]] + [n if n[:2].isupper() else n[0].lower() + n[1:] for n in steady_names[1:]]
+        names = ", ".join(lower[:-1]) + (" and " if len(lower) > 1 else "") + lower[-1]
+        steady = f"{names} {'are' if len(steady_names) > 1 else 'is'} {'steady and ' if mode != 'single' else ''}in range."
+
+    first, last = dated[0]["reportDate"], latest["reportDate"]
+    based = (f"Based on {n} reports ({month_text(str(parse_date(first)))} - {month_text(str(parse_date(last)))})"
+             if n > 1 else f"Based on 1 report ({month_text(str(parse_date(last)))})")
+    more = None
+    if n == 1:
+        more = "Upload an older report to see how your values are changing."
+    elif n == 2:
+        more = "One more report will let MediDocker show your personal normal and where your values are heading."
+
+    excluded = sum(1 for r in results if r.get("suspect") and not r.get("userVerified"))
+    simple = _simple_view(level, headline, alerts, by_key, results, dated, params, mode, n,
+                          changing, out_of_range, points_to, todo, based)
     return {
+        "simple": simple,
         "available": True,
-        "tone": tone,
-        "headline": headline,
+        "mode": mode, "reportCount": n, "lastReportDate": str(parse_date(last)),
+        "status": {"level": level, "headline": headline, "basedOn": based},
         "alerts": alerts,
-        "glance": glance,
-        "tiles": tiles,
-        "trend": trend,
-        "match": match,
-        "heading": heading,
-        "advice": {k: adv.get(k) for k in ("explain", "doctor", "tests", "diet", "exercise", "redFlags", "quick")} if adv else None,
-        "urgency": urgency,
-        "notes": notes,
-        "model": {
-            "name": "Random Forest",
-            "trainedOn": meta.get("trainedOn", "1,500 CBC records, 40 conditions, 11 groups"),
-            "groupAccuracy": meta.get("groupAccuracy"),
-            "top3Accuracy": meta.get("top3Accuracy"),
-            "exactAccuracy": meta.get("exactAccuracy"),
-        },
-        "disclaimer": DISCLAIMER,
+        "outOfRange": out_of_range,
+        "changing": changing,
+        "pointsTo": [{k: v for k, v in p.items() if k not in ("advice", "warningSigns", "model", "keys")} for p in points_to],
+        "todo": todo,
+        "warningSigns": warning[:5],
+        "steady": steady,
+        "needsCheck": excluded,
+        "screening": screening,
+        "footer": {"basedOn": based, "moreReports": more, "disclaimer": DISCLAIMER},
     }
 
 
-# ─── evaluation (python -m app.blood.insight --evaluate) ──────────────────
+# ─── simple view: what the user sees first (short, scannable) ─────────────
 
-def evaluate(save: bool = True) -> dict:
-    import numpy as np
-    from sklearn.ensemble import RandomForestClassifier
-    from sklearn.model_selection import StratifiedKFold, cross_val_predict
-
-    X, y = _load_dataset()
-    clf = RandomForestClassifier(n_estimators=300, min_samples_leaf=2, random_state=42, n_jobs=1)
-    cv = StratifiedKFold(5, shuffle=True, random_state=42)
-    proba = cross_val_predict(clf, X, y, cv=cv, method="predict_proba")
-    classes = np.array(sorted(set(y)))
-    pred = classes[proba.argmax(1)]
-    d2g = _groups()["disease_to_group"]
-    top3 = np.argsort(-proba, 1)[:, :3]
-    gid = sorted(set(d2g.values()))
-    gp = np.zeros((len(y), len(gid)))
-    for j, d in enumerate(classes):
-        gp[:, gid.index(d2g.get(d, "normal"))] += proba[:, j]
-    gpred = np.array(gid)[gp.argmax(1)]
-    meta = {
-        "trainedOn": f"{len(y):,} CBC records, {len(classes)} conditions, {len(gid)} groups",
-        "features": COLUMNS,
-        "protocol": "5-fold stratified cross-validation, Random Forest (300 trees)",
-        "exactAccuracy": round(float((pred == y).mean()), 3),
-        "top3Accuracy": round(float(np.mean([y[i] in classes[top3[i]] for i in range(len(y))])), 3),
-        "groupAccuracy": round(float((gpred == np.array([d2g.get(d, "normal") for d in y])).mean()), 3),
-    }
-    if save:
-        META_PATH.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    return meta
+SYSTEMS = [
+    {"id": "oxygen", "icon": "🫁", "title": "Oxygen", "sub": "Red cells", "main": "HGB",
+     "keys": ["HGB", "RBC", "HCT", "MCV", "MCH", "MCHC", "RDW"]},
+    {"id": "immunity", "icon": "🛡️", "title": "Immunity", "sub": "White cells", "main": "WBC",
+     "keys": ["WBC", "NEUT_abs", "LYM_abs", "EOS_abs"]},
+    {"id": "clotting", "icon": "🩹", "title": "Clotting", "sub": "Platelets", "main": "PLT",
+     "keys": ["PLT"]},
+]
+DISPLAY_EXTRA = {"oxygen": [], "immunity": ["NEUTp", "LYMp", "MONOp", "EOSp", "BASOp"], "clotting": ["MPV"]}
+ALERT_KEYS = {"oxygen": ("Hemoglobin",), "immunity": ("Neutrophil", "White cell", "neutrophil"), "clotting": ("Platelet",)}
 
 
-if __name__ == "__main__":
-    import sys
+def _is(name: str) -> str:
+    """'Platelets are' / 'Hemoglobin is'."""
+    base = name.split(" (")[0]
+    return "are" if base.endswith("s") else "is"
 
-    logging.basicConfig(level=logging.INFO)
-    if "--evaluate" in sys.argv:
-        print(json.dumps(evaluate(), indent=2))
-    else:
-        print(__doc__)
+
+def _distance(v, lo, hi):
+    if v is None or lo is None or hi is None:
+        return 0.0
+    return lo - v if v < lo else v - hi if v > hi else 0.0
+
+
+def _simple_view(level, headline, alerts, by_key, results, dated, params, mode, n,
+                 changing, out_of_range, points_to, todo, based) -> dict:
+    names = _text()["parameters"]
+    counted = [r for r in results if _usable(r) and r.get("status") in ("LOW", "HIGH", "NORMAL")]
+    normal = sum(1 for r in counted if r["status"] == "NORMAL")
+
+    # hero
+    titles = {"good": "Your blood looks healthy", "watch": "Something needs a look",
+              "see_doctor": "Please see a doctor soon"}
+    hero = {"level": level, "title": titles[level], "normal": normal, "total": len(counted),
+            "sub": f"{normal} of {len(counted)} values normal" if counted else "",
+            "basedOn": based.replace("Based on ", "")}
+    if level == "watch":
+        k = len([c for c in changing if c["tone"] != "good"])
+        if k:
+            hero["title"] = f"{k} value{'s are' if k > 1 else ' is'} changing"
+        elif out_of_range:
+            hero["title"] = f"{len(out_of_range)} value{'s' if len(out_of_range) > 1 else ''} outside normal"
+    if level == "good" and any(c["tone"] == "good" for c in changing):
+        hero["title"] = "Back on track 🎉"
+    if points_to and level == "watch":
+        hero["title"] = "One thing to check" if len(points_to) == 1 else f"{len(points_to)} things to check"
+
+    # body systems
+    systems = []
+    for sysdef in SYSTEMS:
+        keys = [k for k in sysdef["keys"] if k in by_key]
+        if not keys:
+            continue
+        main = by_key.get(sysdef["main"])
+        t = params.get(sysdef["main"], {})
+        abnormal = [k for k in keys if by_key[k]["status"] in ("LOW", "HIGH")]
+        falling = t.get("realChange") and t.get("direction") == "decreasing"
+        rising = t.get("realChange") and t.get("direction") == "increasing"
+        urgent = any(any(w in a for w in ALERT_KEYS[sysdef["id"]]) for a in alerts)
+        if urgent:
+            state, word = "bad", "See a doctor"
+        elif main and main["status"] == "LOW":
+            state, word = "watch", "Low"
+        elif main and main["status"] == "HIGH":
+            state, word = "watch", "High"
+        elif falling and mode != "single" and main and main["status"] == "NORMAL" and \
+                any(c["key"] == sysdef["main"] for c in changing):
+            state, word = "watch", "Dropping"
+        elif rising and mode != "single" and any(c["key"] == sysdef["main"] for c in changing):
+            state, word = "watch", "Rising"
+        elif abnormal:
+            state, word = "watch", "Needs a look"
+        else:
+            state, word = "good", "Good"
+        arrow = {"increasing": "↑", "decreasing": "↓"}.get(t.get("direction") if t.get("realChange") else None, "")
+        values = [{"key": k, "name": names.get(k, {}).get("name", by_key[k]["name"]), "value": by_key[k]["value"],
+                   "unit": pretty_unit(by_key[k].get("unit", "")), "status": by_key[k]["status"],
+                   "range": by_key[k].get("referenceDisplay") or ""}
+                  for k in keys + [x for x in DISPLAY_EXTRA[sysdef["id"]] if x in by_key]]
+        systems.append({"id": sysdef["id"], "icon": sysdef["icon"], "title": sysdef["title"], "sub": sysdef["sub"],
+                        "state": state, "word": word, "arrow": arrow, "values": values})
+
+    # change since the first report in the trend - uses the SAME decision as the "changing" cards
+    since = None
+    if n >= 2:
+        tones = {c["key"]: c["tone"] for c in changing}
+        keys = [k for k in IMPORTANT if k in by_key and params.get(k, {}).get("points", 0) >= 2]
+        better = sum(1 for k in keys if tones.get(k) == "good")
+        worse = sum(1 for k in keys if tones.get(k) in ("bad", "watch"))
+        since = {"better": better, "worse": worse, "same": len(keys) - better - worse,
+                 "date": month_text(str(parse_date(dated[0]["reportDate"])))}
+
+    # worth knowing (max 3 short items)
+    items = []
+    spotlight = None
+    if points_to:
+        p = points_to[0]
+        spotlight = {"title": p["title"], "certainty": p["certainty"],
+                     "certaintyText": ("Several values agree" if p["certainty"] == "Clear pattern"
+                                       else "Early sign - worth checking"),
+                     "basedOn": (p.get("basedOn") or "").replace("Current report only", "Your latest report"),
+                     "meaning": p["whyItMatters"], "evidence": p["why"][:4],
+                     "test": p["confirmTest"], "when": p["when"], "urgent": p["urgent"],
+                     "note": "This is a pattern in your blood count, not a diagnosis. Only the test can confirm it."}
+    for p in points_to[1:]:
+        items.append({"kind": "pattern", "icon": "🔎", "title": p["title"], "tag": p["certainty"],
+                      "line": f"Check with: {p['confirmTest']}", "more": [p["whyItMatters"]] + p["why"]})
+    phrase = {"falling": "slowly dropping", "rising": "rising", "improving": "improving 🎉"}
+    explained = set(points_to[0].get("keys", [])) if points_to else set()
+    for c in changing:
+        if c["key"] in explained:
+            continue                      # already shown as evidence in the pattern spotlight
+        side = "low" if c["arrow"] == "↓" or "low" in c["headline"] or "below" in c["headline"] else "high"
+        txt = names.get(c["key"], {}).get(side, {})
+        items.append({"kind": "trend", "icon": "📈" if c["arrow"] == "↑" else "📉" if c["arrow"] == "↓" else "📌",
+                      "tone": c["tone"],
+                      "title": f"{c['name']} {_is(c['name'])} {phrase.get(c['headline'], c['headline'].replace('your usual level', 'your usual'))}",
+                      "line": "Moving back toward normal." if c["tone"] == "good" else txt.get("short") or c["meaning"],
+                      "values": c["values"], "statuses": c["statuses"], "refLow": c["refLow"], "refHigh": c["refHigh"],
+                      "personalNormal": c["personalNormal"],
+                      "numbers": " → ".join(_fmt(v) for v in c["values"]) + f" {c['unit']}",
+                      "more": [m for m in (c["meaning"], c["ifContinues"], c["projection"]) if m]})
+    for o in out_of_range:
+        txt = names.get(o["key"], {}).get("low" if o["status"] == "LOW" else "high", {})
+        items.append({"kind": "value", "icon": "📌", "tone": "watch",
+                      "title": f"{o['name']} {_is(o['name'])} {'low' if o['status'] == 'LOW' else 'high'}",
+                      "numbers": f"{_fmt(o['value'])} {o['unit']}" + (f" · normal {o['range']}" if o["range"] else ""),
+                      "line": txt.get("short") or o["meaning"], "more": [o["meaning"]]})
+    # keep it short: when a pattern is in the spotlight, show at most 2 extra items
+    items = items[:2 if spotlight else 3]
+
+    # one main action + reminder
+    main_action = next((t for t in todo if t["kind"] in ("doctor", "test")), None)
+    if alerts:
+        main_action = {"kind": "doctor", "text": "See a doctor today"}
+    elif main_action and main_action["kind"] == "test" and points_to:
+        main_action = {"kind": "test", "text": f"Get a {points_to[0]['confirmTest'].lower()}"
+                       if not points_to[0]["confirmTest"].lower().startswith("get") else points_to[0]["confirmTest"],
+                       "when": points_to[0]["when"]}
+    recheck = next((t for t in todo if t["kind"] == "recheck"), None)
+    tips = [t["text"] for t in todo if t["kind"] == "diet"]
+
+    # good news chips (things the tiles don't already say)
+    good = []
+    if counted and normal == len(counted):
+        good.append("All values normal")
+    for c in changing:
+        if c["tone"] == "good":
+            good.append(f"{c['name']} improving 🎉")
+    if level == "good" and mode != "single" and since and since["worse"] == 0:
+        good.append(f"Steady since {since['date']}")
+
+    return {"hero": hero, "pattern": spotlight, "systems": systems, "sinceLast": since, "worthKnowing": items,
+            "nextStep": {"main": main_action,
+                         "doctor": next((t["text"] for t in todo if t["kind"] == "doctor"), None),
+                         "recheckInDays": recheck["recheckInDays"] if recheck else None,
+                         "tips": tips[:2]},
+            "goodNews": good[:4]}

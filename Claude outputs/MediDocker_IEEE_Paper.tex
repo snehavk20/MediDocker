@@ -1,0 +1,549 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc,shapes.geometric}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+% ---------- TikZ styles ----------
+\tikzset{
+  blk/.style={draw, rounded corners=2pt, align=center, font=\scriptsize,
+              minimum height=6.5mm, inner sep=2pt, fill=white},
+  proc/.style={blk, text width=#1},
+  proc/.default=34mm,
+  store/.style={draw, align=center, font=\scriptsize, inner sep=2pt,
+                fill=gray!10, minimum height=6mm},
+  ext/.style={draw, dashed, rounded corners=2pt, align=center, font=\scriptsize,
+              inner sep=2pt, fill=white},
+  arr/.style={-{Stealth[length=1.6mm]}, thin},
+  darr/.style={{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]}, thin},
+  grp/.style={draw, rounded corners=3pt, inner sep=3pt, fill=gray!4},
+  lbl/.style={font=\scriptsize\bfseries, anchor=north west},
+  dec/.style={draw, diamond, aspect=2.4, align=center, font=\scriptsize,
+              inner sep=0.5pt, fill=white}
+}
+
+\begin{document}
+
+\title{MediDocker: A Patient-Held Health Record Platform with Verified Prescription Simplification and Rule-Based Longitudinal CBC Interpretation}
+
+\author{
+\IEEEauthorblockN{[AUTHOR NAME 1]}
+\IEEEauthorblockA{\textit{[DEPARTMENT]} \\
+\textit{[INSTITUTION]}\\
+{[CITY], [COUNTRY]}\\
+{[EMAIL]}}
+\and
+\IEEEauthorblockN{[AUTHOR NAME 2]}
+\IEEEauthorblockA{\textit{[DEPARTMENT]} \\
+\textit{[INSTITUTION]}\\
+{[CITY], [COUNTRY]}\\
+{[EMAIL]}}
+\and
+\IEEEauthorblockN{[AUTHOR NAME 3]}
+\IEEEauthorblockA{\textit{[DEPARTMENT]} \\
+\textit{[INSTITUTION]}\\
+{[CITY], [COUNTRY]}\\
+{[EMAIL]}}
+}
+
+\maketitle
+
+% =====================================================================
+\begin{abstract}
+Patients commonly keep prescriptions and laboratory reports as paper or phone photographs, which are difficult to read, compare over time, or present in an emergency. This paper describes MediDocker, a web platform in which a patient stores his or her own records and receives plain-language explanations of two document types: handwritten or printed prescriptions and complete blood count (CBC) reports. Prescription images are read by a locally hosted vision-language model (Qwen2.5-VL) that is restricted to copying medicine names and strengths; each name is then verified against a local brand dictionary, the RxNorm terminology service, and a curated table of 182 ingredients, and the purpose and warning shown to the patient come only from the curated table or the openFDA drug label. Every medicine receives a rule-based confidence score. CBC reports are stored with AES-256-GCM encryption and are read from PDF text, PaddleOCR table reconstruction, or a vision-model fallback. The extracted values are unit-normalized, compared with the range printed on the report, and checked by six consistency rules that flag probable OCR misreads for user confirmation. Across reports, the system computes least-squares trends, applies deterministic multi-marker pattern rules with an explicit, capped pattern-match score, and uses a Random Forest trained on a bundled 1{,}500-record CBC dataset to indicate the closest disease group. In 5-fold stratified cross-validation this classifier reached 56.0\% exact-condition accuracy, 87.7\% top-3 accuracy, and 81.3\% group accuracy. The regression test suite passes 55 of 56 tests. The system has not been clinically validated and is positioned as an information aid, not a diagnostic tool.
+\end{abstract}
+
+\begin{IEEEkeywords}
+personal health record, prescription simplification, vision-language model, RxNorm, complete blood count, OCR validation, trend analysis, Random Forest, emergency QR code
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+
+Outpatient care in many settings leaves the patient holding most of the paperwork. A typical household collects prescriptions written in brand names, CBC reports printed by different laboratories with different units and reference ranges, receipts for medicines and tests, and notes from doctor visits. Three practical problems follow. First, prescriptions are often hard to read and name brands whose active ingredient is not obvious to the patient. Second, a single CBC report states whether each value is inside the laboratory's range, but it does not show how the values have moved across earlier reports. Third, in an emergency the essentials (blood group, allergies, conditions, and an emergency contact) are rarely at hand.
+
+MediDocker addresses these problems in one patient-owned application. The design rule adopted throughout the implementation is that a generative model may \emph{read} a document but may not \emph{explain} it: medical statements shown to the user come from a terminology service, a drug label, a hand-checked table, or a deterministic rule. The contributions of this work are:
+\begin{itemize}
+  \item a prescription simplification pipeline in which a vision-language model (VLM) extracts only names and strengths, followed by a multi-source verification cascade, a dosage check against real RxNorm products, and a transparent confidence formula;
+  \item a CBC processing pipeline that combines PDF text extraction, OCR table reconstruction and a VLM fallback with unit normalization, report-specific reference ranges, and six consistency checks that flag likely misreads instead of silently changing values;
+  \item a longitudinal analysis layer with least-squares trends, rule-based patterns scored by listed evidence points, and a Random Forest group match with a short-horizon projection;
+  \item an integrated dashboard, expense analytics, and an emergency QR wallpaper.
+\end{itemize}
+
+The rest of the paper reviews related work (Section~\ref{sec:rw}), presents the architecture (Section~\ref{sec:arch}) and the two analysis modules (Sections~\ref{sec:rx} and~\ref{sec:cbc}), describes the dashboard and emergency features (Section~\ref{sec:dash}), reports the available results (Section~\ref{sec:res}), and closes with the implementation status, limitations, and conclusions.
+
+% =====================================================================
+\section{Related Work}\label{sec:rw}
+
+\textit{Record management.} Musa \textit{et al.}~\cite{musa2024} built a cloud-based patient record management system using rapid application development and showed that a centralized web system reduces manual record-keeping, but it stores documents without analysing them. Secco and Nazemi~\cite{secco2025} proposed a modular visual analytics dashboard in which transformer-based models extract entities and timeline views help clinicians review long histories; the tool is clinician-centric and does not provide patient-owned records or plain-language guidance.
+
+\textit{CBC-based prediction.} SympCare~\cite{mahale2025} predicts diseases from CBC parameters through a web application and notes limited dataset diversity. Ameen \textit{et al.}~\cite{ameen2024} combined a Mamdani fuzzy inference system with a Random Forest to classify hematological diseases from CBC data, but trend analysis and longitudinal prediction were not considered. Bibi and Saeed~\cite{bibi2026} extracted CBC values with OCR and reported that a Random Forest gave the best multi-disease performance (about 91\% F1-score) on data from a single region with 12 features and rule-based labels.
+
+\textit{Prescription and medication text.} Guo \textit{et al.}~\cite{guo2024} fine-tuned BioClinicalBERT and RoBERTa to detect medication mentions and change events in typed clinical notes; handwritten prescriptions and OCR errors were outside their scope. An OCR-and-NLP prescription digitization system~\cite{jaafr2025} used PaddleOCR, regular expressions, fuzzy matching, and a PostgreSQL medicine dictionary, but was not connected to a wider health record, report interpretation, or emergency access.
+
+\textit{Conversational advice and emergency access.} HealthBot~\cite{hussain2023} recommends specialists from symptoms with an ensemble of classical classifiers but operates without any stored records. Rahul \textit{et al.}~\cite{rahul2024} linked QR codes to a central patient database for first responders, with limited treatment of security and no analytics. Chen and Ti~\cite{chen2021} designed image-embedded QR codes that remain scannable, without medical application.
+
+Table~\ref{tab:rw} summarizes these works. The common gap is that each addresses one step (storage, prediction, extraction, or emergency access) in isolation. MediDocker does not claim better accuracy than any of them; its aim is to connect prescription reading, CBC interpretation over time, and emergency access around records the patient owns, with explicit safeguards against model hallucination and OCR error.
+
+\begin{table}[t]
+\centering
+\caption{Summary of Related Work}
+\label{tab:rw}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.8cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{3.5cm}@{}}
+\toprule
+\textbf{Work} & \textbf{Approach} & \textbf{Gap noted} \\
+\midrule
+\cite{musa2024} & Cloud patient record system (RAD) & No document analysis or tracking \\
+\cite{mahale2025} & ML on CBC, web app & Limited data, no validation at scale \\
+\cite{hussain2023} & NLP + NB/RF/SVM specialist bot & No records or prescriptions \\
+\cite{secco2025} & LLM entity extraction, timelines & Clinician-centric \\
+\cite{guo2024} & BioClinicalBERT/RoBERTa NER & Typed notes only \\
+\cite{chen2021} & Image-embedded QR codes & No medical use or security \\
+\cite{ameen2024} & Fuzzy logic + Random Forest & No trend analysis \\
+\cite{bibi2026} & OCR CBC + RF/SVM/GB/DT/LR & One region, 12 features \\
+\cite{rahul2024} & QR emergency record access & No analytics, weak security \\
+\cite{jaafr2025} & PaddleOCR + NLP + fuzzy match & Not integrated with EHR \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{System Architecture}\label{sec:arch}
+
+MediDocker is organized in three tiers (Fig.~\ref{fig:arch}). The \emph{client} is a React~18 single-page application built with Vite, with static login and sign-up pages. The \emph{application server} is a Node.js/Express~5 API on port 5000 that handles authentication, all create/read/update/delete (CRUD) operations, file uploads, report encryption, and dashboard aggregation, with MongoDB (via Mongoose) as the database. The \emph{analysis service} is a Python FastAPI application on port 8000 that performs prescription extraction, CBC extraction, current-report analysis, and history analysis. It calls a locally running Ollama server for the Qwen2.5-VL model~\cite{qwen25vl}, PaddleOCR~\cite{ppocr} for CBC images, pypdfium2 for PDFs, and the public RxNorm~\cite{rxnorm} and openFDA~\cite{openfda} web services for drug verification. Table~\ref{tab:stack} lists the technologies that are actually used in the running flow.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[node distance=2.5mm and 6mm]
+% ---- Client column ----
+\node[font=\scriptsize\bfseries, text width=38mm, align=center] (clh) {Client (browser)};
+\node[proc=38mm, below=1.5mm of clh] (spa) {React 18 SPA (Vite): Dashboard,\\Prescriptions, Reports, Expenses,\\Visits, Calendar, Settings};
+\node[proc=38mm, below=of spa] (login) {Static login / sign-up pages};
+\node[proc=38mm, below=of login] (em) {Static emergency page\\(reads fields from URL query)};
+\begin{scope}[on background layer]
+\node[grp, fit=(clh)(spa)(login)(em)] (cl) {};
+\end{scope}
+% ---- Express column ----
+\node[font=\scriptsize\bfseries, text width=42mm, align=center, right=22mm of clh] (exh) {Express API (port 5000)};
+\node[proc=42mm, below=1.5mm of exh] (auth) {Auth: bcrypt (cost 10), JWT (7 days)};
+\node[proc=42mm, below=of auth] (crud) {CRUD: profile, expenses, visits, calendar};
+\node[proc=42mm, below=of crud] (rep) {Report routes: upload + AES-256-GCM,\\analyze, correct, history, overview};
+\node[proc=42mm, below=of rep] (rxr) {Prescription routes: upload, simplify};
+\node[proc=42mm, below=of rxr] (qr) {Emergency wallpaper: QR + sharp};
+\begin{scope}[on background layer]
+\node[grp, fit=(exh)(auth)(crud)(rep)(rxr)(qr)] (ex) {};
+\end{scope}
+% ---- FastAPI column ----
+\node[font=\scriptsize\bfseries, text width=42mm, align=center, right=22mm of exh] (pyh) {FastAPI analysis service (port 8000)};
+\node[proc=42mm, below=1.5mm of pyh] (pext) {\texttt{/extract}: prescription pipeline};
+\node[proc=42mm, below=of pext] (cext) {\texttt{/cbc/extract}: PDF text, PaddleOCR,\\Qwen2.5-VL fallback};
+\node[proc=42mm, below=of cext] (bpred) {\texttt{/blood/predict}: structuring,\\validation, Section A};
+\node[proc=42mm, below=of bpred] (bhist) {\texttt{/blood/history}: trends, patterns,\\Random Forest insight (Section B)};
+\begin{scope}[on background layer]
+\node[grp, fit=(pyh)(pext)(cext)(bpred)(bhist)] (py) {};
+\end{scope}
+% ---- Storage and external services ----
+\node[store, below=4mm of ex, text width=42mm] (db) {MongoDB: users, records, reports,\\analyses, prescriptions};
+\node[store, below=2mm of db, text width=42mm] (fs) {Server files: encrypted reports\\(\texttt{.enc}), prescription images};
+\node[ext, below=4mm of py, text width=42mm] (oll) {Ollama: Qwen2.5-VL (local)};
+\node[ext, below=2mm of oll, text width=42mm] (rx) {RxNorm REST API, openFDA label API};
+% ---- Connections ----
+\draw[darr] (spa.east) -- node[above, font=\tiny, align=center]{REST\\+ JWT} (spa.east -| ex.west);
+\draw[darr] (auth.east -| ex.east) -- node[above, font=\tiny, align=center]{HTTP multipart\\/ JSON} (auth.east -| py.west);
+\draw[darr] (ex.south) -- (db.north);
+\draw[darr] (ex.south west) ++(2mm,0) |- (fs.west);
+\draw[darr] (py.south) -- (oll.north);
+\draw[arr] (py.south east) ++(-2mm,0) -- ++(0,-12.5mm) |- (rx.east);
+\draw[arr, dashed] (qr.west) -- ++(-8mm,0) |- node[above, font=\tiny, pos=0.75]{QR scan} (em.east);
+\end{tikzpicture}
+\caption{System architecture of MediDocker as implemented. Solid boxes are project code; dashed boxes are external or locally hosted services.}
+\label{fig:arch}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{Technologies in the Active Execution Path}
+\label{tab:stack}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.4cm}>{\raggedright\arraybackslash}p{6.5cm}@{}}
+\toprule
+\textbf{Tier} & \textbf{Components} \\
+\midrule
+Client & React 18, Vite 5, Recharts (line/bar charts), axios, lucide-react, HTML Canvas and Web Share API \\
+Server & Node.js, Express 5, Mongoose 9, multer, bcrypt, jsonwebtoken, Node \texttt{crypto} (AES-256-GCM), sharp, qrcode \\
+Analysis & Python, FastAPI, Pydantic, ollama client, Qwen2.5-VL, PaddleOCR 2.9, OpenCV, pypdfium2, RapidFuzz, requests, scikit-learn \\
+External & RxNorm REST API, openFDA drug label API \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textit{Authentication and data isolation.} Sign-up hashes the password with bcrypt at cost factor 10; login returns a JSON Web Token valid for seven days. Every protected route verifies the token and filters every query by the \texttt{userId} it contains, so a user can only read or change his or her own documents.
+
+\textit{Report storage.} When a CBC report is uploaded, the server generates a random 256-bit key and a 128-bit initialization vector, encrypts the file with AES-256-GCM, writes the ciphertext as a \texttt{.enc} file, and deletes the plaintext upload. The key, IV and authentication tag are stored in the report's database record. For analysis or viewing, the file is decrypted in memory; the analysis path writes a temporary plaintext file that is removed in a \texttt{finally} block.
+
+\textit{Calling the analysis service.} Before an image is sent to FastAPI, the server rotates it according to EXIF data and resizes it with sharp so that its longer side is at most 1{,}280 pixels for prescriptions and 2{,}000 pixels for CBC reports. Because VLM inference on a CPU can be slow, the server uses its own HTTP client with a ten-minute timeout and retries only when the service is not reachable. On the Python side, a process-wide lock allows only one VLM job at a time.
+
+% =====================================================================
+\section{Prescription Simplification}\label{sec:rx}
+
+Fig.~\ref{fig:rx} shows the prescription workflow. The user uploads a photograph with a title; the image is stored and a database record is created. When the user requests simplification, a result that was already produced by the current pipeline version is returned from the database; otherwise the image is sent to the \texttt{/extract} endpoint.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=2.6mm]
+\node[proc=76mm] (a) {Upload photo $\rightarrow$ stored; record created in MongoDB};
+\node[dec, below=of a] (c) {Saved result from\\current version?};
+\node[proc=76mm, below=of c] (b) {Resize ($\le$1280\,px), POST to FastAPI \texttt{/extract}};
+\node[proc=76mm, below=of b] (q) {Qwen2.5-VL (temperature 0, JSON schema):\\\{\texttt{name}, \texttt{dosage}, \texttt{generic}\} per medicine};
+\node[proc=76mm, below=of q] (d) {Remove duplicates by (name, dosage)};
+\node[proc=76mm, below=of d] (v) {Verification cascade:\\(1) brand dictionary $\rightarrow$ generic $\rightarrow$ RxNorm / drug table\\(2) written name $\rightarrow$ RxNorm exact $\rightarrow$ approximate $\rightarrow$ drug table\\(3) VLM generic $\rightarrow$ RxNorm / drug table};
+\node[proc=76mm, below=of v] (s) {Dosage check against RxNorm clinical drugs (SCD)};
+\node[proc=76mm, below=of s] (p) {Purpose and warning: curated table, else openFDA label};
+\node[proc=76mm, below=of p] (f) {Confidence per medicine (Eq.~\ref{eq:conf}); average for prescription};
+\node[proc=76mm, below=of f] (o) {Save; show card; share as text or PNG image};
+\draw[arr] (a) -- (c);
+\draw[arr] (c) -- node[right, font=\tiny]{no} (b);
+\draw[arr] (b) -- (q); \draw[arr] (q) -- (d); \draw[arr] (d) -- (v);
+\draw[arr] (v) -- (s); \draw[arr] (s) -- (p); \draw[arr] (p) -- (f); \draw[arr] (f) -- (o);
+\draw[arr] (c.east) -- node[above, font=\tiny]{yes} ($(c.east -| o.east)+(3mm,0)$) |- (o.east);
+\end{tikzpicture}
+\caption{Prescription simplification workflow.}
+\label{fig:rx}
+\end{figure}
+
+\subsection{Constrained Reading with a Vision-Language Model}
+The image is shrunk again with OpenCV to a longer side of at most 1{,}280 pixels and passed to Qwen2.5-VL through Ollama with temperature 0, a 1{,}024-token output limit, and a JSON schema that allows exactly three string fields per medicine. The prompt instructs the model to treat all visible text as data, to copy the name and strength exactly as written, to exclude frequency and duration, and to give the active ingredient only when it is certain. Nothing else is taken from the model: purposes, warnings and the final ingredient are resolved by the steps below. The model's suggested generic is used only as the lowest-priority hint.
+
+\subsection{Verification Cascade}
+Written names are cleaned by removing form prefixes (\textit{Tab.}, \textit{Cap.}, \textit{Syp.}, etc.), strengths and bare numbers. Verification then proceeds in a fixed order.
+
+\textit{1) Local brand dictionary.} A dictionary of 56 common Indian brands with their generics and aliases is searched first, because some Indian brand names coincide with unrelated RxNorm entries. Exact matches on brand, generic or alias score 100; otherwise the best key is chosen by a combined similarity
+\begin{align}
+S(q,c)&=\min\!\big(100,\;B+\min(b_{\text{pre}}+b_{\text{suf}}+b_{\text{len}},10)\big),\label{eq:sim}\\
+B&=0.35\,W+0.20\,R+0.15\,P+0.15\,T_{s}+0.15\,T_{\cup},\nonumber
+\end{align}
+where $W$, $R$, $P$, $T_s$ and $T_\cup$ are the RapidFuzz WRatio, ratio, partial ratio, token-sort and token-set scores; $b_{\text{pre}}$ is 3 points per matching leading character (at most 18), $b_{\text{suf}}$ is 2 points per matching trailing character (at most 10), and $b_{\text{len}}$ is 5, 4 or 2 for a length difference of 0, 1 or 2. A match is accepted when $S\ge 88$, and the generic is then verified as below. For combination brands, the VLM's generic list is preferred when it is a verified superset of the dictionary's list.
+
+\textit{2) Written name.} Twenty common international nonproprietary names are mapped to RxNorm ingredient names (e.g., paracetamol to acetaminophen). RxNorm is queried for an exact normalized match; if none is found, up to five approximate-term candidates are retrieved and accepted only when the RapidFuzz ratio to the concept name or one of its ingredients is at least 85. The ingredients of the matched concept are read from RxNorm. If RxNorm has no match, a curated table of 182 ingredients (including medicines common in India but absent from RxNorm) is searched with an exact match or a RapidFuzz ratio of at least 90. If the written name and the VLM generic resolve to different ingredients, the generic is used and marked as AI-identified.
+
+\textit{3) VLM generic.} Only when both earlier steps fail is the model's suggested generic verified in the same way.
+
+Each result carries a status: \textit{rxnorm} (confirmed by RxNorm), \textit{known} (found only in the curated table), or \textit{unverified}. All HTTP lookups are cached on disk for 30 days, and failed lookups are not cached so that they are retried later.
+
+\subsection{Dosage Check, Purpose and Warning}
+The written strength is converted to milligrams (mg, mcg/\textmu g, g). For each verified ingredient the related RxNorm semantic clinical drugs (SCD) are retrieved, and the dosage is marked \emph{standard} when it equals one listed strength or, for combinations, the sum of the strengths (e.g., 625\,mg = 500\,mg + 125\,mg). The purpose and one key warning come from the curated table when the ingredient is listed there; otherwise they are extracted from the openFDA label (indications and usage; boxed warning or warnings section) and shortened. If neither source is available, the card tells the user to ask a doctor or pharmacist.
+
+\subsection{Confidence Score}
+Each medicine $m$ receives an integer confidence
+\begin{multline}
+C_m=\operatorname{clip}_{[0,100]}\Big(B(s)-\mathbb{1}_{s=\text{rx}}\operatorname{round}\!\big(\tfrac{100-\sigma}{2}\big)-15\,\mathbb{1}_{\text{AI}}\\
++10\,\mathbb{1}_{\text{std}}-10\,\mathbb{1}_{\text{no dose}}\Big),
+\label{eq:conf}
+\end{multline}
+where $B(\textit{rxnorm})=90$, $B(\textit{known})=75$, $B(\textit{unverified})=30$; $\sigma$ is the name similarity of the RxNorm match; $\mathbb{1}_{\text{AI}}$ indicates that the match was obtained through the VLM's generic; $\mathbb{1}_{\text{std}}$ indicates a standard dosage; and $\mathbb{1}_{\text{no dose}}$ indicates that no strength was read. The prescription confidence is the mean $\bar C=\frac{1}{M}\sum_m C_m$, and the share of verified medicines is reported alongside it. These scores are heuristic weights defined in the code; they are not calibrated probabilities.
+
+\subsection{Output}
+The result stored for each medicine contains the name as written, the verified generic (shown with Indian display names such as \textit{Paracetamol}), the normalized dosage, purpose, warning, status, RxCUI, dosage check, sources and confidence. The frontend shows it as a card with color-coded status and confidence, and it can be shared as plain text or as a PNG image drawn on an HTML canvas through the Web Share API.
+
+% =====================================================================
+\section{CBC Report Interpretation}\label{sec:cbc}
+
+The CBC module (Fig.~\ref{fig:cbc}) has two strictly separated outputs. \emph{Section~A} describes only the current report. \emph{Section~B} uses all of the patient's analysed reports to describe trends and possible patterns.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=2.6mm]
+\node[proc=62mm] (u) {Upload $\rightarrow$ AES-256-GCM encryption $\rightarrow$ \texttt{.enc} file};
+\node[proc=62mm, below=of u] (d) {Analyze: decrypt to temporary file, resize, POST \texttt{/cbc/extract}};
+\node[proc=62mm, below=of d] (e) {Extraction: PDF text (exact) $\;|\;$ PaddleOCR table parser\\$\;|\;$ Qwen2.5-VL fallback if $<4$ of 8 core values};
+\node[proc=62mm, below=of e] (s) {\texttt{/blood/predict}: canonical keys and units, reference range,\\six validation checks, LOW/NORMAL/HIGH/UNCERTAIN};
+\node[proc=62mm, below=of s] (a) {Section A: plain-language results, deviation grade,\\critical alerts, values needing verification};
+\node[proc=62mm, below=of a] (h) {\texttt{/blood/history}: trends (OLS), pattern rules with\\capped score, Random Forest group match, projection};
+\node[proc=62mm, below=of h] (ui) {Reports page and dashboard};
+\node[proc=26mm, right=4mm of a, text width=15mm] (c) {User corrects value};
+\draw[arr] (u) -- (d); \draw[arr] (d) -- (e); \draw[arr] (e) -- (s);
+\draw[arr] (s) -- (a); \draw[arr] (a) -- (h); \draw[arr] (h) -- (ui);
+\draw[arr] (a.east) -- (c.west);
+\draw[arr] (c.north) |- node[right, font=\tiny, pos=0.25]{verified} (s.east);
+\end{tikzpicture}
+\caption{CBC report workflow. Corrected values are marked as user-verified and re-enter structuring.}
+\label{fig:cbc}
+\end{figure}
+
+\subsection{Extraction}
+\textit{PDF reports.} If the upload is a PDF, the text objects of up to three pages are read with their positions and passed to the same table parser used for OCR. Because this text is exact, values found this way are treated like user-confirmed values. If fewer than five text items exist (a scanned PDF), the first page is rendered at 200~dpi and processed as an image.
+
+\textit{OCR path.} The image is scaled so that its longer side is about 2{,}000 pixels (upscaling up to $3.5\times$ with cubic interpolation, which helps preserve decimal points), and long horizontal and vertical table lines are erased by morphological opening with $\max(40,w/25)\times1$ and $1\times\max(40,h/25)$ kernels. PaddleOCR (with angle classification) returns text boxes; boxes with confidence below 0.5 are dropped. Boxes are grouped into rows when their vertical centres differ by at most $\max(8, 0.6h)$ pixels, where $h$ is the box height. The header row locates the Result, Unit and Reference columns so that a reference number is never taken as the result. Numeric tokens are parsed with common OCR substitutions (O$\rightarrow$0, I/l$\rightarrow$1, S$\rightarrow$5, B$\rightarrow$8), decimal commas and Indian digit grouping, while the raw text (e.g., ``03'') is kept. Each value cell is then re-read from a $3\times$ enlarged crop; if the two readings differ, the value is flagged and the second reading is stored as a suggestion. Patient sex, age and the collection or report date are detected from the header text with regular expressions.
+
+\textit{Fallback.} If fewer than four of eight core parameters (hemoglobin, RBC, hematocrit, MCV, MCH, MCHC, WBC, platelets) are found, the image (longer side at most 1{,}024 pixels) is sent to Qwen2.5-VL with instructions to copy numbers exactly, without computing, converting, or interpreting them. The returned values receive an extraction confidence of 0.8.
+
+\subsection{Structuring and Reference Ranges}
+Each parameter name is mapped to one of 20 canonical keys (Hb, Hct, RBC, MCV, MCH, MCHC, RDW, WBC, platelets, MPV, and five differential counts as percentages and as absolute counts). Values are converted to canonical units (g/dL, \%, fL, pg, $10^{12}$/L for RBC and $10^{9}$/L for other counts). When the unit cannot be read, the scale is inferred from the magnitude and flagged. The reference range is chosen in this order: the range printed on the report, using the sex-specific range when the sex is known; if the sex is unknown and the report prints both ranges, both are kept; only when no range is printed is a typical adult range used, and the result is labelled as a general range. A printed range that differs from the typical range by more than a factor of four is checked for lost decimal points and corrected or replaced, with a note. Classification is deterministic, with inclusive bounds:
+\begin{equation}
+\text{status}(v)=\begin{cases}
+\text{LOW}, & v<L\\
+\text{HIGH}, & v>H\\
+\text{NORMAL}, & \text{otherwise}
+\end{cases}
+\label{eq:status}
+\end{equation}
+When the sex is unknown and the male and female ranges give different results, the status is UNCERTAIN.
+
+\subsection{Validation of Extracted Values}
+No check ever changes a value. Problems are recorded as flags, and the extraction confidence is reduced multiplicatively:
+\begin{equation}
+c = c_0\prod_{f\in F}\pi_f,\qquad \text{suspect}\iff c<0.6 \;\lor\; F\cap F_{\text{hard}}\neq\emptyset,
+\label{eq:vconf}
+\end{equation}
+where $c_0$ is the OCR confidence (0.9 when unknown, 1.0 for user-verified values), $F$ is the set of flags, and $\pi_f$ are penalty factors (e.g., 0.2 for an implausible value, 0.5 for an OCR disagreement, 0.6 for an inconsistent differential sum, 0.7 for a value far outside the range). Values flagged as far outside the range are also suspect. Table~\ref{tab:checks} lists the six checks. For the red-cell indices, the implementation compares
+\begin{equation}
+\text{MCHC}\approx\frac{100\,\text{Hb}}{\text{Hct}},\;\;
+\text{MCH}\approx\frac{10\,\text{Hb}}{\text{RBC}},\;\;
+\text{MCV}\approx\frac{10\,\text{Hct}}{\text{RBC}},
+\label{eq:indices}
+\end{equation}
+and flags a parameter when its relations deviate by more than 12\% and none of its relations agree. Suspect values are excluded from all interpretation until the user confirms or corrects them. When a correction is saved, the values are marked as user-verified and the analysis is recomputed.
+
+\begin{table}[t]
+\centering
+\caption{Consistency Checks on Extracted CBC Values}
+\label{tab:checks}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{0.3cm}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{5.4cm}@{}}
+\toprule
+\# & \textbf{Check} & \textbf{Rule in code} \\
+\midrule
+1 & Second OCR reading & Disagreement dropped if the second reading is implausible, or if the first is in range and the second is far from it \\
+2 & Plausibility & Outside hard physiological limits, or a percentage outside $[0,100]$ \\
+  & Far from range & $v>3H$ or $v<L/3$, and a single-digit or decimal-point correction lands inside the range (becomes the suggestion) \\
+3 & Duplicates & Same parameter listed twice with different values \\
+4 & Differential sum & Five percentages: $|\Sigma-100|>3$; four: $\Sigma>103$; the culprit is located when one correction fixes the sum \\
+5 & Absolute vs.\ \% & $|A-W p/100|>\max(0.15E,\,0.06)$, where $E=W p/100$ \\
+6 & Red-cell indices & Eq.~(\ref{eq:indices}), relative error $>12\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Section A: Current Report}
+For each usable value, Section~A gives a one-sentence description of what the test measures and whether the value is below, within, or above the range. Out-of-range values are graded as mild, moderate or marked. For Hb, Hct and RBC, the relative distance beyond the limit is compared with 5\% and 20\%; for WBC, platelets, and absolute neutrophil and lymphocyte counts, it is compared with 15\% and 50\%. For other parameters, the gap is expressed as a fraction of the range width (0.5 and 1.5). Critical alerts are raised for Hb $<7$\,g/dL, platelets $<20\times10^9$/L (warning below 50), absolute neutrophils $<0.5\times10^9$/L, and WBC $>50\times10^9$/L. A headline and counts of normal, abnormal, uncertain and to-be-verified results summarize the report.
+
+\subsection{Section B: Trends Across Reports}
+Only validated or user-verified values from reports dated within three years of the latest one enter a time series, and only when the canonical unit matches. For a series $(t_i, y_i)$, with $t$ in days from the first report, the slope is the ordinary least-squares estimate
+\begin{equation}
+\beta=\frac{\sum_i (t_i-\bar t)(y_i-\bar y)}{\sum_i (t_i-\bar t)^2}.
+\label{eq:ols}
+\end{equation}
+A change $\Delta$ is considered significant when $|\Delta|\ge 0.15(H-L)$, or $|\Delta|\ge 0.05|y_1|$ when no range exists. With two reports, the direction follows the significance of $\Delta$ alone. With three or more, a series is \emph{fluctuating} if significant steps reverse direction at least twice, or once while the net change is less than half of the largest significant step; \emph{increasing} or \emph{decreasing} if both the fitted change $\beta(t_n-t_1)$ and the net change are significant and at least two-thirds of the steps agree, and \emph{stable} otherwise; a final step of at least half the range width and at least twice any earlier step is labelled a sudden change. Additional labels mark values that became abnormal, improved, or were abnormal in consecutive reports.
+
+\subsection{Section B: Pattern Rules and Score}
+Deterministic rules look for multi-marker patterns: iron-deficiency-type (microcytic), macrocytic and normocytic anemia patterns; high red-cell counts; low or high white cells, neutrophils, lymphocytes and eosinophils; low or high platelets; and low counts in all three cell lines. A single out-of-range value does not form a pattern unless it persists across reports, and a hemoglobin pattern is not produced when the sex is unknown. Each pattern lists its evidence as points, and the score is
+\begin{equation}
+S=\min\!\Big(\max\big(20+\textstyle\sum_k p_k,\;5\big),\;S_{\max}(n)\Big),
+\label{eq:score}
+\end{equation}
+where $p_k$ are the listed points (e.g., 8 per related out-of-range marker up to 32, 5 or 8 per supporting trend up to 24, 12 or 20 for persistence, $-5$ for a missing marker, $-8$ when RDW is normal in an iron-deficiency-type pattern) and $S_{\max}$ is 60, 69 or 95 for one, two, or three or more reports. Scores of 70 or more are labelled Strong, 45 or more Moderate, and lower scores Weak, so a single report can never produce a Strong label. Symptoms, conditions and medicines are used only if the user entered them. The interface states that the score measures agreement with a predefined pattern and is not a probability of disease.
+
+\subsection{Section B: Random Forest Group Match and Projection}
+A simplified view on the Reports page uses the latest report and up to two earlier ones. Six features are used: Hb, WBC, platelets, RBC, Hct and MCV. A Random Forest~\cite{breiman2001} (scikit-learn~\cite{sklearn}; 300 trees, minimum leaf size 2) is trained when the service starts on the bundled dataset of 1{,}500 CBC records labelled with 40 conditions (37 or 38 records each), which are mapped to 11 disease groups. A match is attempted only when at least four of the six features are valid; missing features are filled with the median of the healthy class and listed to the user. The group probability is the sum of its members' class probabilities:
+\begin{equation}
+P(g\mid\mathbf{x})=\sum_{d\in g}P(d\mid\mathbf{x}).
+\label{eq:group}
+\end{equation}
+If no key value is out of range, the result is always the normal group; if the top group is normal but another group has at least 0.25, the other group is shown. The match level is Strong for $P\ge0.6$, Moderate for $P\ge0.35$, and Weak otherwise, and up to three member conditions are listed. With three reports and at least one changing value, each changing feature is projected one average report interval ahead (at most 180 days),
+\begin{equation}
+\hat{x}_k=\operatorname{clip}\big(x_{k,T}+\beta_k\,\overline{\Delta t}\big),
+\label{eq:proj}
+\end{equation}
+clipped to the dataset's range, and the projected vector is matched again to state whether the pattern would strengthen, change, or stay near normal. General advice (tests, specialist, diet, exercise) is loaded from a static file for the matched group, and exercise advice is suppressed when a critical value is present.
+
+% =====================================================================
+\section{Records, Dashboard and Emergency Access}\label{sec:dash}
+
+\textit{Records.} Users complete an onboarding profile (age, sex, blood group, height, weight, allergies, conditions, emergency contact); BMI is computed as $\text{weight}/(\text{height}/100)^2$. Expenses (medicines, doctor visit, diagnostics, emergency, other), doctor visits and calendar events are stored with full CRUD. Appointment notifications are generated for appointment events of the current month that fall 0--7 days ahead.
+
+\textit{Dashboard.} The dashboard loads, in parallel, a report overview, prescriptions, expenses, visits and calendar events. The overview endpoint uses only stored analyses (no model call) and returns counts, the latest analysed report with its out-of-range values, and time series of Hb, WBC and platelets in canonical units with reference bands, drawn as line charts. When analysed reports exist, the Section~B history is also loaded. Expense analytics are computed on the client: monthly totals for the last 12 months, category shares, the change of the last six months over the previous six, a monthly average over the months since the first entry, and recurring items (the same reason, or else category, in at least three of the last six months). When medicines, doctor visits and diagnostics make up at least half of spending, the dashboard notes that outpatient cover may be worth checking. It does not make claims about insurance eligibility.
+
+\textit{Emergency wallpaper.} The server encodes the profile's name, age, sex, blood group, height, weight, BMI, allergies, conditions and emergency contact as query parameters of a URL pointing to a static emergency page. It renders a QR code (error-correction level L, 700 pixels wide) and composites it onto a phone wallpaper image with sharp. Scanning the code opens a page that displays the fields and a call button, without requiring login or network access to the MediDocker server.
+
+% =====================================================================
+\section{Results and Discussion}\label{sec:res}
+
+No clinical study, user study, or labelled prescription test set exists in the project. The results below are therefore limited to (i) the automated test suite, (ii) cross-validation of the Random Forest on the bundled dataset, and (iii) outputs of the running code on test inputs included in the repository. We re-ran (i)--(iii) for this paper.
+
+\subsection{Regression Tests}
+The Python test suite contains 56 tests over units, number parsing, reference-range parsing, classification, misread flagging, trends, pattern rules, and the health insight. Running it gave 28/29, 17/17 and 10/10 passes (55/56 overall). The failing test renders synthetic report images and reads them with Tesseract as a stand-in OCR engine. In our run, all values in the clean image were read correctly, but the patient's sex was not detected from the rendered header. The production PaddleOCR path is not exercised by the automated tests.
+
+\subsection{Random Forest Group Matching}
+Table~\ref{tab:rf} reports 5-fold stratified cross-validation of the classifier on the bundled dataset, as computed by the project's evaluation routine. Exact-condition accuracy is modest because six CBC values cannot separate conditions such as vitamin~B12 and folate deficiency. This is why the interface leads with the group and lists up to three conditions. The origin of the dataset is not documented in the repository, and its classes are nearly balanced. These figures therefore describe agreement with this dataset only and must not be read as clinical accuracy.
+
+\begin{table}[t]
+\centering
+\caption{Random Forest, 5-Fold Stratified Cross-Validation}
+\label{tab:rf}
+\scriptsize
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{Setting} & \textbf{Value} \\
+\midrule
+Records / conditions / groups & 1{,}500 / 40 / 11 \\
+Features & Hb, WBC, PLT, RBC, Hct, MCV \\
+Model & Random Forest, 300 trees, min.\ leaf 2 \\
+\midrule
+Exact-condition accuracy & 56.0\% \\
+True condition in top 3 & 87.7\% \\
+Group accuracy & 81.3\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Worked Example: Single Report}
+Table~\ref{tab:case1} shows Section~A for a test case that the repository associates with a sample report stored in the project (male, 31 years). All ranges were taken from the report; for Hb and Hct the male range was selected from the printed male/female ranges. Four values were out of range. Section~B produced one pattern, ``possible normocytic anemia pattern with paler red cells,'' with score $20+32=52$ (Moderate), below the single-report cap of 60. For the same values with the sex set to female, no anemia pattern was produced, because Hb 11.8\,g/dL lies within the printed female range. The Random Forest view returned the normal/near-normal group with $P=0.34$ (Weak), with a note that only small changes were found. For mild normocytic changes, then, the six-feature classifier is less specific than the rule layer, which is why both are shown with their own explanations.
+
+\begin{table}[t]
+\centering
+\caption{Section A Output for a Test Report (Male, 31 Years)}
+\label{tab:case1}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.9cm}llll@{}}
+\toprule
+\textbf{Parameter} & \textbf{Value} & \textbf{Range (report)} & \textbf{Status} & \textbf{Grade} \\
+\midrule
+Hemoglobin & 11.8 g/dL & 13--17 (men) & LOW & moderate \\
+RBC count & 4.2 $\times10^{12}$/L & 4.5--6.1 & LOW & moderate \\
+Hematocrit & 34\% & 40--55 (men) & LOW & moderate \\
+MCHC & 31 g/dL & 32--36 & LOW & mild \\
+MCV, MCH, WBC, PLT & -- & report ranges & NORMAL & -- \\
+Neut., Lymph., Mono., Eos.\ (\%) & -- & report ranges & NORMAL & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Worked Example: Misread Detection}
+Using the same test report, two OCR errors were injected. When the monocyte value printed as ``03'' was read as ``83'', the value was flagged as far outside the range and as breaking the differential sum; its confidence dropped from 0.9 to 0.38, it was marked suspect, and 3.0 was offered as the suggested value. When WBC 8.3 was read as ``83'', it was flagged as far outside the range, marked suspect (confidence 0.63), and 8.3 was suggested. In both cases the stored value was not changed; the user is asked to confirm it.
+
+\subsection{Worked Example: Three Reports}
+Table~\ref{tab:trend} shows Section~B for a test series of three reports three months apart (female, 30 years) in which Hb, RBC, Hct and MCV fall together. The rule engine produced an iron-deficiency-type pattern with score 85 (Strong): $20$ (criteria) $+24$ (three markers low) $+24$ (three supporting trends) $+10$ (markers agree) $+12$ (persistence over two reports) $-5$ (RDW missing). The Random Forest matched the iron-deficiency-type group with $P=0.95$ (iron-deficiency anemia 56\%, chronic blood loss 29\%, thalassemia 9\%), and the projection (Eq.~\ref{eq:proj}, 90 days) gave Hb 9.2\,g/dL, RBC $3.6\times10^{12}$/L, Hct 27.0\% and MCV 64.5\,fL, reported as ``this pattern gets stronger in about 3 months.'' A matching series of stable normal values produced ``values are stable,'' the normal group ($P=0.87$), and no pattern. These cases are synthetic test fixtures; they illustrate the behaviour of the rules and are not evidence of diagnostic performance.
+
+\begin{table}[t]
+\centering
+\caption{Section B Trend Output for a Three-Report Test Series}
+\label{tab:trend}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lll>{\raggedright\arraybackslash}p{2.7cm}@{}}
+\toprule
+\textbf{Param.} & \textbf{Feb / May / Aug} & \textbf{Direction} & \textbf{Trend labels} \\
+\midrule
+Hb & 12.8 / 11.6 / 10.4 & decreasing & gradual decrease, persistent \\
+Hct & 39 / 35 / 31 & decreasing & gradual decrease, persistent \\
+RBC & 4.5 / 4.2 / 3.9 & decreasing & gradual decrease, became abnormal \\
+MCV & 84 / 78 / 71 & decreasing & gradual decrease, persistent \\
+WBC & 7.0 / 7.0 / 7.0 & stable & -- \\
+PLT & 300 / 320 / 340 & stable & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Prescription Simplification}
+The project contains no labelled set of prescription images, so recognition accuracy, verification rate and processing time were not measured, and none are reported here. What the implementation does guarantee is structural. (i) The VLM output is schema-constrained to name, dosage and generic, so it cannot introduce purposes or warnings. (ii) Every medicine is labelled RxNorm-verified, known, or not verified, with the source of each statement. (iii) Confidence decreases when verification relies on the model's own generic, when the RxNorm match is approximate, or when no strength was read. A quantitative evaluation of this pipeline against pharmacist-transcribed prescriptions is the most important missing experiment.
+
+\subsection{Discussion}
+Keeping the generative model in a read-only role and delegating interpretation to deterministic, inspectable rules makes each statement traceable to a value, a range, or a terminology entry. The cost is coverage: medicines absent from the brand dictionary, RxNorm, and the curated table remain unverified, and CBC patterns are limited to those written as rules. The validation layer directly addresses OCR errors, which are also noted in related work~\cite{guo2024,jaafr2025}. Unlike single-report classifiers~\cite{mahale2025,ameen2024,bibi2026}, the CBC module uses report dates, trends and persistence, and it caps confidence when history is short.
+
+% =====================================================================
+\section{Implementation Status}
+
+Table~\ref{tab:status} separates the components that run in the current flow from files in the repository that are not called. Only the former are described in this paper.
+
+\begin{table}[t]
+\centering
+\caption{Active Components Versus Unused Files}
+\label{tab:status}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{4.1cm}@{}}
+\toprule
+\textbf{Active (described here)} & \textbf{Present but not in the active flow} \\
+\midrule
+Qwen prescription pipeline, drug verification, curated drug facts, brand dictionary & Earlier PaddleOCR + SciSpacy + BioBERT prescription pipeline and its OCR, NER, extraction and RxNorm-client modules \\
+CBC PDF/OCR/VLM extraction, structuring, validation, Sections A and B, RF insight & Weighted CBC health-score interpreter (never called; the score is always empty) and an older ML blood model \\
+Express auth via \texttt{/signup} and \texttt{/login} & OTP sign-up routes (email sender commented out) \\
+Dashboard, expenses, visits, calendar, emergency QR & Chatbot route (Gemini): present, but it calls a model version the provider no longer offers; not evaluated \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Limitations}
+
+\begin{itemize}
+  \item \textit{No clinical or user validation.} Pattern scores are rule weights and RF outputs agree only with an undocumented dataset; neither is a diagnostic probability.
+  \item \textit{Prescription accuracy not measured.} No labelled evaluation exists for extraction, verification, or dosage checks.
+  \item \textit{Security.} The AES key of each report is stored in the same database record as its metadata, prescription images are stored unencrypted and served as static files, and the emergency QR carries personal data in readable form in its URL.
+  \item \textit{Resources.} The VLM runs locally; on CPU-only machines a single image can take minutes, and only one VLM job runs at a time.
+  \item \textit{Coverage.} Drug knowledge is limited to 56 brands, 182 curated ingredients, RxNorm (US-centric) and openFDA labels; CBC interpretation covers 20 parameters and the rules listed above.
+  \item \textit{External dependence.} Verification requires the RxNorm and openFDA services; when they are unreachable, medicines fall back to the local tables or remain unverified.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusion and Future Work}
+
+MediDocker combines a patient-owned health record with two document interpretation modules. Both are designed so that a generative model only reads and every explanation is traceable to a terminology source, a drug label, a curated table, or a deterministic rule. The CBC module adds unit normalization, report-specific ranges, six consistency checks against OCR misreads, least-squares trends, capped rule-based pattern scores, and a Random Forest group match (81.3\% group accuracy in cross-validation on the bundled dataset). Future work should prioritize a labelled prescription evaluation, validation of the CBC patterns on de-identified clinical data, key management separate from the database, encryption of prescription images, and a tokenized emergency link instead of plaintext QR data.
+
+% =====================================================================
+\begin{thebibliography}{00}
+
+\bibitem{musa2024} M.~O. Musa \textit{et al.}, ``Design and development of a patient record management information system,'' \textit{Int. J. Eng. Sci. (IJES)}, vol.~[VOL.], no.~[NO.], pp.~[PAGES], 2024.
+
+\bibitem{mahale2025} V.~V. Mahale, S. Wagh, R. Sable, and P. Pardeshi, ``SympCare: A web-driven diagnostic framework for CBC-based disease prediction using machine learning,'' in \textit{Proc. [CONFERENCE NAME]}, IEEE, 2025, pp.~[PAGES], doi:~[DOI].
+
+\bibitem{hussain2023} S.~M. Hussain, ``HealthBot: A chatbot system for specialist recommendation based on symptoms input,'' \textit{Int. J. Creative Res. Thoughts (IJCRT)}, vol.~[VOL.], no.~[NO.], pp.~[PAGES], 2023.
+
+\bibitem{secco2025} C.~A. Secco and K. Nazemi, ``A modular visual analytics dashboard for patient health data,'' \textit{Inf. Vis.}, vol.~[VOL.], no.~[NO.], pp.~[PAGES], 2025, doi:~[DOI].
+
+\bibitem{guo2024} Y. Guo \textit{et al.}, ``Detection of medication mentions and medication change events in clinical notes using transformer-based models,'' in \textit{MEDINFO 2023---The Future Is Accessible}, Studies in Health Technology and Informatics, vol.~[VOL.]. Amsterdam, The Netherlands: IOS Press, 2024, pp.~[PAGES].
+
+\bibitem{chen2021} S.-K. Chen and Y.-W. Ti, ``A design of multi-purpose image-based QR code,'' \textit{Symmetry}, vol.~[VOL.], no.~[NO.], Art.~no.~[ARTICLE NO.], 2021, doi:~[DOI].
+
+\bibitem{ameen2024} S. Ameen, R. Balachandran, and T. Theodoridis, ``Deriving hematological disease classes using fuzzy logic and expert knowledge: A comprehensive machine learning approach with CBC parameters,'' 2024, \textit{arXiv:2406.13015}.
+
+\bibitem{bibi2026} M. Bibi and W.~K. Saeed, ``AI-enabled multi-disease diagnosis using low-cost CBC reports,'' \textit{Frontiers in [JOURNAL NAME]}, vol.~[VOL.], Art.~no.~[ARTICLE NO.], 2026, doi:~[DOI].
+
+\bibitem{rahul2024} Rahul \textit{et al.}, ``A comprehensive approach to using QR code technology and digital health tracking to improve emergency medical response,'' \textit{Int. J. Eng. Res. Manage. Technol. (IJERMT)}, vol.~[VOL.], no.~[NO.], pp.~[PAGES], 2024.
+
+\bibitem{jaafr2025} [AUTHOR NAME(S)], ``Intelligent system for scanning \& processing doctor's prescriptions using OCR and NLP,'' \textit{J. [JOURNAL NAME] (JAAFR)}, vol.~[VOL.], no.~[NO.], pp.~[PAGES], 2025.
+
+\bibitem{qwen25vl} S. Bai \textit{et al.}, ``Qwen2.5-VL technical report,'' 2025, \textit{arXiv:2502.13923}.
+
+\bibitem{ppocr} Y. Du \textit{et al.}, ``PP-OCR: A practical ultra lightweight OCR system,'' 2020, \textit{arXiv:2009.09941}.
+
+\bibitem{rxnorm} S.~J. Nelson, K. Zeng, J. Kilbourne, T. Powell, and R. Moore, ``Normalized names for clinical drugs: RxNorm at 6 years,'' \textit{J. Amer. Med. Inform. Assoc.}, vol.~18, no.~4, pp.~441--448, 2011.
+
+\bibitem{openfda} T.~A. Kass-Hout \textit{et al.}, ``OpenFDA: An innovative platform providing access to a wealth of FDA's publicly available data,'' \textit{J. Amer. Med. Inform. Assoc.}, vol.~23, no.~3, pp.~596--600, 2016.
+
+\bibitem{breiman2001} L. Breiman, ``Random forests,'' \textit{Mach. Learn.}, vol.~45, no.~1, pp.~5--32, 2001.
+
+\bibitem{sklearn} F. Pedregosa \textit{et al.}, ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol.~12, pp.~2825--2830, 2011.
+
+\end{thebibliography}
+
+\end{document}

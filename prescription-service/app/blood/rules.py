@@ -70,6 +70,23 @@ def _fmt(v) -> str:
     return t or "0"
 
 
+def _plain_titles() -> dict:
+    """Plain-language titles shared with the summary screen (data/explanations.json)."""
+    global _PLAIN
+    if _PLAIN is None:
+        import json
+        from pathlib import Path
+        try:
+            data = json.loads((Path(__file__).resolve().parent / "data" / "explanations.json").read_text(encoding="utf-8"))
+            _PLAIN = {k: v["title"] for k, v in data.get("patterns", {}).items()}
+        except (OSError, ValueError):
+            _PLAIN = {}
+    return _PLAIN
+
+
+_PLAIN: dict | None = None
+
+
 def _strength(score: int) -> str:
     return "Strong" if score >= 70 else "Moderate" if score >= 45 else "Weak"
 
@@ -251,9 +268,14 @@ class Pattern:
             score = 5
         basis = ("Current report only" if self.ctx.mode == "single" else
                  f"{self.ctx.n} reports over {self.ctx.tr(self.keys[0]).get('durationText') or 'time'}")
+        plain = _plain_titles().get(self.id)
+        if plain and "developing" in self.title.lower():
+            plain = "Your iron may be starting to run low"
         return {
             "id": self.id,
-            "title": self.title,
+            "title": plain or self.title,
+            "plainTitle": plain,
+            "medicalTitle": self.title,
             "strength": _strength(score),
             "score": score,
             "scoreNote": SCORE_NOTE,

@@ -74,10 +74,15 @@ function PatternCard({ p, darkMode, textColor, mutedColor, border }) {
     <div style={{ border: `1px solid ${border}`, borderLeft: `5px solid ${st.color}`, borderRadius: 10,
                   padding: 18, background: darkMode ? "#0b1522" : "#fff" }}>
       <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.7, color: mutedColor }}>
-        POSSIBLE HEALTH PATTERN · {p.basedOn}
+        WHAT WE FOUND · {p.basedOn}
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginTop: 4 }}>
-        <div style={{ fontSize: 18, fontWeight: 800, color: textColor }}>{p.title}</div>
+        <div>
+          <div style={{ fontSize: 18, fontWeight: 800, color: textColor }}>{p.title}</div>
+          {p.medicalTitle && p.medicalTitle !== p.title && (
+            <div style={{ fontSize: 12, color: mutedColor, marginTop: 2 }}>Medical term: {p.medicalTitle}</div>
+          )}
+        </div>
         <div style={{ textAlign: "right" }}>
           <span style={{ background: darkMode ? st.bgDark : st.bg, color: st.color, borderRadius: 999,
                          padding: "4px 12px", fontWeight: 800, fontSize: 13 }}>

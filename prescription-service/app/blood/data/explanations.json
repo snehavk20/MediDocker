@@ -1,0 +1,365 @@
+{
+ "_about": "Plain-language text shown on the Reports page. Written from MedlinePlus, NHS and WHO patient information; should be reviewed by a doctor before release. Code never invents text outside this file.",
+ "parameters": {
+  "HGB": {
+   "name": "Hemoglobin",
+   "what": "carries oxygen around your body",
+   "low": {
+    "meaning": "Your blood is carrying less oxygen than before.",
+    "ifContinues": "You may start to feel tired, weak, dizzy or short of breath, especially when active.",
+    "short": "May make you feel tired or breathless."
+   },
+   "high": {
+    "meaning": "Your blood has more red cells than usual, which can make it thicker.",
+    "ifContinues": "Thicker blood can raise the risk of clots. It is often caused by dehydration or smoking.",
+    "short": "Often from dehydration or smoking."
+   }
+  },
+  "HCT": {
+   "name": "Hematocrit (PCV)",
+   "what": "is the share of your blood made of red cells",
+   "low": {
+    "meaning": "A smaller share of your blood is red cells.",
+    "ifContinues": "This usually moves with hemoglobin and can cause tiredness and breathlessness.",
+    "short": "Moves with hemoglobin - may cause tiredness."
+   },
+   "high": {
+    "meaning": "A bigger share of your blood is red cells.",
+    "ifContinues": "Thicker blood can raise the risk of clots; drinking enough water matters.",
+    "short": "Drink enough water; ask a doctor if it stays high."
+   }
+  },
+  "RBC": {
+   "name": "Red blood cells",
+   "what": "carry oxygen",
+   "low": {
+    "meaning": "You have fewer red blood cells than before.",
+    "ifContinues": "Fewer red cells means less oxygen for your body, which can cause tiredness.",
+    "short": "Less oxygen for your body."
+   },
+   "high": {
+    "meaning": "You have more red blood cells than before.",
+    "ifContinues": "If this keeps rising, a doctor may check why (for example dehydration, smoking or lung problems).",
+    "short": "Often from dehydration or smoking."
+   }
+  },
+  "MCV": {
+   "name": "Red cell size (MCV)",
+   "what": "is the average size of your red cells",
+   "low": {
+    "meaning": "Your red cells are getting smaller.",
+    "ifContinues": "Small red cells are often an early sign of low iron, before hemoglobin drops.",
+    "short": "Often an early sign of low iron."
+   },
+   "high": {
+    "meaning": "Your red cells are getting larger.",
+    "ifContinues": "Large red cells are often linked to low vitamin B12 or folate, alcohol or thyroid problems.",
+    "short": "Often linked to low B12 or folate."
+   }
+  },
+  "MCH": {
+   "name": "Hemoglobin per red cell (MCH)",
+   "what": "is how much hemoglobin each red cell carries",
+   "low": {
+    "meaning": "Each red cell is carrying less hemoglobin.",
+    "ifContinues": "This often goes with low iron and can lead to anemia.",
+    "short": "Often goes with low iron."
+   },
+   "high": {
+    "meaning": "Each red cell is carrying more hemoglobin than usual.",
+    "ifContinues": "This usually goes with large red cells (see MCV).",
+    "short": "Usually goes with larger red cells."
+   }
+  },
+  "RDW": {
+   "name": "Red cell size variation (RDW)",
+   "what": "shows how much your red cells differ in size",
+   "low": {
+    "meaning": "Your red cells are very even in size.",
+    "ifContinues": "This is rarely important on its own.",
+    "short": "Rarely important alone."
+   },
+   "high": {
+    "meaning": "Your red cells are becoming more uneven in size.",
+    "ifContinues": "This is often an early sign that your body is short of iron, B12 or folate.",
+    "short": "Often an early sign of low iron, B12 or folate."
+   }
+  },
+  "WBC": {
+   "name": "White blood cells",
+   "what": "fight infection",
+   "low": {
+    "meaning": "You have fewer infection-fighting cells than before.",
+    "ifContinues": "If it keeps falling, you may catch infections more easily.",
+    "short": "You may catch infections more easily."
+   },
+   "high": {
+    "meaning": "You have more infection-fighting cells than before.",
+    "ifContinues": "This is common during infection or inflammation. If it stays high when you are well, a doctor should check why.",
+    "short": "Common with infection or inflammation."
+   }
+  },
+  "NEUT_abs": {
+   "name": "Neutrophils",
+   "what": "fight bacterial infections",
+   "low": {
+    "meaning": "You have fewer bacteria-fighting cells.",
+    "ifContinues": "Very low levels make bacterial infections more likely - a fever then needs prompt care.",
+    "short": "Higher risk of bacterial infections."
+   },
+   "high": {
+    "meaning": "You have more bacteria-fighting cells.",
+    "ifContinues": "Usually due to infection, inflammation, stress, smoking or steroid medicines.",
+    "short": "Usually from infection or inflammation."
+   }
+  },
+  "LYM_abs": {
+   "name": "Lymphocytes",
+   "what": "fight viral infections",
+   "low": {
+    "meaning": "You have fewer virus-fighting cells.",
+    "ifContinues": "Can happen after infections, with stress or steroid medicines; if it stays low, a doctor may look further.",
+    "short": "Can follow infections or stress."
+   },
+   "high": {
+    "meaning": "You have more virus-fighting cells.",
+    "ifContinues": "Common during or after a viral infection; if it stays high for months, a doctor may look further.",
+    "short": "Common after a viral infection."
+   }
+  },
+  "EOS_abs": {
+   "name": "Eosinophils",
+   "what": "are involved in allergies and fighting parasites",
+   "low": {
+    "meaning": "Fewer allergy-related white cells.",
+    "ifContinues": "Usually not important on its own.",
+    "short": "Usually not important."
+   },
+   "high": {
+    "meaning": "More allergy-related white cells.",
+    "ifContinues": "Often linked to allergies, asthma, eczema or worm infections.",
+    "short": "Often allergies, asthma or worms."
+   }
+  },
+  "PLT": {
+   "name": "Platelets",
+   "what": "help your blood clot",
+   "low": {
+    "meaning": "You have fewer clotting cells than before.",
+    "ifContinues": "If it keeps falling you may bruise or bleed more easily (gums, nose, heavy periods).",
+    "short": "You may bruise or bleed more easily."
+   },
+   "high": {
+    "meaning": "You have more clotting cells than before.",
+    "ifContinues": "Often a reaction to low iron, infection or inflammation; if it stays high, a doctor should check why.",
+    "short": "Often from low iron or inflammation."
+   }
+  },
+  "MCHC": {
+   "name": "Hemoglobin concentration in red cells (MCHC)",
+   "what": "is how concentrated the hemoglobin is inside your red cells",
+   "low": {
+    "meaning": "Your red cells are paler than usual (less concentrated hemoglobin).",
+    "ifContinues": "Pale red cells are often linked to low iron.",
+    "short": "Paler red cells - often low iron."
+   },
+   "high": {
+    "meaning": "Your red cells have more concentrated hemoglobin than usual.",
+    "ifContinues": "This is uncommon; a doctor may check the sample or look for a red-cell condition.",
+    "short": "Uncommon - a doctor may recheck."
+   }
+  }
+ },
+ "patterns": {
+  "iron_deficiency_type": {
+   "title": "Your iron may be running low",
+   "whyItMatters": "Low iron is the most common cause of anemia. Caught early, it is easy to fix with diet or iron tablets.",
+   "confirmTest": "Ferritin test",
+   "doctor": "General physician",
+   "when": "within 2-4 weeks",
+   "advice": "iron_type",
+   "warningSigns": [
+    "Breathless at rest or chest pain",
+    "Fainting or severe dizziness",
+    "Black stools or very heavy periods"
+   ]
+  },
+  "macrocytic": {
+   "title": "Your vitamin B12 or folate may be low",
+   "whyItMatters": "Low B12 or folate can cause anemia and, for B12, nerve problems. Both are easy to treat once confirmed.",
+   "confirmTest": "Vitamin B12 and folate tests",
+   "doctor": "General physician",
+   "when": "within 2-4 weeks",
+   "advice": "b12_folate_type",
+   "warningSigns": [
+    "Numbness or tingling in hands or feet",
+    "Trouble walking or balance problems",
+    "Breathless at rest"
+   ]
+  },
+  "normocytic": {
+   "title": "Your hemoglobin is low - the cause needs checking",
+   "whyItMatters": "Low hemoglobin with normal-sized red cells can come from blood loss, long-term illness, kidney problems or an early deficiency.",
+   "confirmTest": "Reticulocyte count, ferritin and kidney function tests",
+   "doctor": "General physician",
+   "when": "within 2-4 weeks",
+   "advice": "chronic_illness",
+   "warningSigns": [
+    "Breathless at rest or chest pain",
+    "Fainting",
+    "Black or bloody stools"
+   ]
+  },
+  "erythrocytosis": {
+   "title": "Your red cell count is staying high",
+   "whyItMatters": "Thicker blood can raise the risk of clots. It is often due to dehydration or smoking, but should be checked if it persists.",
+   "confirmTest": "Repeat CBC when well hydrated",
+   "doctor": "General physician",
+   "when": "within a month",
+   "advice": "high_counts",
+   "warningSigns": [
+    "Severe headache or blurred vision",
+    "Chest pain",
+    "Pain or swelling in one leg"
+   ]
+  },
+  "leukocytosis": {
+   "title": "Your white cells are staying high",
+   "whyItMatters": "White cells rise with infection or inflammation. If they stay high when you feel well, a doctor should find out why.",
+   "confirmTest": "CRP / ESR and a blood smear",
+   "doctor": "General physician",
+   "when": "within 2-4 weeks",
+   "advice": "infection",
+   "warningSigns": [
+    "High fever or chills",
+    "Unexplained weight loss or night sweats"
+   ]
+  },
+  "neutrophilia": {
+   "title": "Your bacteria-fighting cells are staying high",
+   "whyItMatters": "Usually due to infection, inflammation, smoking or steroids; persistent rises should be explained.",
+   "confirmTest": "CRP / ESR",
+   "doctor": "General physician",
+   "when": "within 2-4 weeks",
+   "advice": "infection",
+   "warningSigns": [
+    "High fever or chills"
+   ]
+  },
+  "lymphocytosis": {
+   "title": "Your virus-fighting cells are staying high",
+   "whyItMatters": "Common after viral infections. If it lasts for months, doctors usually look further.",
+   "confirmTest": "Repeat CBC and blood smear",
+   "doctor": "General physician",
+   "when": "within a month",
+   "advice": "infection",
+   "warningSigns": [
+    "Swollen glands that don't go away",
+    "Night sweats or weight loss"
+   ]
+  },
+  "leukopenia": {
+   "title": "Your white cells are staying low",
+   "whyItMatters": "Low white cells can make infections more likely. Causes include recent viral illness, some medicines or low B12/folate.",
+   "confirmTest": "Repeat CBC with differential, B12 and folate",
+   "doctor": "General physician",
+   "when": "within 2 weeks",
+   "advice": "low_wbc",
+   "warningSigns": [
+    "Fever of 38°C (100.4°F) or more",
+    "Frequent or slow-healing infections"
+   ]
+  },
+  "neutropenia": {
+   "title": "Your bacteria-fighting cells are staying low",
+   "whyItMatters": "Low neutrophils raise the chance of infections. Some people naturally run low, but it needs checking.",
+   "confirmTest": "Repeat CBC with differential",
+   "doctor": "General physician",
+   "when": "within 2 weeks",
+   "advice": "low_wbc",
+   "warningSigns": [
+    "Fever of 38°C (100.4°F) or more - seek care the same day",
+    "Mouth ulcers or sore throat that won't go away"
+   ]
+  },
+  "lymphopenia": {
+   "title": "Your virus-fighting cells are staying low",
+   "whyItMatters": "Can follow infections, stress or steroid medicines; if it stays low, a doctor may look further.",
+   "confirmTest": "Repeat CBC with differential",
+   "doctor": "General physician",
+   "when": "within a month",
+   "advice": "low_wbc",
+   "warningSigns": [
+    "Frequent infections"
+   ]
+  },
+  "eosinophil": {
+   "title": "Your allergy-related cells are raised",
+   "whyItMatters": "Often linked to allergies, asthma, eczema, worm infections or medicine reactions.",
+   "confirmTest": "Repeat CBC; stool test if you have stomach symptoms",
+   "doctor": "General physician",
+   "when": "within a month",
+   "advice": null,
+   "warningSigns": [
+    "Wheezing or breathing difficulty",
+    "Widespread rash or swelling"
+   ]
+  },
+  "thrombocytopenia": {
+   "title": "Your platelets are staying low",
+   "whyItMatters": "Platelets stop bleeding. A low count can come from infections (like dengue), medicines, liver or immune problems.",
+   "confirmTest": "Repeat platelet count and blood smear",
+   "doctor": "General physician",
+   "when": "within 1-2 weeks",
+   "advice": "low_platelets",
+   "warningSigns": [
+    "Bleeding gums or nosebleeds that won't stop",
+    "Tiny red spots on the skin",
+    "Blood in urine or stool"
+   ]
+  },
+  "thrombocytosis": {
+   "title": "Your platelets are staying high",
+   "whyItMatters": "Often a reaction to low iron, infection or inflammation. If it persists without a reason, it should be checked.",
+   "confirmTest": "Ferritin and CRP",
+   "doctor": "General physician",
+   "when": "within a month",
+   "advice": "high_counts",
+   "warningSigns": [
+    "Pain or swelling in one leg",
+    "Chest pain or sudden breathlessness"
+   ]
+  },
+  "pancytopenia": {
+   "title": "All three blood cell types are low",
+   "whyItMatters": "When red cells, white cells and platelets are all low, doctors look for a shared cause such as a vitamin deficiency, infection, medicine effect or bone-marrow problem.",
+   "confirmTest": "Blood smear, B12 and folate",
+   "doctor": "Hematologist or physician",
+   "when": "within a few days",
+   "advice": "marrow_low",
+   "urgent": true,
+   "warningSigns": [
+    "Fever",
+    "Any unusual bleeding",
+    "Severe tiredness or breathlessness"
+   ]
+  }
+ },
+ "screening": {
+  "iron_deficiency": {
+   "pattern": "iron_deficiency_type",
+   "title": "Your iron stores may be low",
+   "advice": "iron_type"
+  },
+  "b12_deficiency": {
+   "pattern": "macrocytic",
+   "title": "Your vitamin B12 may be low",
+   "advice": "b12_folate_type"
+  },
+  "folate_deficiency": {
+   "pattern": "macrocytic",
+   "title": "Your folate may be low",
+   "advice": "b12_folate_type"
+  }
+ }
+}

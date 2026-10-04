@@ -1,321 +1,362 @@
 // ─── HEALTH SUMMARY (Reports page) ──────────────────────────────────────────
-// Short, visual summary of the last 3 CBC reports:
-//   header        - status + one-line headline
-//   value tiles   - 6 key values, each with a small line graph across reports
-//   pattern       - closest pattern group + where it is heading
-//   next steps    - doctor, diet, exercise (2-3 short points each)
-// Details (reasons, full tips, warning signs) stay behind small toggles.
-// Data: analysis.history.insight  (prescription-service app/blood/insight.py)
+// Short, scannable summary of ALL the user's CBC reports. Reads in ~5 seconds:
+//   hero        - am I okay? (ring = values in normal range)
+//   body tiles  - Oxygen / Immunity / Clotting, tap to see the values
+//   since last  - better / worse / same
+//   worth knowing - max 3 short cards, tap for more
+//   next step   - ONE main action + recheck date
+//   good news   - green chips
+// Data: analysis.history.insight.simple  (prescription-service app/blood/insight.py)
 
 import { useState } from "react";
 import { palette } from "../data/constants.js";
 import { Card } from "./SharedUI.jsx";
 
-const TONE = {
-  good: { label: "Healthy", color: "#18794e", soft: "#e8f4ee", softDark: "#052e16" },
-  watch: { label: "Needs attention", color: "#b25e09", soft: "#fbf1e3", softDark: "#422006" },
-  see_doctor: { label: "See a doctor", color: "#b42318", soft: "#fcedeb", softDark: "#450a0a" },
+const LEVEL = {
+  good: { color: "#18794e", soft: "#e8f4ee", softDark: "#0b2e1d", emoji: "😊" },
+  watch: { color: "#c26a0a", soft: "#fdf3e4", softDark: "#3a2208", emoji: "👀" },
+  see_doctor: { color: "#c0322a", soft: "#fdeeec", softDark: "#3d0f0c", emoji: "⚠️" },
 };
-const STATUS = {
-  LOW: { text: "Low", color: "#b42318" },
-  HIGH: { text: "High", color: "#b25e09" },
-  NORMAL: { text: "Normal", color: "#18794e" },
+const STATE = {
+  good: { color: "#18794e", colorDark: "#4ade80", bg: "#e8f4ee", bgDark: "#0b2e1d" },
+  watch: { color: "#c26a0a", colorDark: "#fbbf24", bg: "#fdf3e4", bgDark: "#3a2208" },
+  bad: { color: "#c0322a", colorDark: "#f87171", bg: "#fdeeec", bgDark: "#3d0f0c" },
 };
-const TOWARDS_COLOR = { improving: "#18794e", worsening: "#b42318", drifting: "#b25e09" };
+const tint = (st, dark) => (dark ? st.colorDark : st.color);
+const STATUS_COLOR = { LOW: "#c0322a", HIGH: "#c26a0a", NORMAL: "#18794e" };
 
 const fmt = (v) => (v == null ? "–" : Number(v).toFixed(2).replace(/\.?0+$/, ""));
 const monthYear = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: "short", year: "numeric" }) : "");
-const month = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: "short" }) : "");
+const addDays = (iso, days) => {
+  const d = new Date(iso);
+  d.setDate(d.getDate() + days);
+  return d.toISOString();
+};
 
-/* Small line graph with the normal range shaded. */
-function Sparkline({ values, statuses, refLow, refHigh, dark }) {
-  const W = 160, H = 46, P = 6;
-  const all = [...values, ...(refLow != null ? [refLow] : []), ...(refHigh != null ? [refHigh] : [])];
+const CSS = `
+@keyframes mdUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes mdRing { from { stroke-dashoffset: var(--md-full); } }
+.md-up { animation: mdUp .45s ease both; }
+.md-tap { transition: transform .15s ease, box-shadow .15s ease; }
+.md-tap:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(15,23,42,.08); }
+@media (prefers-reduced-motion: reduce) { .md-up, .md-ring { animation: none !important; } .md-tap:hover { transform: none; } }
+`;
+
+function Ring({ normal, total, color, track }) {
+  const r = 34, C = 2 * Math.PI * r;
+  const frac = total ? normal / total : 0;
+  return (
+    <svg width="88" height="88" viewBox="0 0 88 88" role="img" aria-label={`${normal} of ${total} values normal`}>
+      <circle cx="44" cy="44" r={r} fill="none" stroke={track} strokeWidth="8" />
+      <circle className="md-ring" cx="44" cy="44" r={r} fill="none" stroke={color} strokeWidth="8" strokeLinecap="round"
+              strokeDasharray={C} strokeDashoffset={C * (1 - frac)} transform="rotate(-90 44 44)"
+              style={{ "--md-full": C, animation: "mdRing 1s ease-out both" }} />
+      <text x="44" y="42" textAnchor="middle" fontSize="20" fontWeight="800" fill={color}>{normal}/{total}</text>
+      <text x="44" y="58" textAnchor="middle" fontSize="10" fill={color} opacity=".85">normal</text>
+    </svg>
+  );
+}
+
+function MiniGraph({ values, statuses, refLow, refHigh, personal, dark }) {
+  if (!values || values.length < 2) return null;
+  const W = 240, H = 54, P = 6;
+  const all = [...values, refLow, refHigh, personal?.low, personal?.high].filter((v) => v != null);
   let min = Math.min(...all), max = Math.max(...all);
-  const pad = (max - min) * 0.18 || Math.abs(max) * 0.1 || 1;
+  const pad = (max - min) * 0.12 || 1;
   min -= pad; max += pad;
-  const x = (i) => (values.length === 1 ? W / 2 : P + (i * (W - 2 * P)) / (values.length - 1));
+  const x = (i) => P + (i * (W - 2 * P)) / (values.length - 1);
   const y = (v) => H - P - ((v - min) / (max - min)) * (H - 2 * P);
-  const path = values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" role="img"
          aria-label={`Values: ${values.map(fmt).join(", ")}`}>
       {refLow != null && refHigh != null && (
         <rect x={0} y={y(refHigh)} width={W} height={Math.max(1, y(refLow) - y(refHigh))}
-              fill={dark ? "#14532d" : "#e8f4ee"} opacity={dark ? 0.55 : 0.9} rx={3} />
+              fill={dark ? "#14532d" : "#e8f4ee"} opacity={dark ? 0.5 : 1} rx={4} />
       )}
-      {values.length > 1 && (
-        <path d={path} fill="none" stroke={dark ? "#93c5fd" : "#1f5fad"} strokeWidth={2}
-              strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      {personal && (
+        <rect x={0} y={y(personal.high)} width={W} height={Math.max(1, y(personal.low) - y(personal.high))}
+              fill="none" stroke={dark ? "#93c5fd" : "#1f5fad"} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
       )}
+      <path d={values.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join(" ")} fill="none"
+            stroke={dark ? "#cbd5e1" : "#334155"} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
       {values.map((v, i) => (
-        <circle key={i} cx={x(i)} cy={y(v)} r={i === values.length - 1 ? 4 : 2.6}
-                fill={(STATUS[statuses?.[i]] || STATUS.NORMAL).color}
-                stroke={dark ? "#152235" : "#fff"} strokeWidth={1.5} />
+        <circle key={i} cx={x(i)} cy={y(v)} r={i === values.length - 1 ? 4.5 : 3}
+                fill={STATUS_COLOR[statuses?.[i]] || STATUS_COLOR.NORMAL} stroke={dark ? "#0b1522" : "#fff"} strokeWidth="1.5" />
       ))}
     </svg>
   );
 }
 
-function Tile({ t, dark, c }) {
-  const st = STATUS[t.status] || STATUS.NORMAL;
-  const changeColor = TOWARDS_COLOR[t.towards] || c.muted;
+function SystemTile({ s, open, onToggle, dark, c, delay }) {
+  const st = STATE[s.state] || STATE.good;
   return (
-    <div style={{ border: `1px solid ${c.border}`, borderRadius: 12, padding: "12px 12px 10px", background: c.panel }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: c.muted }}>{t.name}</span>
-        <span style={{ fontSize: 11, fontWeight: 700, color: st.color }}>● {st.text}</span>
+    <button onClick={onToggle} className="md-up md-tap" aria-expanded={open}
+            style={{ animationDelay: `${delay}ms`, textAlign: "left", cursor: "pointer", border: `1px solid ${open ? tint(st, dark) : c.border}`, alignContent: "start",
+                     borderRadius: 16, padding: "12px 10px 10px", minWidth: 0, background: dark ? st.bgDark : st.bg, color: c.text,
+                     display: "grid", gap: 4, font: "inherit" }}>
+      <div style={{ fontSize: 26, lineHeight: 1 }} aria-hidden="true">{s.icon}</div>
+      <div style={{ fontSize: 14, fontWeight: 800 }}>{s.title}</div>
+      <div style={{ fontSize: 11, color: c.muted }}>{s.sub}</div>
+      <div style={{ fontSize: 14, fontWeight: 800, color: tint(st, dark), marginTop: 2, whiteSpace: "nowrap" }}>
+        {s.state === "good" ? "✓ " : ""}{s.word} {s.arrow}
       </div>
-      <div style={{ fontSize: 22, fontWeight: 800, color: c.text, margin: "2px 0 4px" }}>
-        {fmt(t.value)} <span style={{ fontSize: 12, fontWeight: 500, color: c.muted }}>{t.unit}</span>
-      </div>
-      <Sparkline values={t.series} statuses={t.statuses} refLow={t.refLow} refHigh={t.refHigh} dark={dark} />
-      <div style={{ fontSize: 11, marginTop: 4, color: t.change != null ? changeColor : c.muted, fontWeight: 600 }}>
-        {t.change != null
-          ? `${t.change > 0 ? "▲" : t.change < 0 ? "▼" : "■"} ${fmt(Math.abs(t.change))} since ${month(t.dates[0])}`
-          : t.refLow != null ? `Normal ${fmt(t.refLow)}–${fmt(t.refHigh)}` : " "}
-      </div>
-    </div>
-  );
-}
-
-function MiniList({ items, mark, color, c }) {
-  return (
-    <div style={{ display: "grid", gap: 6 }}>
-      {items.map((t, i) => (
-        <div key={i} style={{ display: "flex", gap: 8, fontSize: 13, color: c.text, lineHeight: 1.35 }}>
-          <span style={{ color, fontWeight: 800, width: 12, flexShrink: 0 }}>{mark}</span>
-          <span>{t}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Box({ title, children, c, tint }) {
-  return (
-    <div style={{ border: `1px solid ${c.border}`, borderRadius: 12, padding: 14, background: tint || c.panel }}>
-      <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.6, color: c.muted, marginBottom: 10 }}>{title}</div>
-      {children}
-    </div>
-  );
-}
-
-function LinkButton({ children, onClick }) {
-  return (
-    <button onClick={onClick}
-            style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontSize: 12,
-                     fontWeight: 700, color: palette.primaryDark }}>
-      {children}
     </button>
   );
 }
 
-export default function HealthInsightCard({ insight, darkMode, onShowDetails }) {
-  const [open, setOpen] = useState(null); // "why" | "tips" | "warn"
-  if (!insight) return null;
+function KnowCard({ it, dark, c, delay }) {
+  const [open, setOpen] = useState(false);
+  const st = STATE[it.tone] || (it.kind === "pattern" ? STATE.watch : STATE.watch);
+  return (
+    <div className="md-up" style={{ animationDelay: `${delay}ms`, border: `1px solid ${c.border}`, borderLeft: `5px solid ${tint(st, dark)}`,
+                                    borderRadius: 14, padding: "12px 14px", background: c.panel, display: "grid", gap: 6 }}>
+      <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+        <span style={{ fontSize: 20 }} aria-hidden="true">{it.icon}</span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
+            <span style={{ fontSize: 15, fontWeight: 800, color: c.text }}>{it.title}</span>
+            {it.tag && (
+              <span style={{ fontSize: 11, fontWeight: 800, padding: "2px 8px", borderRadius: 99,
+                             background: dark ? st.bgDark : st.bg, color: tint(st, dark) }}>{it.tag}</span>
+            )}
+          </div>
+          {it.numbers && <div style={{ fontSize: 13, fontWeight: 700, color: c.muted, marginTop: 2 }}>{it.numbers}</div>}
+          <div style={{ fontSize: 14, color: c.text, marginTop: 2 }}>{it.line}</div>
+        </div>
+      </div>
+      <MiniGraph values={it.values} statuses={it.statuses} refLow={it.refLow} refHigh={it.refHigh}
+                 personal={it.personalNormal} dark={dark} />
+      {it.more?.length > 0 && (
+        <button onClick={() => setOpen((v) => !v)} style={{ ...linkStyle, color: dark ? "#93c5fd" : linkStyle.color, justifySelf: "start" }} aria-expanded={open}>
+          {open ? "Less ▲" : "Why? ▼"}
+        </button>
+      )}
+      {open && (
+        <div style={{ fontSize: 13, color: c.text, display: "grid", gap: 4, padding: "8px 10px", borderRadius: 10, background: c.soft }}>
+          {it.more.map((m, i) => <div key={i}>• {m}</div>)}
+        </div>
+      )}
+    </div>
+  );
+}
 
+
+function Spotlight({ p, dark, c }) {
+  const st = p.urgent ? STATE.bad : STATE.watch;
+  const col = tint(st, dark);
+  return (
+    <div className="md-up" style={{ animationDelay: "60ms", borderRadius: 18, border: `2px solid ${col}`,
+                                    background: c.panel, overflow: "hidden" }}>
+      <div style={{ padding: "14px 16px 12px", background: dark ? st.bgDark : st.bg }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <span style={{ fontSize: 12, fontWeight: 900, letterSpacing: 0.7, color: col }}>🔎 WHAT WE FOUND</span>
+          <span style={{ fontSize: 11, fontWeight: 800, padding: "2px 9px", borderRadius: 99, background: c.panel, color: col }}>
+            {p.certainty}
+          </span>
+        </div>
+        <div style={{ fontSize: 20, fontWeight: 900, color: c.text, marginTop: 6, lineHeight: 1.25 }}>{p.title}</div>
+        <div style={{ fontSize: 12, color: c.muted, marginTop: 2 }}>{p.certaintyText} · {p.basedOn}</div>
+      </div>
+      <div style={{ padding: "12px 16px 14px", display: "grid", gap: 10 }}>
+        <div style={{ fontSize: 14, color: c.text, lineHeight: 1.5 }}>{p.meaning}</div>
+        {p.evidence?.length > 0 && (
+          <div style={{ display: "grid", gap: 5 }}>
+            <div style={{ fontSize: 12, fontWeight: 800, color: c.muted }}>WHY WE THINK SO</div>
+            {p.evidence.map((e, i) => (
+              <div key={i} style={{ fontSize: 14, color: c.text, display: "flex", gap: 8 }}>
+                <span style={{ color: dark ? "#4ade80" : "#18794e", fontWeight: 900 }}>✓</span><span>{e}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <div style={{ borderRadius: 12, padding: "10px 12px", background: dark ? "#10243f" : "#eaf1fa",
+                      fontSize: 15, fontWeight: 800, color: dark ? "#bfdbfe" : palette.primaryDark }}>
+          🧪 Confirm with: {p.test}
+          {p.when && <span style={{ fontSize: 13, fontWeight: 600, color: c.muted }}> · {p.when}</span>}
+        </div>
+        <div style={{ fontSize: 12, color: c.muted }}>ℹ️ {p.note}</div>
+      </div>
+    </div>
+  );
+}
+
+const linkStyle = {
+  background: "none", border: "none", padding: 0, cursor: "pointer", fontSize: 13,
+  fontWeight: 700, color: palette.primaryDark, font: "inherit",
+};
+
+export default function HealthInsightCard({ insight, darkMode, onShowDetails }) {
+  const [openSys, setOpenSys] = useState(null);
+  const [showWarn, setShowWarn] = useState(false);
+  if (!insight) return null;
+  const dark = darkMode;
   const c = {
-    text: darkMode ? "#e2e8f0" : "#0b1522",
-    muted: darkMode ? "#94a3b8" : "#64748b",
-    border: darkMode ? "#253650" : "#e2e8f0",
-    panel: darkMode ? "#0b1522" : "#ffffff",
-    soft: darkMode ? "#152235" : "#f8fafc",
+    text: dark ? "#e2e8f0" : "#0b1522",
+    muted: dark ? "#94a3b8" : "#5b6b80",
+    border: dark ? "#253650" : "#e5e9f0",
+    panel: dark ? "#0b1522" : "#ffffff",
+    soft: dark ? "#152235" : "#f3f6fa",
   };
 
-  if (!insight.available) {
+  if (!insight.available || !insight.simple) {
     return (
-      <Card darkMode={darkMode} style={{ padding: 16 }}>
-        <div style={{ fontSize: 14, color: darkMode ? "#fde68a" : "#8a4a06" }}>
-          Health summary unavailable: {insight.reason || "unknown error"}
-        </div>
+      <Card darkMode={dark}>
+        <div style={{ fontSize: 13, color: c.muted }}>Health summary unavailable{insight.reason ? `: ${insight.reason}` : "."}</div>
       </Card>
     );
   }
 
-  const tone = TONE[insight.tone] || TONE.watch;
-  const { trend, match, heading, advice, glance, tiles = [] } = insight;
-  const q = advice?.quick || {};
-  const used = trend?.reportsUsed || [];
-  const span = used.length > 1 ? `${monthYear(used[0].date)} – ${monthYear(used[used.length - 1].date)}` : monthYear(used[0]?.date);
-  const toggle = (k) => setOpen((v) => (v === k ? null : k));
-
-  // Headline = the main finding, e.g. "Hemoglobin low and falling · 3 more values out of range"
-  const out = tiles.filter((t) => t.status === "LOW" || t.status === "HIGH");
-  const lead = tiles.find((t) => t.towards === "worsening") || out[0];
-  const headline = lead
-    ? `${lead.name} ${lead.status === "HIGH" ? "high" : lead.status === "LOW" ? "low" : "changing"}` +
-      (lead.towards === "worsening" ? (lead.direction === "increasing" ? " and rising" : " and falling") : "") +
-      (out.filter((t) => t !== lead).length > 0
-        ? ` · ${out.filter((t) => t !== lead).length} more value${out.filter((t) => t !== lead).length === 1 ? "" : "s"} out of range`
-        : "")
-    : insight.headline;
-  const when = { urgent: "As soon as possible", soon: "Within a week", routine: "In the next few weeks" }[insight.urgency];
+  const s = insight.simple;
+  const lv = LEVEL[s.hero.level] || LEVEL.watch;
+  const sys = s.systems.find((x) => x.id === openSys);
+  const since = s.sinceLast;
+  // the spotlight already shows the confirm test, so "Do this next" leads with the doctor visit instead
+  const main = s.pattern && s.nextStep?.main?.kind === "test"
+    ? (s.nextStep.doctor ? { kind: "doctor", text: s.nextStep.doctor } : null)
+    : s.nextStep?.main;
+  const recheckIso = s.nextStep?.recheckInDays && insight.lastReportDate
+    ? addDays(insight.lastReportDate, s.nextStep.recheckInDays) : null;
+  const recheck = recheckIso ? monthYear(recheckIso) : null;
+  const recheckDue = recheckIso && new Date(recheckIso) <= new Date();
 
   return (
-    <Card darkMode={darkMode} style={{ padding: 0, overflow: "hidden" }}>
-      {/* HEADER */}
-      <div style={{ padding: "18px 20px", borderBottom: `1px solid ${c.border}`,
-                    display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-        <div style={{ minWidth: 0 }}>
-          <span style={{ display: "inline-block", fontSize: 11, fontWeight: 800, letterSpacing: 0.5, color: tone.color,
-                         background: darkMode ? tone.softDark : tone.soft, borderRadius: 99, padding: "3px 10px" }}>
-            {tone.label.toUpperCase()}
-          </span>
-          <h2 style={{ margin: "8px 0 2px", fontSize: 20, color: c.text }}>{headline}</h2>
-          <div style={{ fontSize: 13, color: c.muted }}>
-            {trend.mode === "single" ? "Upload more reports to see your trend." : trend.sentence}
-            <span style={{ margin: "0 6px" }}>·</span>
-            {used.length} report{used.length === 1 ? "" : "s"}, {span}
+    <Card darkMode={dark} style={{ padding: 0, overflow: "hidden" }}>
+      <style>{CSS}</style>
+
+      {/* HERO */}
+      <div className="md-up" style={{ padding: "20px 20px 18px", background: dark ? lv.softDark : lv.soft,
+                                      display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
+        {s.hero.total > 0 && <Ring normal={s.hero.normal} total={s.hero.total} color={dark ? ({ good: "#4ade80", watch: "#fbbf24", see_doctor: "#f87171" }[s.hero.level] || lv.color) : lv.color} track={dark ? "#1e293b" : "#ffffff"} />}
+        <div style={{ flex: "1 1 200px", minWidth: 0 }}>
+          <div style={{ fontSize: 22, fontWeight: 900, color: c.text, lineHeight: 1.2 }}>
+            {s.hero.title} <span aria-hidden="true">{lv.emoji}</span>
           </div>
+          <div style={{ fontSize: 13, color: c.muted, marginTop: 4 }}>{s.hero.basedOn}</div>
         </div>
       </div>
 
-      <div style={{ padding: 20, display: "grid", gap: 16 }}>
-        {(insight.alerts || []).length > 0 && (
-          <div style={{ padding: "10px 12px", borderRadius: 10, fontSize: 13, fontWeight: 600,
-                        background: darkMode ? "#450a0a" : "#fcedeb", color: darkMode ? "#fecaca" : "#912018" }}>
-            {insight.alerts.join(" ")} Please contact a doctor soon.
+      <div style={{ padding: 18, display: "grid", gap: 18 }}>
+        {/* URGENT */}
+        {insight.alerts?.length > 0 && (
+          <div role="alert" className="md-up" style={{ padding: "12px 14px", borderRadius: 14, background: dark ? "#3d0f0c" : "#fdeeec",
+                                                      color: dark ? "#fecaca" : "#9b1c14", fontWeight: 800, fontSize: 14, display: "grid", gap: 4 }}>
+            {insight.alerts.map((a, i) => <div key={i}>⚠️ {a}</div>)}
           </div>
         )}
 
-        {/* VALUE TILES */}
-        {tiles.length > 0 && (
-          <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))" }}>
-            {tiles.map((t) => <Tile key={t.key} t={t} dark={darkMode} c={c} />)}
-          </div>
-        )}
-        {glance?.needsCheck > 0 && (
-          <div style={{ fontSize: 12, color: "#8a4a06" }}>
-            {glance.needsCheck} value{glance.needsCheck === 1 ? "" : "s"} need{glance.needsCheck === 1 ? "s" : ""} checking.{" "}
-            {onShowDetails && <LinkButton onClick={onShowDetails}>Review values</LinkButton>}
-          </div>
-        )}
+        {/* PATTERN SPOTLIGHT - the most important finding comes first */}
+        {s.pattern && <Spotlight p={s.pattern} dark={dark} c={c} />}
 
-        {/* PATTERN + NEXT STEP */}
-        <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
-          <Box title="LIKELY PATTERN" c={c}>
-            {match ? (
-              <>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: c.text }}>{match.title}</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: c.muted, whiteSpace: "nowrap" }}>{match.match}%</div>
-                </div>
-                <div style={{ height: 6, borderRadius: 99, background: c.border, margin: "8px 0 10px", overflow: "hidden" }}>
-                  <div style={{ width: `${match.match}%`, height: "100%", borderRadius: 99,
-                                background: match.id === "normal" ? "#18794e" : "#475c8a" }} />
-                </div>
-                {q.summary && <div style={{ fontSize: 13, color: c.text, marginBottom: 8 }}>{q.summary}</div>}
-                {match.conditions.length > 0 && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: heading?.available ? 10 : 0 }}>
-                    {match.conditions.map((x) => (
-                      <span key={x.name} style={{ fontSize: 12, fontWeight: 600, padding: "3px 9px", borderRadius: 99,
-                                                  background: darkMode ? "#2e1065" : "#eef0f6", color: darkMode ? "#c9d0e6" : "#3b4a75" }}>
-                        {x.name}
-                      </span>
-                    ))}
+        {/* BODY TILES */}
+        {s.systems.length > 0 && (
+          <div>
+            <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+              {s.systems.map((x, i) => (
+                <SystemTile key={x.id} s={x} dark={dark} c={c} delay={80 + i * 70} open={openSys === x.id}
+                            onToggle={() => setOpenSys((v) => (v === x.id ? null : x.id))} />
+              ))}
+            </div>
+            {sys && (
+              <div className="md-up" style={{ marginTop: 10, border: `1px solid ${c.border}`, borderRadius: 14, overflow: "hidden" }}>
+                {sys.values.map((v, i) => (
+                  <div key={v.key} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "9px 12px",
+                                            background: i % 2 ? c.soft : c.panel, fontSize: 14, color: c.text }}>
+                    <span>{v.name}</span>
+                    <span style={{ fontWeight: 800, color: STATUS_COLOR[v.status] || c.text, whiteSpace: "nowrap" }}>
+                      {fmt(v.value)} <span style={{ fontWeight: 500, color: c.muted, fontSize: 12 }}>{v.unit}</span>
+                      {v.status !== "NORMAL" && ` · ${v.status === "LOW" ? "low" : "high"}`}
+                    </span>
                   </div>
-                )}
-                {heading?.available && (
-                  <div style={{ fontSize: 12, color: c.muted, borderTop: `1px dashed ${c.border}`, paddingTop: 8 }}>
-                    <b style={{ color: c.text }}>Outlook:</b> {heading.sentence}
-                  </div>
-                )}
-              </>
-            ) : (
-              <div style={{ fontSize: 13, color: c.muted }}>{(insight.notes || [])[0] || "Not enough values for a pattern."}</div>
-            )}
-          </Box>
-
-          <Box title="NEXT STEP" c={c}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: c.text }}>{q.doctor || advice?.doctor || "Routine check-up"}</div>
-            {when && match?.id !== "normal" && (
-              <div style={{ fontSize: 12, fontWeight: 600, marginTop: 2,
-                            color: insight.urgency === "urgent" ? "#b42318" : insight.urgency === "soon" ? "#b25e09" : c.muted }}>
-                {when}
+                ))}
               </div>
             )}
-            {q.tests?.length > 0 && (
-              <>
-                <div style={{ fontSize: 12, color: c.muted, margin: "10px 0 6px" }}>Ask about</div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  {q.tests.map((x) => (
-                    <span key={x} style={{ fontSize: 12, fontWeight: 600, padding: "3px 9px", borderRadius: 99,
-                                           border: `1px solid ${c.border}`, color: c.text, background: c.soft }}>
-                      {x}
-                    </span>
-                  ))}
-                </div>
-              </>
+          </div>
+        )}
+
+        {/* SINCE LAST REPORT */}
+        {since && (
+          <div className="md-up" style={{ animationDelay: "280ms", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center",
+                                          fontSize: 14, color: c.text }}>
+            <span style={{ color: c.muted }}>Since {since.date}:</span>
+            {since.better > 0 && <Chip text={`⬆ ${since.better} better`} color={dark ? "#4ade80" : "#18794e"} bg={dark ? "#0b2e1d" : "#e8f4ee"} />}
+            {since.worse > 0 && <Chip text={`⬇ ${since.worse} worse`} color={dark ? "#f87171" : "#c0322a"} bg={dark ? "#3d0f0c" : "#fdeeec"} />}
+            <Chip text={`= ${since.same} same`} color={c.muted} bg={c.soft} />
+          </div>
+        )}
+
+        {/* WORTH KNOWING */}
+        {s.worthKnowing.length > 0 && (
+          <div style={{ display: "grid", gap: 10 }}>
+            <SectionTitle c={c}>Worth knowing</SectionTitle>
+            {s.worthKnowing.map((it, i) => <KnowCard key={i} it={it} dark={dark} c={c} delay={320 + i * 80} />)}
+          </div>
+        )}
+
+        {/* NEXT STEP */}
+        {(main || recheck) && (
+          <div className="md-up" style={{ animationDelay: "480ms", borderRadius: 16, padding: 16, display: "grid", gap: 8,
+                                          background: dark ? "#10243f" : "#eaf1fa", border: `1px solid ${dark ? "#1e3a5f" : "#cfe0f5"}` }}>
+            <SectionTitle c={c}>Do this next</SectionTitle>
+            {main && (
+              <div style={{ fontSize: 17, fontWeight: 900, color: dark ? "#bfdbfe" : palette.primaryDark }}>
+                {main.kind === "test" ? "🧪" : "🩺"} {main.text}
+                {main.when && <span style={{ fontSize: 13, fontWeight: 600, color: c.muted }}> · {main.when}</span>}
+              </div>
             )}
-          </Box>
+            {s.nextStep.tips?.length > 0 && (
+              <div style={{ fontSize: 13, color: c.text }}>🥗 {s.nextStep.tips.join(" · ")}</div>
+            )}
+            {recheck && (
+              <div style={{ fontSize: 13, color: c.text }}>
+                📅 {recheckDue ? <b>Your next CBC is due now</b> : <>Next CBC around <b>{recheck}</b></>}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* GOOD NEWS */}
+        {s.goodNews.length > 0 && (
+          <div className="md-up" style={{ animationDelay: "560ms", display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {s.goodNews.map((g) => <Chip key={g} text={`✓ ${g}`} color={dark ? "#4ade80" : "#18794e"} bg={dark ? "#0b2e1d" : "#e8f4ee"} />)}
+          </div>
+        )}
+
+        {/* FOOTER */}
+        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center", borderTop: `1px solid ${c.border}`, paddingTop: 12 }}>
+          {insight.warningSigns?.length > 0 && (
+            <button style={{ ...linkStyle, color: dark ? "#93c5fd" : linkStyle.color }} onClick={() => setShowWarn((v) => !v)} aria-expanded={showWarn}>
+              ⚠️ When to get help {showWarn ? "▲" : "▼"}
+            </button>
+          )}
+          {onShowDetails && <button style={{ ...linkStyle, color: dark ? "#93c5fd" : linkStyle.color }} onClick={onShowDetails}>Full report →</button>}
+          {insight.footer?.moreReports && <span style={{ fontSize: 12, color: c.muted }}>{insight.footer.moreReports}</span>}
         </div>
-
-        {/* DIET + EXERCISE */}
-        {advice && (
-          <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
-            <Box title="DIET" c={c} tint={darkMode ? "#052e16" : "#e8f4ee"}>
-              <MiniList items={q.eat || []} mark="✓" color="#18794e" c={c} />
-              {q.avoid?.length > 0 && (
-                <div style={{ marginTop: 8 }}>
-                  <MiniList items={q.avoid} mark="✕" color="#b42318" c={c} />
-                </div>
-              )}
-            </Box>
-            <Box title="EXERCISE" c={c} tint={darkMode ? "#172554" : "#eaf1fa"}>
-              {q.move?.length > 0 ? (
-                <MiniList items={q.move} mark="•" color="#1f5fad" c={c} />
-              ) : (
-                <div style={{ fontSize: 13, fontWeight: 600, color: "#912018" }}>See a doctor before exercising.</div>
-              )}
-            </Box>
+        {showWarn && (
+          <div style={{ marginTop: -8, padding: 12, borderRadius: 12, background: dark ? "#3d0f0c" : "#fdeeec", display: "grid", gap: 4 }}>
+            {insight.warningSigns.map((w, i) => (
+              <div key={i} style={{ fontSize: 13, color: dark ? "#fecaca" : "#9b1c14" }}>• {w}</div>
+            ))}
           </div>
         )}
-
-        {/* TOGGLES */}
-        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
-          {match?.why?.length > 0 && <LinkButton onClick={() => toggle("why")}>Why this result {open === "why" ? "▲" : "▼"}</LinkButton>}
-          {advice && <LinkButton onClick={() => toggle("tips")}>More tips {open === "tips" ? "▲" : "▼"}</LinkButton>}
-          {advice?.redFlags?.length > 0 && <LinkButton onClick={() => toggle("warn")}>Warning signs {open === "warn" ? "▲" : "▼"}</LinkButton>}
-        </div>
-
-        {open === "why" && (
-          <div style={{ padding: 12, borderRadius: 10, background: c.soft, fontSize: 13, color: c.text, display: "grid", gap: 6 }}>
-            {match.why.map((w, i) => <div key={i}>• {w}</div>)}
-            <div style={{ fontSize: 12, color: c.muted, marginTop: 4 }}>
-              Compared with {insight.model?.trainedOn || "a CBC dataset"} using a {insight.model?.name || "ML"} model
-              {insight.model?.groupAccuracy != null ? ` (right group ${Math.round(insight.model.groupAccuracy * 100)}% of the time in testing)` : ""}.
-            </div>
+        {insight.needsCheck > 0 && (
+          <div style={{ marginTop: -8, fontSize: 12, color: "#8a4a06" }}>
+            {insight.needsCheck} value{insight.needsCheck === 1 ? "" : "s"} couldn't be read clearly and {insight.needsCheck === 1 ? "wasn't" : "weren't"} used.
           </div>
         )}
-        {open === "tips" && (
-          <div style={{ padding: 12, borderRadius: 10, background: c.soft, display: "grid", gap: 10,
-                        gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 800, color: c.muted, marginBottom: 6 }}>EAT</div>
-              <MiniList items={advice.diet?.eat || []} mark="✓" color="#18794e" c={c} />
-            </div>
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 800, color: c.muted, marginBottom: 6 }}>LIMIT</div>
-              <MiniList items={advice.diet?.limit || []} mark="✕" color="#b42318" c={c} />
-            </div>
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 800, color: c.muted, marginBottom: 6 }}>EXERCISE</div>
-              <MiniList items={advice.exercise || []} mark="•" color="#1f5fad" c={c} />
-            </div>
-          </div>
-        )}
-        {open === "warn" && (
-          <div style={{ padding: 12, borderRadius: 10, background: darkMode ? "#450a0a" : "#fcedeb" }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: "#912018", marginBottom: 6 }}>SEE A DOCTOR QUICKLY IF</div>
-            <MiniList items={advice.redFlags} mark="!" color="#b42318" c={c} />
-          </div>
-        )}
-
-        <div style={{ fontSize: 11, color: c.muted }}>
-          Pattern match, not a diagnosis. Talk to a doctor about your report.
-        </div>
+        <div style={{ marginTop: -8, fontSize: 11, color: c.muted }}>Patterns in your results, not a diagnosis.</div>
       </div>
     </Card>
   );
+}
+
+function Chip({ text, color, bg }) {
+  return (
+    <span style={{ fontSize: 13, fontWeight: 700, padding: "5px 11px", borderRadius: 99, background: bg, color, whiteSpace: "nowrap" }}>
+      {text}
+    </span>
+  );
+}
+
+function SectionTitle({ children, c }) {
+  return <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 0.7, color: c.muted, textTransform: "uppercase" }}>{children}</div>;
 }

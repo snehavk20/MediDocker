@@ -179,8 +179,8 @@ def test_case1_patterns():
     male = section_b(CASE1, "male", 31)
     # low Hb (male range) + normal MCV + low MCHC => normocytic with PALER cells, never "normochromic"
     c = [x for x in male["patterns"] if x["id"] == "normocytic"]
-    assert c and "paler" in c[0]["title"].lower(), male["patterns"]
-    assert all("normochromic" not in x["title"].lower() for x in male["patterns"])
+    assert c and "paler" in c[0]["medicalTitle"].lower(), male["patterns"]
+    assert all("normochromic" not in x["medicalTitle"].lower() for x in male["patterns"])
     assert c[0]["strength"] != "Strong"                                     # single report
     female = section_b(CASE1, "female", 31)
     assert not (ids(female) & ANEMIA_IDS), female["patterns"]             # Hb 11.8 is normal for women

@@ -1,0 +1,173 @@
+{
+  "target": "b12_deficiency",
+  "title": "Low vitamin B12",
+  "confirmTest": "Vitamin B12 level",
+  "status": "experimental",
+  "trainedAt": "2026-10-04",
+  "labelDefinition": "Vitamin B12 < 200 pg/mL",
+  "modelName": "Random Forest",
+  "calibration": "sigmoid",
+  "features": [
+    "HGB",
+    "HCT",
+    "RBC",
+    "MCV",
+    "MCH",
+    "MCHC",
+    "RDW",
+    "WBC",
+    "PLT",
+    "MPV",
+    "NEUTp",
+    "LYMp",
+    "MONOp",
+    "EOSp",
+    "BASOp",
+    "NEUT_abs",
+    "LYM_abs",
+    "age",
+    "female",
+    "pregnant",
+    "mentzer",
+    "rdwi",
+    "green_king",
+    "england_fraser",
+    "srivastava",
+    "nlr",
+    "plr"
+  ],
+  "thresholds": {
+    "low": 0.0181,
+    "high": 1.01
+  },
+  "split": "random patient split (not enough data for a time/external split - collect more!)",
+  "trainedOnText": "nhanes (2,923)",
+  "testedOnText": "nhanes (1,219)",
+  "population": {
+    "strata": {
+      "female": [
+        "18-50"
+      ]
+    },
+    "includesPregnancy": false
+  },
+  "metrics": {
+    "cv": {
+      "logistic": 0.47359301807806453,
+      "random_forest": 0.5354320597450061,
+      "lightgbm": 0.4304711000302405
+    },
+    "test": {
+      "n": 1219,
+      "positives": 15,
+      "prevalence": 0.012305168170631665,
+      "auroc": 0.647563676633444,
+      "auprc": 0.022964306440596913,
+      "brier": 0.01218239746914663,
+      "calibration_slope": 1.0296277072879758,
+      "calibration_intercept": -0.25651255637909215,
+      "coverage": 0.9975389663658737,
+      "decided_accuracy": 0.9876644736842105,
+      "ppv_likely": NaN,
+      "npv_unlikely": 0.9876644736842105,
+      "sensitivity_at_low": 0.0,
+      "specificity_at_high": 1.0,
+      "share_likely": 0.0,
+      "share_uncertain": 0.002461033634126333,
+      "n_likely": 0,
+      "n_unlikely": 1216,
+      "auroc_ci": [
+        0.5075989238410595,
+        0.7813741369972119
+      ],
+      "decided_accuracy_ci": [
+        0.9814782991535533,
+        0.9926079534185249
+      ],
+      "ppv_likely_ci": [
+        NaN,
+        NaN
+      ]
+    }
+  },
+  "gates": {
+    "'Likely' is right >= 90% of the time": false,
+    "At least 30 test people got 'likely'": false,
+    "'Unlikely' is right >= 95% of the time (or zone off)": true,
+    "AUROC 95% CI lower bound >= 0.8": false,
+    "Calibration slope 0.8-1.25": true
+  },
+  "baselines": [
+    {
+      "rule": "Anemia (Hb below sex range)",
+      "sensitivity": 0.06666666666666667,
+      "specificity": 0.8737541528239202,
+      "accuracy": 0.8638228055783429
+    },
+    {
+      "rule": "Small red cells (MCV < 80)",
+      "sensitivity": 0.0,
+      "specificity": 0.9385382059800664,
+      "accuracy": 0.9269893355209188
+    },
+    {
+      "rule": "Low MCH (< 27)",
+      "sensitivity": 0.0,
+      "specificity": 0.9227574750830565,
+      "accuracy": 0.911402789171452
+    }
+  ],
+  "subgroups": [
+    {
+      "group": "sex = female",
+      "n": 627,
+      "prevalence": 0.014354066985645933
+    },
+    {
+      "group": "sex = male",
+      "n": 592,
+      "prevalence": 0.010135135135135136
+    },
+    {
+      "group": "age band = 18-50",
+      "n": 653,
+      "prevalence": 0.004594180704441042
+    },
+    {
+      "group": "age band = 50-65",
+      "n": 321,
+      "prevalence": 0.024922118380062305
+    },
+    {
+      "group": "age band = 65-120",
+      "n": 245,
+      "prevalence": 0.0163265306122449
+    },
+    {
+      "group": "pregnant = no",
+      "n": 250,
+      "prevalence": 0.0
+    },
+    {
+      "group": "pregnant = unknown",
+      "n": 953,
+      "prevalence": 0.015739769150052464,
+      "auroc": 0.6478322672352523
+    },
+    {
+      "group": "pregnant = yes",
+      "n": 16,
+      "prevalence": 0.0
+    }
+  ],
+  "headlineMetrics": {
+    "auroc": 0.648,
+    "decidedAccuracy": 0.988,
+    "ppvLikely": null,
+    "coverage": 0.998,
+    "testPeople": 1219
+  },
+  "versions": {
+    "sklearn": "1.9.0"
+  }
+}
