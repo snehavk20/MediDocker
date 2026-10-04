@@ -32,7 +32,8 @@ app.use("/api/report", reportAnalysisRoutes);
 app.use("/api/chatbot", chatbotRoutes);
 app.use("/api/emergency-wallpaper",emergencyWallpaperRoutes);
 app.use("/api/auth", authRoutes);
-app.use("/uploads", express.static("uploads"));
+// Prescription images are encrypted and served only to their owner via
+// GET /api/prescription/view/:id - the uploads folder is not public.
 app.use("/uploads1", express.static("uploads1"));
 
 // ---- CONNECT TO MONGODB ATLAS ----

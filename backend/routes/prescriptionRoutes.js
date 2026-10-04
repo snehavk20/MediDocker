@@ -14,6 +14,13 @@ const { friendlyAiError } = require("../utils/aiServiceHttp");
 
 const Prescription = require("../models/PrescriptionModel");
 
+const {
+  saveEncryptedImage,
+  readPrescriptionImage,
+  deletePrescriptionFiles,
+  mimeFromPath,
+} = require("../utils/prescriptionFile");
+
 // Bump when the Python pipeline output changes; older saved results are re-read.
 const PIPELINE_VERSION = 2;
 
@@ -84,28 +91,11 @@ const auth = (req, res, next) => {
 // MULTER STORAGE
 // ─────────────────────────────────────────────
 
-const storage = multer.diskStorage({
-
-  destination: (req, file, cb) => {
-
-    cb(null, "uploads/");
-
-  },
-
-  filename: (req, file, cb) => {
-
-    cb(
-      null,
-      Date.now() +
-        path.extname(file.originalname)
-    );
-
-  },
-
-});
-
+// Kept in memory so the unencrypted image is never written to disk;
+// it is encrypted (AES-256-GCM) before being saved.
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 20 * 1024 * 1024 },
 });
 
 // ─────────────────────────────────────────────
@@ -145,8 +135,10 @@ router.post(
 
           name,
 
-          imageUrl:
-            req.file.path.replace(/\\/g, "/"),
+          ...saveEncryptedImage(
+            req.file.buffer,
+            req.file.mimetype
+          ),
 
         });
 
@@ -237,7 +229,7 @@ const simplifyHandler = async (req, res) => {
 
     const result =
       await simplifyPrescription(
-        prescription.imageUrl
+        readPrescriptionImage(prescription)
       );
 
     const updated = await saveExtractedData(
@@ -274,6 +266,48 @@ router.post("/simplify/:id", auth, simplifyHandler);
 
 // alias kept for older clients
 router.post("/parse/:id", auth, simplifyHandler);
+
+// ─────────────────────────────────────────────
+// 4. VIEW PRESCRIPTION IMAGE (decrypted for the owner only)
+// ─────────────────────────────────────────────
+
+router.get("/view/:id", auth, async (req, res) => {
+
+  try {
+
+    const prescription =
+      await Prescription.findOne({
+        _id: req.params.id,
+        userId: req.userId,
+      });
+
+    if (!prescription) {
+      return res.status(404).json({
+        error: "Prescription not found",
+      });
+    }
+
+    const image = readPrescriptionImage(prescription);
+
+    res.set(
+      "Content-Type",
+      prescription.mimeType || mimeFromPath(prescription.imageUrl)
+    );
+    res.set("Cache-Control", "private, no-store");
+
+    res.send(image);
+
+  } catch (err) {
+
+    console.error("VIEW PRESCRIPTION ERROR:", err.message);
+
+    res.status(500).json({
+      error: "Unable to open this prescription image",
+    });
+
+  }
+
+});
 
 // ─────────────────────────────────────────────
 // 5. GET STORED EXTRACTION
@@ -405,15 +439,8 @@ router.delete("/:id", auth, async (req, res) => {
 
     }
 
-    // DELETE IMAGE FROM UPLOADS FOLDER
-    if (
-      prescription.imageUrl &&
-      fs.existsSync(prescription.imageUrl)
-    ) {
-
-      fs.unlinkSync(prescription.imageUrl);
-
-    }
+    // DELETE THE STORED (ENCRYPTED) IMAGE
+    deletePrescriptionFiles(prescription);
 
     await Prescription.findByIdAndDelete(
       req.params.id

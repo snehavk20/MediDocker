@@ -10,7 +10,19 @@ const withUser = (fields) =>
       },
       ...fields,
     },
-    { timestamps: true }
+    {
+      timestamps: true,
+      // Never send file locations or decryption material to the browser
+      toJSON: {
+        transform: (_doc, ret) => {
+          delete ret.encryptedPath;
+          delete ret.encryptedKey;
+          delete ret.iv;
+          delete ret.authTag;
+          return ret;
+        },
+      },
+    }
   );
 
 const Report = mongoose.model(

@@ -53,7 +53,7 @@ export default function PrescriptionsPage({ darkMode }) {
 
   const [list, setList] = useState([]);
 
-  const [selectedImage, setSelectedImage] = useState(null);
+  const [selectedImage, setSelectedImage] = useState(null); // object URL of the decrypted image
 
   // prescription whose result is shown (for re-read + share card)
   const [active, setActive] = useState(null);
@@ -66,6 +66,29 @@ export default function PrescriptionsPage({ darkMode }) {
   const [editName, setEditName] = useState("");
 
   const token = localStorage.getItem("token");
+
+  // Prescription images are stored encrypted; the server decrypts them only
+  // for their owner, so fetch with the login token and show a temporary URL.
+  const openPrescriptionImage = async (id) => {
+    try {
+      const res = await axios.get(
+        `http://localhost:5000/api/prescription/view/${id}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          responseType: "blob",
+        }
+      );
+      setSelectedImage(URL.createObjectURL(res.data));
+    } catch (err) {
+      console.log("VIEW PRESCRIPTION ERROR:", err);
+      alert("Unable to open this prescription image");
+    }
+  };
+
+  const closePrescriptionImage = () => {
+    if (selectedImage) URL.revokeObjectURL(selectedImage);
+    setSelectedImage(null);
+  };
 
   // FETCH PRESCRIPTIONS
   const fetchPrescriptions = async () => {
@@ -614,7 +637,7 @@ export default function PrescriptionsPage({ darkMode }) {
                 {/* VIEW */}
                 <button
                   onClick={() =>
-                    setSelectedImage(p.imageUrl)
+                    openPrescriptionImage(p._id)
                   }
                   style={{
                     ...buttonStyle,
@@ -1087,9 +1110,7 @@ export default function PrescriptionsPage({ darkMode }) {
       {selectedImage && (
 
         <div
-          onClick={() =>
-            setSelectedImage(null)
-          }
+          onClick={closePrescriptionImage}
           style={{
             position: "fixed",
             inset: 0,
@@ -1102,7 +1123,7 @@ export default function PrescriptionsPage({ darkMode }) {
         >
 
           <img
-            src={`http://localhost:5000/${selectedImage}`}
+            src={selectedImage}
             alt=""
             style={{
               maxWidth: "85%",

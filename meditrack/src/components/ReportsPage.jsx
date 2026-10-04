@@ -192,14 +192,40 @@ export default function ReportsPage({ darkMode }) {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      setReports(Array.isArray(res.data) ? res.data : []);
+      const list = Array.isArray(res.data) ? res.data : [];
+      setReports(list);
+      return list;
     } catch (err) {
       console.log("FETCH REPORTS ERROR:", err);
+      return [];
     }
   };
 
   useEffect(() => {
-    fetchReports();
+    (async () => {
+      const list = await fetchReports();
+
+      // Opened from the dashboard ("View report"): show that report straight away.
+      // Analysed reports load their saved analysis (no new OCR run).
+      let request = null;
+      try {
+        request = JSON.parse(sessionStorage.getItem("medidocker:openReport") || "null");
+        sessionStorage.removeItem("medidocker:openReport");
+      } catch {
+        request = null;
+      }
+      const report = request && list.find((r) => String(r._id) === String(request.id));
+      if (!report) return;
+
+      if (request.analyze) {
+        handleAnalyze(report);
+      } else {
+        setSelected(report);
+        setEditingValues(false);
+        setShowPreview(true);
+        fetchImage(report._id);
+      }
+    })();
   }, []);
 
   /* =========================================================

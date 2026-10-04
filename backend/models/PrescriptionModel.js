@@ -45,17 +45,40 @@ const PrescriptionSchema = new mongoose.Schema(
       required: true,
     },
 
+    // Legacy plain-file path (prescriptions uploaded before encryption).
+    // New uploads are stored encrypted and leave this empty.
     imageUrl: {
       type: String,
-      required: true,
+      default: "",
     },
+
+    // AES-256-GCM encrypted image (same scheme as medical reports)
+    encryptedPath: { type: String, default: "" },
+    mimeType: { type: String, default: "" },
+    encryptedKey: { type: String, default: "" },
+    iv: { type: String, default: "" },
+    authTag: { type: String, default: "" },
 
     extractedData: {
       type: ExtractedDataSchema,
       default: null,
     },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    // Never send file locations or decryption material to the browser
+    toJSON: {
+      transform: (_doc, ret) => {
+        ret.encrypted = Boolean(ret.encryptedPath);
+        delete ret.encryptedPath;
+        delete ret.encryptedKey;
+        delete ret.iv;
+        delete ret.authTag;
+        delete ret.imageUrl;
+        return ret;
+      },
+    },
+  }
 );
 
 module.exports = mongoose.model("Prescription", PrescriptionSchema);

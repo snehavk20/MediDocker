@@ -12,16 +12,20 @@ const MAX_IMAGE_SIDE =
 
 /**
  * Send prescription image to the Python FastAPI extraction service.
+ * `image` is the decrypted image Buffer (or, for old callers, a file path).
  */
-const extractPrescription = async (imagePath) => {
-  if (!fs.existsSync(imagePath)) {
-    throw new Error(`Prescription image not found: ${imagePath}`);
+const extractPrescription = async (image) => {
+  const isBuffer = Buffer.isBuffer(image);
+
+  if (!isBuffer && !fs.existsSync(image)) {
+    throw new Error(`Prescription image not found: ${image}`);
   }
 
-  const imageBuffer = await prepareImage(imagePath, MAX_IMAGE_SIDE);
+  const imageBuffer = await prepareImage(image, MAX_IMAGE_SIDE);
 
-  const fileName =
-    path.basename(imagePath, path.extname(imagePath)) + ".jpg";
+  const fileName = isBuffer
+    ? "prescription.jpg"
+    : path.basename(image, path.extname(image)) + ".jpg";
 
   console.log(
     `Prescription: sent to AI service (${Math.round(imageBuffer.length / 1024)} KB), this can take a few minutes on a CPU...`

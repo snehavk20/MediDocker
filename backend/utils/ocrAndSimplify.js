@@ -5,8 +5,8 @@ const { extractPrescription } = require("./prescriptionServiceClient");
  * Qwen reads it, RxNorm verifies every medicine, and each medicine comes back
  * with name, genericName, dosage, purpose, warning and confidence.
  */
-const simplifyPrescription = async (imagePath) => {
-  const result = await extractPrescription(imagePath);
+const simplifyPrescription = async (image) => {
+  const result = await extractPrescription(image);
 
   return {
     success: result.success,

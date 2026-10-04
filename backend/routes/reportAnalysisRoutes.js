@@ -16,8 +16,8 @@ const User = require("../models/User");
 const { friendlyAiError } = require("../utils/aiServiceHttp");
 
 const {
-  encrypt,
-  decrypt,
+  encryptForStorage,
+  decryptFromStorage,
 } = require("../utils/encryption");
 
 const Report = require("../models/Report");
@@ -118,7 +118,7 @@ router.post(
         req.file.path
       );
 
-      const result = encrypt(fileBuffer);
+      const result = encryptForStorage(fileBuffer);
 
       const encryptedPath =
         req.file.path + ".enc";
@@ -145,13 +145,13 @@ router.post(
           req.file.mimetype,
 
         encryptedKey:
-          result.key.toString("hex"),
+          result.encryptedKey,
 
         iv:
-          result.iv.toString("hex"),
+          result.iv,
 
         authTag:
-          result.authTag.toString("hex"),
+          result.authTag,
       });
 
       res.json(saved);
@@ -268,21 +268,7 @@ router.post(
          DECRYPT REPORT
       ----------------------------------------------------- */
 
-      const imageData = decrypt(
-        encryptedData,
-        Buffer.from(
-          report.encryptedKey,
-          "hex"
-        ),
-        Buffer.from(
-          report.iv,
-          "hex"
-        ),
-        Buffer.from(
-          report.authTag,
-          "hex"
-        )
-      );
+      const imageData = decryptFromStorage(encryptedData, report);
 
 
       /* -----------------------------------------------------
@@ -797,7 +783,7 @@ router.get("/overview", auth, async (req, res) => {
 
         const attention = usable
           .filter((p) => ["LOW", "HIGH"].includes(normStatus(p.status)))
-          .map((p) => ({ name: p.name, status: normStatus(p.status) }));
+          .map((p) => ({ key: p.key || null, name: p.name, status: normStatus(p.status) }));
 
         return {
           id: String(r._id),
@@ -1217,21 +1203,7 @@ router.get(
         );
 
       const imageData =
-        decrypt(
-          encryptedData,
-          Buffer.from(
-            report.encryptedKey,
-            "hex"
-          ),
-          Buffer.from(
-            report.iv,
-            "hex"
-          ),
-          Buffer.from(
-            report.authTag,
-            "hex"
-          )
-        );
+        decryptFromStorage(encryptedData, report);
 
       res.set(
         "Content-Type",

@@ -18,6 +18,7 @@ const AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 10 * 60 * 1000;
  * Shrink + convert an image to JPEG. Fewer pixels = far fewer tokens for the
  * vision model = much faster. Falls back to the original file on error.
  */
+// `imagePath` may be a file path or an in-memory Buffer (decrypted file).
 const prepareImage = async (imagePath, maxSide = 1280) => {
   try {
     return await sharp(imagePath)
@@ -32,7 +33,7 @@ const prepareImage = async (imagePath, maxSide = 1280) => {
       .toBuffer();
   } catch (err) {
     console.log("Image resize failed, sending original:", err.message);
-    return fs.readFileSync(imagePath);
+    return Buffer.isBuffer(imagePath) ? imagePath : fs.readFileSync(imagePath);
   }
 };
 

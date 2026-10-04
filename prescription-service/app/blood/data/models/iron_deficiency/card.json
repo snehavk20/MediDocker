@@ -5,7 +5,7 @@
   "status": "validated",
   "trainedAt": "2026-10-04",
   "labelDefinition": "WHO 2020: ferritin < 15 ng/mL (< 12 under age 5); < 70 (< 30 under 5) if CRP > 5 mg/L",
-  "modelName": "LightGBM (gradient-boosted trees)",
+  "modelName": "Random Forest",
   "calibration": "isotonic",
   "features": [
     "HGB",
@@ -37,8 +37,8 @@
     "plr"
   ],
   "thresholds": {
-    "low": 0.0408,
-    "high": 0.8056
+    "low": 0.0792,
+    "high": 0.8361
   },
   "split": "temporal: test = period >= 2021",
   "trainedOnText": "nhanes (14,134)",
@@ -67,39 +67,38 @@
   "metrics": {
     "cv": {
       "logistic": 0.83044453052342,
-      "random_forest": 0.8373959957005175,
-      "lightgbm": 0.8474524016198728
+      "random_forest": 0.8373959957005175
     },
     "test": {
       "n": 1945,
       "positives": 478,
       "prevalence": 0.24575835475578406,
-      "auroc": 0.836274610467952,
-      "auprc": 0.6573685850579178,
-      "brier": 0.1387445838547598,
-      "calibration_slope": 1.0482538382809499,
-      "calibration_intercept": -0.6429254226312623,
-      "coverage": 0.106426735218509,
-      "decided_accuracy": 0.9420289855072463,
-      "ppv_likely": 0.9152542372881356,
-      "npv_unlikely": 0.9775280898876404,
-      "sensitivity_at_low": 0.99581589958159,
-      "specificity_at_high": 0.9931833674164963,
-      "share_likely": 0.060668380462724936,
-      "share_uncertain": 0.893573264781491,
-      "n_likely": 118,
-      "n_unlikely": 89,
+      "auroc": 0.8371958541183584,
+      "auprc": 0.668554890847705,
+      "brier": 0.1350732005941649,
+      "calibration_slope": 0.9685932942923527,
+      "calibration_intercept": -0.5967349314335465,
+      "coverage": 0.17223650385604114,
+      "decided_accuracy": 0.9582089552238806,
+      "ppv_likely": 0.9285714285714286,
+      "npv_unlikely": 0.9681274900398407,
+      "sensitivity_at_low": 0.9832635983263598,
+      "specificity_at_high": 0.9959100204498977,
+      "share_likely": 0.043187660668380465,
+      "share_uncertain": 0.8277634961439588,
+      "n_likely": 84,
+      "n_unlikely": 251,
       "auroc_ci": [
-        0.8160848833500695,
-        0.8572515309025902
+        0.814436588055495,
+        0.8579148996075471
       ],
       "decided_accuracy_ci": [
-        0.9099301908543614,
-        0.971845238095238
+        0.9350001310890882,
+        0.9802329478800067
       ],
       "ppv_likely_ci": [
-        0.865005060728745,
-        0.9638188073394496
+        0.8756671348314606,
+        0.9774067926455566
       ]
     }
   },
@@ -135,7 +134,7 @@
       "group": "sex = female",
       "n": 1811,
       "prevalence": 0.26118166758696854,
-      "auroc": 0.8288932710144514
+      "auroc": 0.8320842695386443
     },
     {
       "group": "sex = male",
@@ -151,13 +150,13 @@
       "group": "age band = 12-18",
       "n": 350,
       "prevalence": 0.26571428571428574,
-      "auroc": 0.8504665076775031
+      "auroc": 0.8542111208736037
     },
     {
       "group": "age band = 18-50",
       "n": 1334,
       "prevalence": 0.27811094452773616,
-      "auroc": 0.8187996294150411
+      "auroc": 0.8230876668541983
     },
     {
       "group": "age band = 5-12",
@@ -168,26 +167,26 @@
       "group": "pregnant = no",
       "n": 979,
       "prevalence": 0.25638406537282943,
-      "auroc": 0.8195952453920581
+      "auroc": 0.8270489470688674
     },
     {
       "group": "pregnant = unknown",
       "n": 930,
       "prevalence": 0.22043010752688172,
-      "auroc": 0.8472767031118588
+      "auroc": 0.8406089150546678
     },
     {
       "group": "pregnant = yes",
       "n": 36,
       "prevalence": 0.6111111111111112,
-      "auroc": 0.7564935064935064
+      "auroc": 0.8782467532467533
     }
   ],
   "headlineMetrics": {
-    "auroc": 0.836,
-    "decidedAccuracy": 0.942,
-    "ppvLikely": 0.915,
-    "coverage": 0.106,
+    "auroc": 0.837,
+    "decidedAccuracy": 0.958,
+    "ppvLikely": 0.929,
+    "coverage": 0.172,
     "testPeople": 1945
   },
   "versions": {

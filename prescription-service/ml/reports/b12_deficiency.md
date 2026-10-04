@@ -35,7 +35,6 @@
 
 - logistic: 0.474
 - random_forest: 0.535
-- lightgbm: 0.430
 
 ## Simple rules on the same test set
 

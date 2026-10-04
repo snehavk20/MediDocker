@@ -13,7 +13,7 @@ import {
 
 import { palette } from "../data/constants.js";
 import { Card } from "./SharedUI.jsx";
-import { dashTheme, autoGrid, IconBadge } from "./DashboardUI.jsx";
+import { dashTheme, IconBadge } from "./DashboardUI.jsx";
 import HealthHistoryCard from "./HealthHistoryCard.jsx";
 import ExpenseInsightsCard from "./ExpenseInsightsCard.jsx";
 
@@ -56,18 +56,20 @@ export default function DashboardPage({ darkMode, userProfile = {}, setActivePag
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState({});
-  const [historyState, setHistoryState] = useState({ data: null, error: null });
+  const [historyState, setHistoryState] = useState({ data: null, error: null, loading: false });
   const [updatedAt, setUpdatedAt] = useState(null);
 
   // Quick-stat columns follow the available width: 4 / 2 / 1 (no orphan tile)
   const rootRef = useRef(null);
   const [statCols, setStatCols] = useState(4);
+  const [wide, setWide] = useState(true); // two cards side by side
   useEffect(() => {
     const el = rootRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(([entry]) => {
       const w = entry.contentRect.width;
       setStatCols(w >= 900 ? 4 : w >= 480 ? 2 : 1);
+      setWide(w >= 960);
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -104,15 +106,30 @@ export default function DashboardPage({ darkMode, userProfile = {}, setActivePag
 
     // Trend / pattern analysis (needs the analysis service) — optional
     if (overview.data?.analyzedCount > 0) {
+      setHistoryState((h) => ({ ...h, loading: true }));
       try {
-        setHistoryState({ data: await getReportHistory(), error: null });
+        setHistoryState({ data: await getReportHistory(), error: null, loading: false });
       } catch (err) {
-        setHistoryState({ data: null, error: err });
+        setHistoryState({ data: null, error: err, loading: false });
       }
     } else {
-      setHistoryState({ data: null, error: null });
+      setHistoryState({ data: null, error: null, loading: false });
     }
   }, []);
+
+  // Open one report on the Reports page (ReportsPage picks this up on load).
+  // Analysed reports open with their saved analysis; others just show the file.
+  const openReport = useCallback(
+    (reportId, analyzed) => {
+      try {
+        sessionStorage.setItem("medidocker:openReport", JSON.stringify({ id: reportId, analyze: !!analyzed }));
+      } catch {
+        /* storage unavailable - just open the Reports page */
+      }
+      setActivePage?.("reports");
+    },
+    [setActivePage]
+  );
 
   useEffect(() => {
     load();
@@ -293,28 +310,35 @@ export default function DashboardPage({ darkMode, userProfile = {}, setActivePag
       </div>
 
       {/* ── Main sections ── */}
+      {/* Level 1: my health */}
       <HealthHistoryCard
         t={t}
         darkMode={darkMode}
+        wide={wide}
         loading={loading}
         error={data.overview?.error}
         onRetry={load}
         overview={overview}
         history={historyState.data}
         historyError={historyState.error}
+        historyLoading={historyState.loading}
         prescriptions={data.prescriptions?.data}
-        prescriptionsError={data.prescriptions?.error}
         profile={userProfile}
         onNavigate={setActivePage}
+        onOpenReport={openReport}
       />
 
+      {/* Level 1: my spending + insurance */}
       <ExpenseInsightsCard
         t={t}
         darkMode={darkMode}
+        wide={wide}
         loading={loading}
         error={data.expenses?.error}
         onRetry={load}
         stats={expenseStats}
+        profile={userProfile}
+        visits={data.visits?.data}
         onNavigate={setActivePage}
       />
 
