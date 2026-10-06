@@ -1,0 +1,619 @@
+%% =====================================================================
+%%  MediDocker -- IEEE conference paper
+%%  Upload architecture.png to the same Overleaf project before compiling.
+%% =====================================================================
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,backgrounds}
+\usepackage[hidelinks]{hyperref}
+
+\tikzset{
+  blk/.style={draw, rounded corners=2pt, align=center, font=\scriptsize,
+              minimum height=0.6cm, inner sep=3pt},
+  proc/.style={blk, fill=blue!7},
+  data/.style={blk, fill=gray!12},
+  dec/.style={draw, diamond, aspect=2.4, align=center, font=\scriptsize,
+              inner sep=1pt, fill=yellow!12},
+  arr/.style={-{Stealth[length=1.8mm]}, semithick},
+  lbl/.style={font=\tiny, fill=white, inner sep=1pt}
+}
+
+\makeatletter
+\newcommand{\linebreakand}{%
+  \end{@IEEEauthorhalign}
+  \hfill\mbox{}\par
+  \mbox{}\hfill\begin{@IEEEauthorhalign}
+}
+\makeatother
+
+\begin{document}
+
+\title{MediDocker - An AI-Enabled Healthcare Intelligence Ecosystem
+Integrating Clinical Decision Support, Predictive Analytics, and
+Emergency Response}
+
+\author{
+\IEEEauthorblockN{Sanika Ghume}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Technology}\\
+\textit{Usha Mittal Institute of Technology}\\
+Mumbai, India}
+\and
+\IEEEauthorblockN{Sneha Kanhurkar}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Technology}\\
+\textit{Usha Mittal Institute of Technology}\\
+Mumbai, India}
+\linebreakand
+\IEEEauthorblockN{Vedika Kulkarni}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Technology}\\
+\textit{Usha Mittal Institute of Technology}\\
+Mumbai, India}
+\and
+\IEEEauthorblockN{Prof. Shehnaz Siddique}
+\IEEEauthorblockA{\textit{Usha Mittal Institute of Technology}\\
+Mumbai, India}
+}
+
+\maketitle
+
+%% =====================================================================
+\begin{abstract}
+Patients commonly keep prescriptions, laboratory reports, doctor visit
+details and medical bills as scattered paper slips or phone photographs.
+Handwritten prescriptions are difficult to read, and a Complete Blood
+Count (CBC) report is hard to interpret without medical training.
+MediDocker is a web-based healthcare platform that brings these records
+together and explains them in plain language. It provides a personal
+health dashboard, a medical history view that combines insights from all
+modules, expense tracking with insurance insights, doctor visit records,
+calendar appointments with reminders, prescription simplification, CBC
+report interpretation, disease-group prediction and an emergency QR code.
+Prescription photographs are read by the Qwen2.5-VL vision-language
+model, and each medicine is verified against the RxNorm drug database
+before its purpose and warning are shown. CBC reports are stored in
+encrypted form, read with PaddleOCR, checked for reading errors and
+compared with reference ranges. Across a patient's reports, the system
+tracks trends and uses a Random Forest classifier to match the results
+to one of 11 disease groups. Under five-fold cross-validation on 1,500
+labeled CBC records, the classifier identifies the correct disease group
+for 81.3\% of records.
+\end{abstract}
+
+\begin{IEEEkeywords}
+personal health record, prescription simplification, CBC report
+analysis, disease prediction, Random Forest, health dashboard, expense
+tracking, emergency QR code
+\end{IEEEkeywords}
+
+%% =====================================================================
+\section{Introduction}
+After a doctor's visit, a patient usually receives a handwritten
+prescription and, later, a printed laboratory report. These documents are
+easily misplaced, the handwriting is often unclear, and the values in a
+blood report carry little meaning for a non-specialist. Appointments,
+doctor contacts and medical expenses are usually tracked separately, if
+at all. As a result, the patient's history is rarely available in one
+place when it is needed, including in an emergency.
+
+MediDocker addresses these problems with a single, patient-centered
+platform. Its guiding principle is that an AI model may \emph{read} a
+document, but medical information shown to the patient must come from a
+trusted source or a fixed clinical rule. The vision model therefore only
+transcribes prescriptions and reports; medicine details are confirmed
+through RxNorm and the FDA drug label, and blood values are judged
+against reference ranges.
+
+The platform offers the following features:
+\begin{itemize}
+  \item a \textbf{health dashboard} with a profile summary, quick
+        statistics, a \textbf{medical history} card that gives an overall
+        insight across all modules, and an \textbf{expense and insurance
+        insights} card;
+  \item \textbf{expense tracking} by category and month;
+  \item \textbf{doctor visit} records with doctor and hospital details;
+  \item a \textbf{calendar} for appointments with automatic reminders;
+  \item \textbf{prescription simplification} from a photograph;
+  \item \textbf{CBC report interpretation} with automatic error checks;
+  \item \textbf{trend analysis} and \textbf{disease prediction} across
+        reports using a rule engine and a Random Forest classifier;
+  \item an \textbf{emergency QR code} wallpaper for first responders.
+\end{itemize}
+
+%% =====================================================================
+\section{Literature Review}\label{sec:lit}
+Musa \textit{et al.}~\cite{musa2024} developed a cloud-based patient record
+management system using Rapid Application Development. It improves access
+to records and reduces manual record keeping, but it provides storage
+only, without document analysis, prescription simplification or health
+tracking. Secco and Nazemi~\cite{secco2025} present a modular visual
+analytics dashboard that uses transformer-based models to place long
+medical histories on a timeline, which helps clinicians review a history
+faster. The tool is designed for clinicians, and patients do not manage
+their own records.
+
+For medication extraction, Guo \textit{et al.}~\cite{guo2024} fine-tune
+BioClinicalBERT and RoBERTa to detect medication names and medication
+change events in clinical notes. Their approach works on typed notes,
+requires labeled data and does not address handwritten prescriptions. The
+system published in JAAFR~\cite{jaafr2025} reads handwritten
+prescriptions using PaddleOCR, regular expressions, fuzzy matching and a
+medicine dictionary. It improves prescription readability but is not
+integrated with health records, disease prediction or long-term tracking.
+
+Several studies predict disease from CBC values. SympCare~\cite{mahale2025}
+applies machine learning classifiers to CBC data through a web
+application, while noting limited dataset diversity. Ameen
+\textit{et al.}~\cite{ameen2024} combine a Mamdani fuzzy inference system
+with a Random Forest to classify hematological diseases in an
+interpretable way, but trend analysis across reports is not considered.
+Bibi and Saeed~\cite{bibi2026} extract CBC values with OCR and compare
+five classifiers, with Random Forest performing best; their data is
+limited to one region.
+
+Hussain~\cite{hussain2023} recommends medical specialists from symptoms
+using a majority vote over Naive Bayes, Random Forest and SVM, but the
+chatbot is not connected to the patient's records. Rahul
+\textit{et al.}~\cite{rahul2024} propose QR codes linked to a central
+database so that first responders can view allergies and emergency
+contacts. Chen and Ti~\cite{chen2021} show that QR codes can carry
+embedded images while remaining readable, although medical use is not
+considered. Table~\ref{tab:survey} summarizes these studies.
+
+\begin{table*}[t]
+\centering
+\caption{Summary of the Reviewed Literature}
+\label{tab:survey}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.55cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{6.6cm}@{}}
+\toprule
+\textbf{Ref.} & \textbf{Study (Year)} & \textbf{Method} & \textbf{Gap Addressed by MediDocker} \\
+\midrule
+\cite{musa2024}    & Musa \textit{et al.} (2024)   & Cloud record system built with RAD              & Storage only; no interpretation or tracking \\
+\cite{mahale2025}  & Mahale \textit{et al.} (2025) & ML classifiers on CBC data with a web front end  & Single-report prediction; limited data diversity \\
+\cite{hussain2023} & Hussain (2023)                & NLP with NB, RF and SVM majority vote            & Not connected to patient records \\
+\cite{secco2025}   & Secco and Nazemi (2025)       & Timeline dashboard with transformer extraction   & Clinician-facing; no patient-owned records \\
+\cite{guo2024}     & Guo \textit{et al.} (2024)    & BioClinicalBERT and RoBERTa for medication NER   & Typed notes only; needs labeled data \\
+\cite{chen2021}    & Chen and Ti (2021)            & Image-embedded QR codes                          & No medical use case \\
+\cite{ameen2024}   & Ameen \textit{et al.} (2024)  & Mamdani fuzzy system with Random Forest          & No trend analysis across reports \\
+\cite{bibi2026}    & Bibi and Saeed (2026)         & OCR extraction and five ML classifiers           & One region; single-report analysis \\
+\cite{rahul2024}   & Rahul \textit{et al.} (2024)  & QR code linked to a central database             & Limited analytics and privacy discussion \\
+\cite{jaafr2025}   & JAAFR study (2025)            & PaddleOCR, regex, fuzzy matching, dictionary     & No record storage or tracking \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+%% =====================================================================
+\section{System Architecture}\label{sec:arch}
+The overall architecture is shown in Fig.~\ref{fig:arch}. The
+\textbf{frontend} is a React application built with Vite. It contains the
+login and sign-up pages and the dashboard, profile, calendar, doctor
+visits, expenses, prescriptions, reports, emergency QR and settings
+pages. The \textbf{backend} is built with Node.js and Express. It handles
+authentication, exposes REST APIs for every module, stores data in
+MongoDB and manages uploaded files. The \textbf{AI and machine learning
+layer} is a Python FastAPI service that runs the Qwen2.5-VL
+vision-language model, PaddleOCR for text recognition and a scikit-learn
+Random Forest classifier. It also uses the public RxNorm and openFDA drug
+databases to verify and explain medicines.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{architecture.png}
+\caption{System architecture of MediDocker.}
+\label{fig:arch}
+\end{figure}
+
+%% =====================================================================
+\section{Methodology and Implementation}\label{sec:method}
+
+\subsection{Authentication and Health Profile}
+Passwords are stored as bcrypt hashes. After login, the server issues a
+JSON Web Token that is valid for seven days, and every request is
+verified with this token. Each database query is filtered by the user's
+identifier, so users can access only their own data. On first login, an
+onboarding form collects the user's age, gender, blood group, height,
+weight, allergies, existing conditions and emergency contact. The body
+mass index is calculated as
+\begin{equation}
+\mathrm{BMI} = \frac{\text{weight (kg)}}{\text{height (m)}^2}.
+\end{equation}
+The profile is reused by the report module, where age and sex select the
+correct reference ranges, and by the emergency QR code.
+
+\subsection{Health Dashboard}
+The dashboard is the home page of the application. It loads data from all
+modules at the same time and presents the following elements
+(Table~\ref{tab:dash}):
+\begin{itemize}
+  \item \textbf{Profile summary:} blood group, allergies, emergency
+        contact and BMI.
+  \item \textbf{Quick statistics:} the next appointment, number of doctor
+        visits, number of medical records and the amount spent this month.
+  \item \textbf{Medical history card:} an overall insight built from the
+        uploaded reports and prescriptions. It shows the latest report,
+        the values that need attention, patterns found across reports and
+        line charts of hemoglobin, white blood cells and platelets over
+        time.
+  \item \textbf{Medical expenses and insurance insights card:} total
+        spending, a 12-month bar chart, spending by category, recurring
+        expenses and insurance-related observations.
+\end{itemize}
+The health charts are built only from saved analyses, so the dashboard
+opens quickly and values that still need user verification are not
+plotted.
+
+\begin{table}[t]
+\centering
+\caption{Dashboard Elements}
+\label{tab:dash}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{5.1cm}@{}}
+\toprule
+\textbf{Element} & \textbf{Content} \\
+\midrule
+Profile summary & Blood group, allergies, emergency contact, BMI \\
+Quick statistics & Next appointment, visits, records, monthly spending \\
+Medical history & Latest report, attention items, patterns, trend charts \\
+Expenses and insurance & Totals, monthly chart, categories, recurring items, insurance notes \\
+Notifications & Appointments due within seven days \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Expense Tracking and Insurance Insights}
+Users record each medical expense with an amount, a category (medicines,
+doctor visit, diagnostics, emergency or other), a reason and a date. The
+system groups expenses by month and category and calculates the monthly
+change as
+\begin{equation}
+\text{Change}\,(\%) = \frac{\text{This month} - \text{Last month}}{\text{Last month}} \times 100.
+\end{equation}
+The same calculation compares the last six months with the six months
+before them. The monthly average is the total of the last 12 months
+divided by the number of months since the first recorded expense. An
+expense is marked as recurring when the same reason appears in at least
+three of the last six months. Based on these figures, the insurance
+insights card points out when most spending is on outpatient care
+(medicines, doctor visits and diagnostics), highlights emergency expenses
+and estimates the yearly cost at the current monthly average, which helps
+the user plan insurance cover or savings.
+
+\subsection{Doctor Visits}
+The doctor visits module stores each consultation with the date, doctor
+name and phone number, hospital name and phone number, the reason for the
+visit and notes. Visits are listed in date order, can be edited or
+deleted, and their count appears on the dashboard.
+
+\subsection{Calendar and Appointment Reminders}
+The calendar lets the user add appointments and other health events to a
+specific date. Each time the application is opened or the page changes,
+the system checks the appointments of the current month and creates a
+reminder for every appointment that falls within the next seven days. The
+next appointment is also shown on the dashboard.
+
+\subsection{Prescription Simplification}\label{sec:rx}
+The prescription workflow is shown in Fig.~\ref{fig:rx}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=0.3cm]
+\node[proc, minimum width=7.2cm] (u) {Upload prescription photograph};
+\node[proc, minimum width=7.2cm, below=of u] (s) {Resize image};
+\node[proc, minimum width=7.2cm, below=of s] (q) {Qwen2.5-VL reads medicine name and strength};
+\node[proc, minimum width=7.2cm, below=of q] (v) {Verify name: brand list $\rightarrow$ RxNorm $\rightarrow$ medicine table};
+\node[proc, minimum width=3.45cm, below=0.3cm of v.south west, anchor=north west] (d) {Check strength against\\RxNorm products};
+\node[proc, minimum width=3.45cm, below=0.3cm of v.south east, anchor=north east] (f) {Purpose and warning\\(medicine table or FDA label)};
+\node[proc, minimum width=7.2cm, below=0.3cm of d.south west, anchor=north west] (c) {Confidence score and save result};
+\node[data, minimum width=7.2cm, below=of c] (o) {Simple medicine cards; share as image or text};
+\draw[arr] (u)--(s); \draw[arr] (s)--(q); \draw[arr] (q)--(v);
+\draw[arr] (d.north |- v.south) -- (d.north);
+\draw[arr] (f.north |- v.south) -- (f.north);
+\draw[arr] (d.south) -- (d.south |- c.north);
+\draw[arr] (f.south) -- (f.south |- c.north);
+\draw[arr] (c)--(o);
+\end{tikzpicture}
+\caption{Prescription simplification workflow.}
+\label{fig:rx}
+\end{figure}
+
+\subsubsection{Reading}
+The uploaded photograph is resized and sent to the Qwen2.5-VL model. The
+model is instructed to copy each medicine's name and strength exactly as
+written and to reply in a fixed JSON format. It does not explain the
+medicine.
+
+\subsubsection{Verification}
+Each name is cleaned (for example, ``Tab.\ Pantocid 40mg'' becomes
+``pantocid'') and verified in three sources: a list of 56 common Indian
+brands with their generic names, the RxNorm drug database (exact and
+closest-spelling search), and a curated table of 182 common medicines.
+Fuzzy string matching tolerates small spelling differences. The written
+strength is then compared with the strengths of real products listed in
+RxNorm.
+
+\subsubsection{Explanation}
+The purpose and main warning of each medicine are taken from the curated
+medicine table or, if the medicine is not listed, from the official FDA
+drug label. If neither source has an answer, the card advises the patient
+to consult a doctor or pharmacist.
+
+\subsubsection{Confidence score}
+Each medicine receives a confidence score between 0 and 100:
+\begin{equation}
+C = B + 10 \,(\text{if strength verified}) - 10 \,(\text{if strength missing}),
+\end{equation}
+where the base score $B$ is 90 when RxNorm confirms the medicine, 75 when
+only the curated table recognizes it and 30 when it cannot be verified.
+Small deductions are applied for spelling differences and for matches
+that rely only on the model's suggestion. The prescription's overall
+confidence is the average over its medicines. The results appear as
+simple medicine cards showing the generic name, purpose, warning,
+verification status and confidence, and they can be shared as an image or
+as text.
+
+\subsection{CBC Report Interpretation}
+The report workflow is shown in Fig.~\ref{fig:cbc}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=0.3cm]
+\node[proc, minimum width=5.4cm] (e) {Upload report $\rightarrow$ AES-256 encryption};
+\node[proc, minimum width=5.4cm, below=of e] (d) {Decrypt and resize image};
+\node[proc, minimum width=5.4cm, below=of d] (ocr) {PaddleOCR: remove table lines,\\group rows, locate result columns};
+\node[dec, below=of ocr] (core) {$\ge 4$ main\\values found?};
+\node[proc, minimum width=2.1cm, right=0.45cm of core] (vlm) {Qwen2.5-VL\\backup};
+\node[proc, minimum width=5.4cm, below=0.4cm of core] (st) {Unit conversion, reference range,\\error checks};
+\node[proc, minimum width=5.4cm, below=of st] (a) {LOW / NORMAL / HIGH and alerts};
+\node[data, minimum width=5.4cm, below=of a] (u) {User confirms or corrects flagged values};
+\draw[arr] (e)--(d); \draw[arr] (d)--(ocr); \draw[arr] (ocr)--(core);
+\draw[arr] (core)--node[lbl,above]{no}(vlm);
+\draw[arr] (core)--node[lbl,right]{yes}(st);
+\draw[arr] (vlm.south) |- (st.east);
+\draw[arr] (st)--(a); \draw[arr] (a)--(u);
+\draw[arr] (u.west) -- ++(-0.35,0) |- (st.west);
+\end{tikzpicture}
+\caption{CBC report interpretation workflow.}
+\label{fig:cbc}
+\end{figure}
+
+\subsubsection{Secure storage}
+Each uploaded report is encrypted with AES-256 in GCM mode using a new
+random key, and the original file is deleted. The report is decrypted in
+memory only when it is viewed or analyzed.
+
+\subsubsection{Reading values}
+The report image is read with PaddleOCR after table lines are removed, so
+that borders are not mistaken for digits. Text boxes are grouped into
+rows, and the header row identifies the result, unit and reference
+columns. Each value is read a second time from an enlarged crop; if the
+two readings differ, the value is flagged. If fewer than four of the
+eight main CBC values are found, Qwen2.5-VL is used as a backup reader.
+
+\subsubsection{Error checks}
+Before a value is used, it is converted to a standard unit and checked
+(Table~\ref{tab:checks}). A value that fails a check is marked as
+\emph{needs verification} and is left out of further analysis until the
+user confirms or corrects it.
+
+\begin{table}[t]
+\centering
+\caption{Error Checks Applied to CBC Values}
+\label{tab:checks}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.5cm}@{}}
+\toprule
+\textbf{Check} & \textbf{Rule} \\
+\midrule
+Physical limits & Value must be physically possible \\
+Percentages & White-cell percentages must lie between 0 and 100 \\
+Misread digits & A lost decimal point (e.g., 83 read for 8.3) is detected \\
+Duplicates & The same test listed twice with different values \\
+Percentage total & White-cell percentages must add up to about 100 \\
+Absolute counts & Must agree with total WBC $\times$ percentage \\
+Red-cell indices & MCV, MCH and MCHC must agree with Hb, HCT and RBC \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Classification}
+Each value $v$ is compared with its reference range from the report,
+selected by the patient's sex where the report lists separate ranges:
+\begin{equation}
+\text{Status} =
+\begin{cases}
+\text{LOW}, & v < \text{lower limit},\\
+\text{HIGH}, & v > \text{upper limit},\\
+\text{NORMAL}, & \text{otherwise}.
+\end{cases}
+\end{equation}
+Every result is explained in plain words, and an alert is raised for
+dangerous values, such as hemoglobin below 7 g/dL or very low platelets.
+
+\subsection{Trend Analysis and Disease Prediction}
+The multi-report workflow is shown in Fig.~\ref{fig:hist}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=0.3cm]
+\node[data, minimum width=6.4cm] (r) {Verified reports of the user};
+\node[proc, minimum width=6.4cm, below=of r] (t) {Trend of each value over time};
+\node[proc, minimum width=3.05cm, below=0.3cm of t.south west, anchor=north west] (p) {Rule engine:\\multi-value patterns};
+\node[proc, minimum width=3.05cm, below=0.3cm of t.south east, anchor=north east] (m) {Random Forest:\\disease-group match};
+\node[data, minimum width=6.4cm, below=0.3cm of p.south west, anchor=north west] (o) {Trends, patterns, predicted group, outlook and advice};
+\draw[arr] (r)--(t);
+\draw[arr] (p.north |- t.south) -- (p.north);
+\draw[arr] (m.north |- t.south) -- (m.north);
+\draw[arr] (p.south) -- (p.south |- o.north);
+\draw[arr] (m.south) -- (m.south |- o.north);
+\end{tikzpicture}
+\caption{Trend analysis and disease prediction workflow.}
+\label{fig:hist}
+\end{figure}
+
+\subsubsection{Trends}
+When a user has more than one report, each value is followed over time.
+The direction of change is the slope of a straight line fitted through
+the values, and each value is labeled as rising, falling, stable,
+fluctuating, improved or persistently abnormal.
+
+\subsubsection{Pattern detection}
+A rule engine looks for patterns that involve several related values,
+such as an iron-deficiency-type pattern (low hemoglobin with small red
+cells), macrocytic or normocytic anemia, and persistently high or low
+white-cell or platelet counts. A single abnormal value never forms a
+pattern. Each pattern receives a match score from its supporting
+evidence and is labeled strong, moderate or weak.
+
+\subsubsection{Disease prediction}
+A Random Forest classifier with 300 trees is trained on 1,500 labeled CBC
+records covering 40 conditions, using six values: hemoglobin, white blood
+cells, platelets, red blood cells, hematocrit and mean corpuscular volume.
+The 40 conditions are grouped into 11 disease groups, and the probability
+of a group is the sum of the probabilities of its conditions:
+\begin{equation}
+P(\text{group}) = \sum_{\text{conditions in group}} P(\text{condition}).
+\end{equation}
+The top group is shown with its three closest conditions. If all values
+are normal, the result is always ``normal''. When three reports show
+values moving away from normal, the next value of each is estimated as
+\begin{equation}
+\text{Next value} = \text{Current value} + \text{Rate of change} \times \text{Time gap},
+\end{equation}
+and the estimated values are matched again to indicate where the trend is
+heading. The result is accompanied by guidance on which doctor to
+consult, useful tests, diet and exercise.
+
+\subsection{Emergency QR Code}
+From the settings page, the user can download a phone wallpaper that
+contains a QR code. The code stores the user's name, blood group,
+allergies, conditions and emergency contact. Scanning it opens a page
+that displays this information with a one-tap call button, without login,
+so first responders can act quickly.
+
+%% =====================================================================
+\section{Results and Discussion}\label{sec:results}
+
+\subsection{Disease Prediction Accuracy}
+The Random Forest classifier was evaluated with five-fold stratified
+cross-validation (Table~\ref{tab:rf}). Identifying the exact condition out
+of 40 is difficult with only six blood values, because closely related
+conditions, such as vitamin B12 and folate deficiency, produce similar
+results. The correct disease group, however, is identified for 81.3\% of
+records, and the true condition appears among the top three for 87.7\%.
+For this reason, the application presents the disease group first and
+the individual conditions as closest matches.
+
+\begin{table}[t]
+\centering
+\caption{Five-Fold Cross-Validation Results (1,500 Records)}
+\label{tab:rf}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{Measure} & \textbf{Accuracy} \\
+\midrule
+Correct disease group (11 groups) & 81.3\% \\
+True condition in top three & 87.7\% \\
+Exact condition (40 classes) & 56.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Prescription Simplification}
+Limiting the vision model to reading, and taking all medicine information
+from RxNorm, the curated medicine table or the FDA label, keeps
+incorrect medical statements out of the simplified prescription. Checking
+the local brand list first is important for Indian brands; for example,
+``Crocin'' matches an unrelated compound in RxNorm, while the brand list
+correctly maps it to paracetamol. Medicines that cannot be verified are
+clearly labeled, so the patient knows when to confirm with a pharmacist.
+
+\subsection{Discussion}
+MediDocker combines record keeping, interpretation and tracking in one
+patient-facing system, which the reviewed studies address only
+separately. The dashboard gives a single view of health, appointments
+and expenses, while the medical history card links the insights of the
+report and prescription modules. In the report module, no value is
+invented: doubtful readings are shown to the user instead of being used
+silently, which prevents a single misread digit from producing a false
+trend or prediction.
+
+\subsection{Limitations}
+Prescription images are stored unencrypted, and the emergency QR code
+contains readable personal data by design.
+
+%% =====================================================================
+\section{Conclusion}
+MediDocker brings a patient's prescriptions, blood reports, doctor
+visits, appointments and expenses into one platform and explains them in
+simple language. The vision model reads the documents, while trusted drug
+databases, reference ranges and fixed rules provide the medical content.
+The platform tracks blood values over time, predicts the most likely
+disease group with 81.3\% accuracy and offers an emergency QR code for
+first responders. Future work includes a larger evaluation of
+prescription reading on handwritten samples and a pilot study with
+clinicians.
+
+\section*{Acknowledgment}
+The authors thank Prof. Shehnaz Siddique, Usha Mittal Institute of
+Technology, for her guidance and support.
+
+%% =====================================================================
+\begin{thebibliography}{00}
+
+\bibitem{musa2024} M. O. Musa \textit{et al.}, ``Design and development
+of a patient record management information system,''
+\textit{Int. J. Eng. Sci. (IJES)}, 2024.
+
+\bibitem{mahale2025} V. V. Mahale, S. Wagh, R. Sable, and P. Pardeshi,
+``SympCare: A web-driven diagnostic framework for CBC-based disease
+prediction using machine learning,'' in \textit{Proc. [CONFERENCE NAME]},
+IEEE, 2025.
+
+\bibitem{hussain2023} S. M. Hussain, ``HealthBot: A chatbot system for
+specialist recommendation based on symptoms input,''
+\textit{Int. J. Creative Res. Thoughts (IJCRT)}, 2023.
+
+\bibitem{secco2025} C. A. Secco and K. Nazemi, ``A modular visual
+analytics dashboard for patient health data,''
+\textit{Information Visualization}, SAGE, 2025,
+doi: 10.1177/14738716251360341.
+
+\bibitem{guo2024} Y. Guo \textit{et al.}, ``Detection of medication
+mentions and medication change events in clinical notes using
+transformer-based models,'' in \textit{MEDINFO 2023}, Stud. Health
+Technol. Inform., IOS Press, 2024, doi: 10.3233/SHTI231052.
+
+\bibitem{chen2021} S.-K. Chen and Y.-W. Ti, ``A design of multi-purpose
+image-based QR code,'' \textit{Symmetry}, vol.~13, no.~12,
+Art.~no.~2446, 2021.
+
+\bibitem{ameen2024} S. Ameen, R. Balachandran, and T. Theodoridis,
+``Deriving hematological disease classes using fuzzy logic and expert
+knowledge: A comprehensive machine learning approach with CBC
+parameters,'' arXiv:2406.13015, 2024.
+
+\bibitem{bibi2026} M. Bibi and W. K. Saeed, ``AI-enabled multi-disease
+diagnosis using low-cost CBC reports,'' \textit{Frontiers in Imaging},
+2026, doi: 10.3389/fimag.2026.1754419.
+
+\bibitem{rahul2024} Rahul \textit{et al.}, ``A comprehensive approach to
+using QR code technology and digital health tracking to improve emergency
+medical response,'' \textit{Int. J. Eng. Res. Manag. Technol. (IJERMT)},
+2024.
+
+\bibitem{jaafr2025} [AUTHOR NAME(S)], ``Intelligent system for scanning
+and processing doctor's prescriptions using OCR and NLP,''
+\textit{JAAFR}, 2025.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,6 +1,6 @@
 # Low vitamin B12 - model card
 
-*Trained 2026-10-04 - status: **EXPERIMENTAL***
+*Trained 2026-10-06 - status: **EXPERIMENTAL***
 
 - Label: Vitamin B12 < 200 pg/mL
 - Model: Random Forest (sigmoid calibration)
@@ -35,6 +35,7 @@
 
 - logistic: 0.474
 - random_forest: 0.535
+- lightgbm: 0.430
 
 ## Simple rules on the same test set
 

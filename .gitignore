@@ -150,3 +150,6 @@ uploads1/
 *.enc
 # CBC training data (downloaded, large)
 prescription-service/ml/data/
+
+# Emergency QR signing key (private - share with teammates directly, never publish)
+backend/keys/

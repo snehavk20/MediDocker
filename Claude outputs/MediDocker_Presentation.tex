@@ -1,0 +1,356 @@
+%% =====================================================================
+%%  MediDocker -- Presentation (Beamer)
+%%  Overleaf: upload this file + architecture.png, then Recompile.
+%% =====================================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usecolortheme{default}
+\definecolor{mdblue}{RGB}{31,95,173}
+\setbeamercolor{structure}{fg=mdblue}
+\setbeamercolor{title}{bg=mdblue,fg=white}
+\setbeamercolor{frametitle}{bg=mdblue,fg=white}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{}
+\setbeamertemplate{bibliography item}{\textbullet}
+\setbeamertemplate{frametitle continuation}{}
+\setbeamertemplate{itemize items}[circle]
+
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+\tikzset{
+  box/.style={draw=mdblue, rounded corners=3pt, fill=mdblue!8, align=center,
+              font=\footnotesize, minimum height=0.8cm, inner sep=4pt},
+  arr/.style={-{Stealth[length=2mm]}, thick, mdblue}
+}
+
+\title[MediDocker]{MediDocker}
+\subtitle{An AI-Enabled Healthcare Intelligence Ecosystem Integrating\\
+Clinical Decision Support, Predictive Analytics, and Emergency Response}
+\author[Ghume, Kanhurkar, Kulkarni]{Sanika Ghume \and Sneha Kanhurkar \and Vedika Kulkarni\\[2pt]
+\small Guide: Prof. Shehnaz Siddique}
+\institute[UMIT]{Dept. of Computer Science and Technology\\
+Usha Mittal Institute of Technology, Mumbai}
+\date{}
+
+\begin{document}
+
+%% ---------------------------------------------------------------------
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Outline}
+  \tableofcontents
+\end{frame}
+
+%% =====================================================================
+\section{Introduction}
+
+\begin{frame}{The Problem}
+  \begin{itemize}
+    \item Prescriptions and lab reports are kept as \textbf{paper slips or phone photos}
+          \begin{itemize}
+            \item easily lost, history not available at the next visit
+          \end{itemize}
+    \item \textbf{Handwritten prescriptions} are hard to read
+    \item \textbf{Blood (CBC) reports} are just numbers and ranges for a patient
+    \item Appointments, doctor contacts and medical expenses are tracked separately
+    \item In an emergency, vital details (blood group, allergies) are not at hand
+  \end{itemize}
+  \vspace{0.3cm}
+  \begin{block}{Our goal}
+    One platform that \textbf{stores}, \textbf{explains} and \textbf{tracks}
+    a patient's health records in simple language.
+  \end{block}
+\end{frame}
+
+\begin{frame}{Our Solution: MediDocker}
+  \textbf{Key idea:} AI \emph{reads} the document; trusted sources and fixed rules
+  \emph{explain} it.
+  \vspace{0.3cm}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+    \begin{itemize}
+      \item Health dashboard
+      \item Medical history (overall insight)
+      \item Expense tracking + insurance insights
+      \item Doctor visits
+      \item Calendar with reminders
+    \end{itemize}
+    \column{0.5\textwidth}
+    \begin{itemize}
+      \item Prescription simplification
+      \item CBC report interpretation
+      \item Trend analysis
+      \item Disease-group prediction
+      \item Emergency QR code
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+%% =====================================================================
+\section{Architecture}
+
+\begin{frame}{System Architecture}
+  \centering
+  \includegraphics[height=0.86\textheight]{architecture.png}
+\end{frame}
+
+\begin{frame}{System Architecture -- Description}
+  \begin{itemize}
+    \item \textbf{Frontend (React + Vite):} dashboard, prescriptions, reports,
+          expenses, doctor visits, calendar, settings
+    \item \textbf{Backend (Node.js + Express):} login with bcrypt + JWT, REST APIs,
+          file upload
+    \item \textbf{Database (MongoDB):} users, profiles, prescriptions, reports,
+          visits, expenses, appointments
+    \item \textbf{AI / ML layer (Python FastAPI):}
+          \begin{itemize}
+            \item Qwen2.5-VL -- reads prescriptions and reports
+            \item PaddleOCR -- reads text from report images
+            \item Random Forest -- disease-group prediction
+            \item RxNorm and FDA -- verify and explain medicines
+          \end{itemize}
+  \end{itemize}
+\end{frame}
+
+%% =====================================================================
+\section{Algorithms and Formulas}
+
+\begin{frame}{Prescription Simplification -- Flow}
+  \centering
+  \begin{tikzpicture}[node distance=0.35cm]
+    \node[box, minimum width=3.2cm] (a) {Upload\\photo};
+    \node[box, minimum width=3.2cm, right=of a] (b) {Qwen2.5-VL reads\\name + strength};
+    \node[box, minimum width=3.2cm, right=of b] (c) {Verify name\\brand list $\rightarrow$ RxNorm};
+    \node[box, minimum width=3.2cm, right=of c] (d) {Purpose + warning\\(drug table / FDA)};
+    \draw[arr] (a)--(b); \draw[arr] (b)--(c); \draw[arr] (c)--(d);
+  \end{tikzpicture}
+  \vspace{0.5cm}
+  \begin{itemize}
+    \item AI only \textbf{copies} what is written -- it never explains the medicine
+    \item Name checked in \textbf{56 Indian brands}, \textbf{RxNorm}, and a table of \textbf{182 medicines}
+    \item Fuzzy matching handles small spelling errors
+    \item Output: simple medicine cards, shareable as image or text
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Prescription -- Confidence Score}
+  Each medicine gets a score from 0 to 100:
+  \[
+    C = B \;+\; 10\,(\text{strength verified}) \;-\; 10\,(\text{strength missing})
+  \]
+  \vspace{0.2cm}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+    \begin{tabular}{@{}lc@{}}
+      \toprule
+      \textbf{Verification} & \textbf{Base $B$} \\
+      \midrule
+      Confirmed by RxNorm & 90 \\
+      Only in our medicine table & 75 \\
+      Not verified & 30 \\
+      \bottomrule
+    \end{tabular}
+    \column{0.5\textwidth}
+    \begin{itemize}
+      \item Small deduction for spelling differences
+      \item Prescription score = average of all medicines
+      \item Unverified medicines are clearly labeled
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{CBC Report Interpretation}
+  \centering
+  \begin{tikzpicture}[node distance=0.3cm]
+    \node[box, minimum width=2.6cm] (a) {Upload\\(AES-256)};
+    \node[box, minimum width=2.6cm, right=of a] (b) {PaddleOCR\\reads values};
+    \node[box, minimum width=2.6cm, right=of b] (c) {Error\\checks};
+    \node[box, minimum width=2.6cm, right=of c] (d) {LOW / NORMAL\\/ HIGH};
+    \node[box, minimum width=2.6cm, right=of d] (e) {User fixes\\flagged values};
+    \draw[arr] (a)--(b); \draw[arr] (b)--(c); \draw[arr] (c)--(d); \draw[arr] (d)--(e);
+  \end{tikzpicture}
+  \vspace{0.3cm}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+    \textbf{Status rule}
+    \[
+      \text{Status} =
+      \begin{cases}
+        \text{LOW}, & v < \text{lower limit}\\
+        \text{HIGH}, & v > \text{upper limit}\\
+        \text{NORMAL}, & \text{otherwise}
+      \end{cases}
+    \]
+    \column{0.5\textwidth}
+    \textbf{Error checks}
+    \begin{itemize}\small
+      \item physically possible value
+      \item lost decimal (83 read for 8.3)
+      \item WBC percentages add to $\approx$100
+      \item related values agree
+    \end{itemize}
+    Qwen2.5-VL is a backup if OCR finds $<4$ main values.
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Trend Analysis and Disease Prediction}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+    \textbf{Trends (across reports)}
+    \begin{itemize}
+      \item Slope of a best-fit line for each value
+      \item Labels: rising, falling, stable, improved, persistently abnormal
+      \item Rule engine finds multi-value patterns\\
+            {\small e.g.\ low hemoglobin + small red cells}
+    \end{itemize}
+    \[
+      \text{Next} = \text{Current} + \text{Rate} \times \text{Gap}
+    \]
+    \column{0.5\textwidth}
+    \textbf{Random Forest (300 trees)}
+    \begin{itemize}
+      \item Input: Hb, WBC, platelets, RBC, HCT, MCV
+      \item 1,500 records, 40 conditions $\rightarrow$ 11 groups
+    \end{itemize}
+    \[
+      P(\text{group}) = \sum_{\text{conditions in group}} P(\text{condition})
+    \]
+    \begin{itemize}
+      \item All values normal $\Rightarrow$ result is ``normal''
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Dashboard, Expenses and Other Modules}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+    \textbf{Dashboard}
+    \begin{itemize}
+      \item Profile: blood group, allergies, BMI
+      \item Quick stats and next appointment
+      \item Medical history card with trend charts
+      \item Expense and insurance insights card
+    \end{itemize}
+    \[
+      \text{BMI} = \frac{\text{weight (kg)}}{\text{height (m)}^2}
+    \]
+    \column{0.5\textwidth}
+    \textbf{Expense tracking}
+    \[
+      \text{Change}\,\% = \frac{\text{This month} - \text{Last month}}{\text{Last month}} \times 100
+    \]
+    \begin{itemize}
+      \item Recurring expense: same reason in 3 of last 6 months
+      \item \textbf{Doctor visits:} doctor and hospital details
+      \item \textbf{Calendar:} reminder 7 days before
+      \item \textbf{Emergency QR:} opens vital info without login
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Results}
+  \centering
+  \textbf{Random Forest -- 5-fold cross-validation (1,500 records)}\\[0.3cm]
+  \begin{tabular}{@{}lc@{}}
+    \toprule
+    \textbf{Measure} & \textbf{Accuracy} \\
+    \midrule
+    Correct disease group (11 groups) & \textbf{81.3\%} \\
+    True condition in top 3 & 87.7\% \\
+    Exact condition (40 classes) & 56.0\% \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.4cm}
+  \begin{itemize}
+    \item Six blood values cannot separate similar diseases (e.g.\ B12 vs folate)
+    \item So the app shows the \textbf{disease group first}, conditions as closest matches
+  \end{itemize}
+\end{frame}
+
+%% =====================================================================
+\section{Conclusion}
+
+\begin{frame}{Conclusion}
+  \begin{itemize}
+    \item MediDocker gives every patient a \textbf{single, organized home} for
+          prescriptions, blood reports, doctor visits, appointments and expenses
+    \item Hard-to-read prescriptions become \textbf{simple medicine cards} with
+          purpose and warnings
+    \item Blood reports are explained in \textbf{plain language}, so patients
+          understand their own results
+    \item Tracking reports over time helps spot health problems \textbf{early}
+    \item Expense and insurance insights help families \textbf{plan medical costs}
+    \item The emergency QR code puts \textbf{life-saving details} in a responder's
+          hands within seconds
+  \end{itemize}
+  \vspace{0.2cm}
+  \begin{block}{}
+    \centering MediDocker turns scattered medical papers into clear, useful health
+    insight for everyday life and emergencies.
+  \end{block}
+\end{frame}
+
+%% =====================================================================
+\section{Future Scope}
+
+\begin{frame}{Future Scope}
+  \begin{itemize}
+    \item \textbf{Mobile app:} Android and iOS app for access anytime, anywhere
+    \vspace{0.2cm}
+    \item \textbf{Multilingual support:} explanations in regional languages such as
+          Hindi and Marathi
+    \vspace{0.2cm}
+    \item \textbf{More security:} encryption of all documents and a protected
+          emergency QR code
+    \vspace{0.2cm}
+    \item \textbf{Family profiles:} manage the records of parents, children and
+          elderly members from one account
+  \end{itemize}
+\end{frame}
+
+%% =====================================================================
+\section{References}
+
+\begin{frame}[allowframebreaks]{References}
+  \tiny
+  \begin{thebibliography}{10}
+    \bibitem{musa2024} M. O. Musa \textit{et al.}, ``Design and development of a patient
+      record management information system,'' \textit{Int. J. Eng. Sci. (IJES)}, 2024.
+    \bibitem{mahale2025} V. V. Mahale, S. Wagh, R. Sable, and P. Pardeshi, ``SympCare: A
+      web-driven diagnostic framework for CBC-based disease prediction using machine
+      learning,'' IEEE, 2025.
+    \bibitem{hussain2023} S. M. Hussain, ``HealthBot: A chatbot system for specialist
+      recommendation based on symptoms input,'' \textit{IJCRT}, 2023.
+    \bibitem{secco2025} C. A. Secco and K. Nazemi, ``A modular visual analytics dashboard
+      for patient health data,'' \textit{Information Visualization}, SAGE, 2025.
+    \bibitem{guo2024} Y. Guo \textit{et al.}, ``Detection of medication mentions and
+      medication change events in clinical notes using transformer-based models,''
+      \textit{MEDINFO 2023}, IOS Press, 2024.
+    \bibitem{chen2021} S.-K. Chen and Y.-W. Ti, ``A design of multi-purpose image-based QR
+      code,'' \textit{Symmetry}, vol.~13, no.~12, 2021.
+    \bibitem{ameen2024} S. Ameen, R. Balachandran, and T. Theodoridis, ``Deriving
+      hematological disease classes using fuzzy logic and expert knowledge,''
+      arXiv:2406.13015, 2024.
+    \bibitem{bibi2026} M. Bibi and W. K. Saeed, ``AI-enabled multi-disease diagnosis using
+      low-cost CBC reports,'' \textit{Frontiers in Imaging}, 2026.
+    \bibitem{rahul2024} Rahul \textit{et al.}, ``A comprehensive approach to using QR code
+      technology and digital health tracking to improve emergency medical response,''
+      \textit{IJERMT}, 2024.
+    \bibitem{jaafr2025} ``Intelligent system for scanning and processing doctor's
+      prescriptions using OCR and NLP,'' \textit{JAAFR}, 2025.
+  \end{thebibliography}
+\end{frame}
+
+%% ---------------------------------------------------------------------
+\begin{frame}
+  \centering
+  \Huge \textbf{Thank You}\\[0.5cm]
+  \large Questions?
+\end{frame}
+
+\end{document}

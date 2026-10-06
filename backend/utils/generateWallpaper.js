@@ -1,22 +1,13 @@
 const QRCode = require("qrcode");
 const sharp = require("sharp");
 const path = require("path");
+const { buildEmergencyLink } = require("./emergencyCard");
 
+// Wallpaper with only the emergency QR in the bottom-right corner (same
+// size and place as before). The QR now holds a signed link - see
+// utils/emergencyCard.js.
 async function generateWallpaper(profile) {
-  const params = new URLSearchParams({
-    name: profile.name || "",
-    age: profile.age || "",
-    gender: profile.gender || "",
-    blood: profile.bloodGroup || "",
-    height: profile.height || "",
-    weight: profile.weight || "",
-    bmi: profile.bmi || "",
-    contact: profile.emergencyContact || "",
-    allergies: (profile.allergies || []).join(","),
-    conditions: (profile.conditions || []).join(","),
-  });
-
-  const qrData = `https://vedika-9299.github.io/html/emergency.html?${params.toString()}`;
+  const qrData = buildEmergencyLink(profile);
 
   const qrBuffer = await QRCode.toBuffer(qrData, {
     errorCorrectionLevel: "L", // L gives more data capacity

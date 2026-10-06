@@ -302,6 +302,48 @@ const handleDownloadWallpaper = async () => {
 
         </div>
 
+        {/* EMERGENCY CONTACT */}
+        <div style={{ marginTop: 14 }}>
+
+          <div
+            style={{
+              fontSize: 12,
+              color: mutedColor,
+              marginBottom: 4,
+            }}
+          >
+            Emergency contact number (used in your Emergency QR)
+          </div>
+
+          <input
+            type="tel"
+            placeholder="e.g. +91 98765 43210"
+            value={profile.emergencyContact || ""}
+            onChange={(e) =>
+              setProfile((p) => ({
+                ...p,
+                emergencyContact: e.target.value,
+              }))
+            }
+            style={{
+              width: "100%",
+              maxWidth: 320,
+              padding: "8px 12px",
+              borderRadius: 8,
+              border: `1px solid ${border}`,
+              background: inputBg,
+              color: textColor,
+              fontSize: 13,
+              boxSizing: "border-box",
+            }}
+          />
+
+          <div style={{ fontSize: 11, color: mutedColor, marginTop: 4 }}>
+            After saving, download the Emergency Wallpaper again so the QR has the new number.
+          </div>
+
+        </div>
+
         {/* SAVE BUTTON */}
         <button
           onClick={handleSave}

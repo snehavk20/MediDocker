@@ -3,7 +3,7 @@
   "title": "Low vitamin B12",
   "confirmTest": "Vitamin B12 level",
   "status": "experimental",
-  "trainedAt": "2026-10-04",
+  "trainedAt": "2026-10-06",
   "labelDefinition": "Vitamin B12 < 200 pg/mL",
   "modelName": "Random Forest",
   "calibration": "sigmoid",
@@ -54,7 +54,8 @@
   "metrics": {
     "cv": {
       "logistic": 0.47359301807806453,
-      "random_forest": 0.5354320597450061
+      "random_forest": 0.5354320597450061,
+      "lightgbm": 0.4304711000302405
     },
     "test": {
       "n": 1219,
@@ -63,8 +64,8 @@
       "auroc": 0.647563676633444,
       "auprc": 0.022964306440596913,
       "brier": 0.01218239746914663,
-      "calibration_slope": 1.0296277072879756,
-      "calibration_intercept": -0.2565125563790921,
+      "calibration_slope": 1.0296277072879758,
+      "calibration_intercept": -0.256512556379092,
       "coverage": 0.9975389663658737,
       "decided_accuracy": 0.9876644736842105,
       "ppv_likely": NaN,

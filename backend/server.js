@@ -10,10 +10,6 @@ const jwt = require('jsonwebtoken');
 
 const emergencyWallpaperRoutes =
 require("./routes/emergencyWallpaperRoutes");
-const QRCode = require("qrcode");
-const sharp = require("sharp");
-const generateWallpaper =
-require("./utils/generateWallpaper");
 
 
 const prescriptionRoutes = require("./routes/prescriptionRoutes");
@@ -26,6 +22,9 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
+// Emergency scan page (same files as on GitHub Pages) for testing on this laptop:
+// http://localhost:5000/html/emergency.html
+app.use("/html", express.static(path.join(__dirname, "../emergency-page")));
 
 app.use("/api/prescription", prescriptionRoutes);
 app.use("/api/report", reportAnalysisRoutes);
@@ -373,36 +372,7 @@ app.post("/api/profile", auth, wrap(async (req, res) => {
   res.json(updated);
 }));
 
-app.get(
-  "/api/emergency-wallpaper",
-  auth,
-  wrap(async (req, res) => {
-
-    const profile =
-      await User.findById(
-        req.userId
-      );
-
-    if (!profile) {
-
-      return res.status(404).json({
-        error: "Profile not found"
-      });
-
-    }
-
-    const wallpaper =
-      await generateWallpaper(profile);
-
-    res.set(
-      "Content-Type",
-      "image/png"
-    );
-
-    res.send(wallpaper);
-
-  })
-);
+// Emergency wallpaper: see routes/emergencyWallpaperRoutes.js
 
 // Start server
 app.listen(5000, () => {
