@@ -8,6 +8,7 @@ export default function TopHeader({
   notifications = [],
   showNotifications = false,
   toggleNotifications = () => {},
+  onOpenNotification = () => {},
 }) {
   const cardBg = darkMode ? "#152235" : "#ffffff";
   const textColor = darkMode ? "#e6ebf2" : palette.text;
@@ -15,7 +16,8 @@ export default function TopHeader({
   const muted = darkMode ? "#9aa8bb" : palette.textMuted;
   const soft = darkMode ? "#1c2c43" : "#f4f6f9";
 
-  const count = notifications.length;
+  const count = notifications.filter((n) => !n.overdue).length;
+  const overdueCount = notifications.length - count;
   const hasToday = notifications.some((n) => n.daysLeft === 0);
 
   const initials = userProfile.name
@@ -79,15 +81,22 @@ export default function TopHeader({
             <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 10, color: textColor, display: "flex", justifyContent: "space-between" }}>
               <span>Notifications</span>
               {count > 0 && <span style={{ fontSize: 12, color: palette.red }}>{count} upcoming</span>}
+              {count === 0 && overdueCount > 0 && <span style={{ fontSize: 12, color: palette.amber }}>{overdueCount} to update</span>}
             </div>
 
             {notifications.length === 0 ? (
-              <div style={{ fontSize: 13, color: muted }}>No upcoming reminders</div>
+              <div style={{ fontSize: 13, color: muted }}>No appointments in the next 7 days</div>
             ) : (
               notifications.map((n) => (
                 <div
                   key={n.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={onOpenNotification}
+                  onKeyDown={(e) => e.key === "Enter" && onOpenNotification()}
+                  title="Open Visits & Appointments"
                   style={{
+                    cursor: "pointer",
                     display: "flex",
                     gap: 10,
                     padding: 10,
@@ -97,12 +106,12 @@ export default function TopHeader({
                     marginBottom: 8,
                   }}
                 >
-                  <Icon name="CalendarClock" size={18} style={{ color: n.daysLeft === 0 ? palette.red : palette.primary, marginTop: 1 }} />
+                  <Icon name={n.overdue ? "CalendarX" : n.icon || "CalendarClock"} size={18} style={{ color: n.daysLeft === 0 ? palette.red : n.overdue ? palette.amber : n.color || palette.primary, marginTop: 1 }} />
                   <div>
                     <div style={{ fontWeight: 600, fontSize: 13, color: textColor }}>{n.label}</div>
                     <div style={{ fontSize: 12, color: muted, marginTop: 2 }}>
-                      <b style={{ color: n.daysLeft === 0 ? palette.red : n.daysLeft === 1 ? palette.amber : muted }}>
-                        {n.daysLeft === 0 ? "Today" : n.daysLeft === 1 ? "Tomorrow" : `In ${n.daysLeft} days`}
+                      <b style={{ color: n.daysLeft === 0 ? palette.red : n.daysLeft === 1 || n.overdue ? palette.amber : muted }}>
+                        {n.overdue ? "Did you go? Mark done" : n.daysLeft === 0 ? "Today" : n.daysLeft === 1 ? "Tomorrow" : `In ${n.daysLeft} days`}
                       </b>{" "}
                       · {n.date} {n.month}
                       {n.time && ` · ${n.time}`}

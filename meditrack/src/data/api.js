@@ -76,19 +76,26 @@ export const deleteExpense = (id) =>
 
 
 
-// ─── DOCTOR VISITS ───────────────────────────────────────────────────────────
+// ─── VISITS & APPOINTMENTS ───────────────────────────────────────────────────
+// One API for doctor visits, appointments and reminders.
 
-export const getDoctorVisits = () =>
-  get(`${BASE}/doctors`);
+export const getVisits = () =>
+  get(`${BASE}/visits`);
 
-export const addDoctorVisit = (data) =>
-  post(`${BASE}/doctors`, data);
+export const addVisit = (data) =>
+  post(`${BASE}/visits`, data);
 
-export const updateDoctorVisit = (id, data) =>
-  put(`${BASE}/doctors/${id}`, data);
+export const updateVisit = (id, data) =>
+  put(`${BASE}/visits/${id}`, data);
 
-export const deleteDoctorVisit = (id) =>
-  del(`${BASE}/doctors/${id}`);
+export const deleteVisit = (id) =>
+  del(`${BASE}/visits/${id}`);
+
+// old names, kept so nothing else breaks
+export const getDoctorVisits = getVisits;
+export const addDoctorVisit = addVisit;
+export const updateDoctorVisit = updateVisit;
+export const deleteDoctorVisit = deleteVisit;
 
 
 
@@ -102,19 +109,6 @@ export const addPrescription = (data) =>
 
 export const deletePrescription = (id) =>
   del(`${BASE}/prescription/${id}`);
-
-
-
-// ─── CALENDAR ────────────────────────────────────────────────────────────────
-
-export const getCalendarEvents = (month, year) =>
-  get(`${BASE}/calendar?month=${month}&year=${year}`);
-
-export const addCalendarEvent = (data) =>
-  post(`${BASE}/calendar`, data);
-
-export const deleteCalendarEvent = (id) =>
-  del(`${BASE}/calendar/${id}`);
 
 
 

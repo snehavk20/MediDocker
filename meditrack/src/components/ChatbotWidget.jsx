@@ -2,7 +2,7 @@ import Icon from "./Icon.jsx";
 import { useEffect, useRef, useState } from "react";
 
 import { palette } from "../data/constants.js";
-import { askChatbot, addCalendarEvent, addDoctorVisit } from "../data/api.js";
+import { askChatbot, addVisit, updateVisit } from "../data/api.js";
 
 // ─── HEALTH ASSISTANT ────────────────────────────────────────────────────────
 // Bot replies come in 5 shapes (see backend/routes/chatbotRoutes.js):
@@ -73,7 +73,7 @@ const asHistory = (m) => {
   return { role: "bot", text: m.text };
 };
 
-export default function ChatbotWidget({ darkMode }) {
+export default function ChatbotWidget({ darkMode, onVisitsChanged }) {
   const [open, setOpen] = useState(false);
   const [showIntro, setShowIntro] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -245,6 +245,7 @@ export default function ChatbotWidget({ darkMode }) {
           >
             {messages.map((m, i) => (
               <Message
+                onVisitsChanged={onVisitsChanged}
                 key={i}
                 m={m}
                 t={t}
@@ -363,7 +364,7 @@ export default function ChatbotWidget({ darkMode }) {
 
 // ─── ONE MESSAGE ─────────────────────────────────────────────────────────────
 
-function Message({ m, t, isLatest, loading, onPick, symptoms }) {
+function Message({ m, t, isLatest, loading, onPick, symptoms, onVisitsChanged }) {
   if (m.from === "user") {
     return (
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
@@ -389,7 +390,7 @@ function Message({ m, t, isLatest, loading, onPick, symptoms }) {
     );
   }
 
-  if (m.type === "answer") return <AnswerCard d={m.data} t={t} symptoms={symptoms} />;
+  if (m.type === "answer") return <AnswerCard d={m.data} t={t} symptoms={symptoms} onVisitsChanged={onVisitsChanged} />;
   if (m.type === "emergency" || m.type === "selfharm") return <EmergencyCard d={m.data} />;
 
   return <Bubble t={t}>{m.text}</Bubble>;
@@ -430,27 +431,44 @@ function Chip({ t, onClick, disabled, children }) {
 
 // ─── ANSWER CARD ─────────────────────────────────────────────────────────────
 
-function AnswerCard({ d, t, symptoms }) {
+function AnswerCard({ d, t, symptoms, onVisitsChanged }) {
   const u = URGENCY[d.urgency] || URGENCY.soon;
   const [booking, setBooking] = useState(false);
   const [date, setDate] = useState(todayPlus(d.urgency === "now" ? 0 : 1));
   const [booked, setBooked] = useState(null);
   const [saved, setSaved] = useState(false);
+  const [savedId, setSavedId] = useState(null); // saved first without a date -> booking just adds the date
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
   const label = `${d.specialist} visit`;
+  const visitNotes = [`Suggested by Health Assistant: ${d.why}`, d.tellDoctor?.length ? `Tell the doctor: ${d.tellDoctor.join("; ")}` : ""]
+    .filter(Boolean)
+    .join("\n");
 
   const book = async () => {
     setBusy("book");
     setError("");
     try {
-      const [y, mo, day] = date.split("-").map(Number);
-      await addCalendarEvent({ date: day, month: mo - 1, year: y, type: "appointment", label, color: "#b25e09" });
+      const rec = savedId
+        ? await updateVisit(savedId, { date })
+        : await addVisit({
+        type: "appointment",
+        status: "upcoming",
+        date,
+        doctor: d.specialist,
+        specialty: d.specialist,
+        reason: (symptoms || d.why || label).slice(0, 200),
+        notes: visitNotes,
+        remindDaysBefore: 1,
+      });
+      setSavedId(rec?._id || savedId);
       setBooked(date);
+      setSaved(true);
+      onVisitsChanged?.();
       setBooking(false);
     } catch {
-      setError("Couldn't add to Calendar. Please try again.");
+      setError("Couldn't book it. Please try again.");
     } finally {
       setBusy("");
     }
@@ -460,18 +478,22 @@ function AnswerCard({ d, t, symptoms }) {
     setBusy("save");
     setError("");
     try {
-      await addDoctorVisit({
-        date: booked || todayPlus(0),
+      // saved without a date: shows under Upcoming as "Date not fixed yet"
+      const rec = await addVisit({
+        type: "appointment",
+        status: "upcoming",
+        date: "",
         doctor: d.specialist,
-        hospital: "Not decided yet",
+        specialty: d.specialist,
         reason: (symptoms || d.why || "Suggested by Health Assistant").slice(0, 200),
-        notes: [`Suggested by Health Assistant: ${d.why}`, d.tellDoctor?.length ? `Tell the doctor: ${d.tellDoctor.join("; ")}` : ""]
-          .filter(Boolean)
-          .join("\n"),
+        notes: visitNotes,
+        remindDaysBefore: 1,
       });
+      setSavedId(rec?._id || null);
       setSaved(true);
+      onVisitsChanged?.();
     } catch {
-      setError("Couldn't save to Doctor Visits. Please try again.");
+      setError("Couldn't save to Visits & Appointments. Please try again.");
     } finally {
       setBusy("");
     }
@@ -542,7 +564,7 @@ function AnswerCard({ d, t, symptoms }) {
         {/* actions */}
         <div style={{ display: "grid", gap: 6, paddingTop: 4, borderTop: `1px solid ${t.border}` }}>
           {booked ? (
-            <Done t={t}>Added to Calendar on {niceDate(booked)}</Done>
+            <Done t={t}>Booked in Visits & Appointments for {niceDate(booked)}</Done>
           ) : booking ? (
             <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
               <input

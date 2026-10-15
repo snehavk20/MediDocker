@@ -19,8 +19,7 @@ import ExpenseInsightsCard from "./ExpenseInsightsCard.jsx";
 
 import {
   getExpenses,
-  getDoctorVisits,
-  getCalendarEvents,
+  getVisits,
   getPrescriptions,
   getReportOverview,
   getReportHistory,
@@ -30,9 +29,9 @@ import {
   analyzeExpenses,
   formatDate,
   formatINR,
-  nextAppointment,
   parseLocalDate,
 } from "../data/dashboardInsights.js";
+import { nextVisit, completedDoctorVisits, titleOf, formatTime } from "../data/visits.js";
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -77,17 +76,12 @@ export default function DashboardPage({ darkMode, userProfile = {}, setActivePag
 
   const load = useCallback(async () => {
     setLoading(true);
-    const today = new Date();
-    const next = new Date(today.getFullYear(), today.getMonth() + 1, 1);
-
-    const [overview, prescriptions, expenses, visits, calThis, calNext] = (
+    const [overview, prescriptions, expenses, visits] = (
       await Promise.allSettled([
         getReportOverview(),
         getPrescriptions(),
         getExpenses(),
-        getDoctorVisits(),
-        getCalendarEvents(today.getMonth(), today.getFullYear()),
-        getCalendarEvents(next.getMonth(), next.getFullYear()),
+        getVisits(),
       ])
     ).map(settle);
 
@@ -96,10 +90,6 @@ export default function DashboardPage({ darkMode, userProfile = {}, setActivePag
       prescriptions,
       expenses,
       visits,
-      calendar: {
-        data: [...(calThis.data || []), ...(calNext.data || [])],
-        error: calThis.error && calNext.error,
-      },
     });
     setUpdatedAt(new Date());
     setLoading(false);
@@ -156,8 +146,10 @@ export default function DashboardPage({ darkMode, userProfile = {}, setActivePag
   ].filter(Boolean);
 
   // ─── Quick stats ───────────────────────────────────────────────────────────
-  const appt = nextAppointment(data.calendar?.data);
-  const visits = Array.isArray(data.visits?.data) ? data.visits.data : [];
+  const allVisits = Array.isArray(data.visits?.data) ? data.visits.data : [];
+  const nextV = nextVisit(allVisits);
+  const appt = nextV ? { ...nextV, label: titleOf(nextV), when: parseLocalDate(nextV.date) } : null;
+  const visits = completedDoctorVisits(allVisits);
   const pastVisits = visits
     .map((v) => ({ ...v, when: parseLocalDate(v.date) }))
     .filter((v) => v.when && v.when <= new Date())
@@ -177,10 +169,10 @@ export default function DashboardPage({ darkMode, userProfile = {}, setActivePag
       sub: appt
         ? `${formatDate(appt.when, { weekday: "short", day: "numeric", month: "short" })} · ${
             daysUntil === 0 ? "today" : daysUntil === 1 ? "tomorrow" : `in ${daysUntil} days`
-          }`
-        : "Add one in Calendar",
-      error: data.calendar?.error,
-      page: "calendar",
+          }${appt.time ? ` · ${formatTime(appt.time)}` : ""}`
+        : "Book one in Visits & Appointments",
+      error: data.visits?.error,
+      page: "visits",
     },
     {
       icon: Stethoscope,
@@ -190,7 +182,7 @@ export default function DashboardPage({ darkMode, userProfile = {}, setActivePag
         ? `Last: ${pastVisits[0].doctor || pastVisits[0].hospital || "visit"} · ${formatDate(pastVisits[0].when)}`
         : "No visits recorded",
       error: data.visits?.error,
-      page: "doctors",
+      page: "visits",
     },
     {
       icon: FileText,
@@ -338,7 +330,7 @@ export default function DashboardPage({ darkMode, userProfile = {}, setActivePag
         onRetry={load}
         stats={expenseStats}
         profile={userProfile}
-        visits={data.visits?.data}
+        visits={visits}
         onNavigate={setActivePage}
       />
 

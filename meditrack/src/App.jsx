@@ -1,19 +1,20 @@
 import Icon from "./components/Icon.jsx";
 import { useState, useEffect, useRef } from "react";
-import { getProfile, getCalendarEvents } from "./data/api.js";
+import { getProfile, getVisits } from "./data/api.js";
+import { buildReminders, toISODate } from "./data/visits.js";
 
 // Layout
 import Sidebar from "./components/Sidebar.jsx";
 import TopHeader from "./components/TopHeader.jsx";
 import ChatbotWidget from "./components/ChatbotWidget.jsx";
+import ReminderPopup from "./components/ReminderPopup.jsx";
 
 // Pages
 import DashboardPage from "./components/DashboardPage.jsx";
 import ExpensesPage from "./components/ExpensesPage.jsx";
 import PrescriptionsPage from "./components/PrescriptionsPage.jsx";
 import ReportsPage from "./components/ReportsPage.jsx";
-import DoctorVisitsPage from "./components/DoctorVisitsPage.jsx";
-import CalendarPage from "./components/CalendarPage.jsx";
+import VisitsAppointmentsPage from "./components/VisitsAppointmentsPage.jsx";
 import SettingsPage from "./components/SettingsPage.jsx";
 
 // Onboarding
@@ -29,12 +30,23 @@ const PAGES = {
   expenses: (props) => <ExpensesPage {...props} />,
   prescriptions: (props) => <PrescriptionsPage {...props} />,
   reports: (props) => <ReportsPage {...props} />,
-  doctors: (props) => <DoctorVisitsPage {...props} />,
-  calendar: (props) => <CalendarPage {...props} />,
+  visits: (props) => <VisitsAppointmentsPage {...props} />,
   settings: (props) => <SettingsPage {...props} />,
 };
 
 const getToken = () => localStorage.getItem("token");
+
+// Old page ids (Doctor Visits, Calendar) now open Visits & Appointments
+const PAGE_ALIASES = { doctors: "visits", calendar: "visits" };
+
+// "already alerted today" marks, so a reminder pops up once per day
+const alertKey = (n) => `medidocker:alert:${n.id}:${n.iso}:${toISODate()}`;
+const seen = (n) => {
+  try { return localStorage.getItem(alertKey(n)) === "1"; } catch { return false; }
+};
+const markSeen = (n) => {
+  try { localStorage.setItem(alertKey(n), "1"); } catch { /* storage blocked */ }
+};
 
 export default function App() {
   // ---------------- GLOBAL NOTIFICATIONS ----------------
@@ -42,7 +54,9 @@ export default function App() {
   const [showNotifications, setShowNotifications] = useState(false);
 
   // ---------------- UI STATE ----------------
-  const [activePage, setActivePage] = useState("dashboard");
+  const [activePage, setActivePageRaw] = useState("dashboard");
+  const setActivePage = (id) => setActivePageRaw(PAGE_ALIASES[id] || id);
+  const [popupAlerts, setPopupAlerts] = useState([]);
   const [collapsed, setCollapsed] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
 
@@ -82,59 +96,46 @@ export default function App() {
   }, []);
 
   // ---------------- NOTIFICATION ENGINE ----------------
+  // Reads Visits & Appointments and builds:
+  //   bell   -> upcoming in the next 7 days + overdue ones to update
+  //   alerts -> reminder due today: popup on any page + browser notification
   const refreshNotifications = async () => {
     try {
-      const today = new Date();
-
-      // This month + next month, so reminders near month-end are not missed
-      const next = new Date(today.getFullYear(), today.getMonth() + 1, 1);
-      const [thisMonth, nextMonth] = await Promise.all([
-        getCalendarEvents(today.getMonth(), today.getFullYear()),
-        getCalendarEvents(next.getMonth(), next.getFullYear()).catch(() => []),
-      ]);
-      const events = Array.isArray(thisMonth)
-        ? [...thisMonth, ...(Array.isArray(nextMonth) ? nextMonth : [])]
-        : thisMonth;
-
-      if (!Array.isArray(events)) {
+      const visits = await getVisits();
+      if (!Array.isArray(visits)) {
         setNotifications([]);
         return;
       }
 
-      const now = new Date();
-      now.setHours(0, 0, 0, 0);
-      const generated = [];
+      const { bell, alerts } = buildReminders(visits);
+      setNotifications(bell);
 
-      events.forEach((event) => {
-        if (event.type !== "appointment") return;
+      const fresh = alerts.filter((n) => !seen(n));
+      if (!fresh.length) return;
 
-        const eventDate = new Date(
-          event.year,
-          event.month,
-          event.date
-        );
-
-        const diffDays = Math.round(
-          (eventDate.getTime() - now.getTime()) /
-            (1000 * 60 * 60 * 24)
-        );
-
-        if (diffDays >= 0 && diffDays <= 7) {
-          generated.push({
-            id: event._id,
-            label: event.label,
-            date: event.date,
-            month: new Date(event.year, event.month).toLocaleString(
-              "default",
-              { month: "short" }
-            ),
-            time: event.time,
-            daysLeft: diffDays,
-          });
-        }
+      setPopupAlerts((prev) => {
+        const ids = new Set(prev.map((n) => n.id));
+        return [...prev, ...fresh.filter((n) => !ids.has(n.id))];
       });
 
-      setNotifications(generated);
+      if ("Notification" in window && Notification.permission === "granted") {
+        fresh.forEach((n) => {
+          try {
+            const when = n.daysLeft === 0 ? "Today" : n.daysLeft === 1 ? "Tomorrow" : `In ${n.daysLeft} days`;
+            const note = new Notification(`${when}: ${n.label}`, {
+              body: [`${n.date} ${n.month}`, n.time, n.place].filter(Boolean).join(" · "),
+              tag: `medidocker-${n.id}`,
+            });
+            note.onclick = () => {
+              window.focus();
+              setActivePage("visits");
+            };
+          } catch {
+            /* some browsers only allow notifications from a service worker */
+          }
+        });
+      }
+      fresh.forEach(markSeen);
     } catch (err) {
       console.log(err);
     }
@@ -144,6 +145,17 @@ export default function App() {
   useEffect(() => {
     refreshNotifications();
   }, [activePage]);
+
+  // keep checking while the app is open (a reminder can become due at midnight)
+  useEffect(() => {
+    const id = setInterval(refreshNotifications, 10 * 60 * 1000);
+    const onFocus = () => refreshNotifications();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
 
   // ---------------- GUARDS ----------------
   const loggedIn = localStorage.getItem("loggedIn") === "true";
@@ -178,6 +190,7 @@ export default function App() {
 
     showNotifications,
     setShowNotifications,
+    refreshNotifications,
   };
 
   const PageComponent = PAGES[activePage];
@@ -224,6 +237,10 @@ export default function App() {
           toggleNotifications={() =>
             setShowNotifications((prev) => !prev)
           }
+          onOpenNotification={() => {
+            setShowNotifications(false);
+            setActivePage("visits");
+          }}
         />
 
         <div
@@ -258,7 +275,17 @@ export default function App() {
         </div>
       </div>
 
-      <ChatbotWidget darkMode={darkMode} />
+      <ReminderPopup
+        items={popupAlerts}
+        darkMode={darkMode}
+        onDismiss={() => setPopupAlerts([])}
+        onOpen={() => {
+          setPopupAlerts([]);
+          setActivePage("visits");
+        }}
+      />
+
+      <ChatbotWidget darkMode={darkMode} onVisitsChanged={refreshNotifications} />
     </div>
   );
 }

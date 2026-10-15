@@ -27,8 +27,7 @@ export const navItems = [
   { id: "expenses",      icon: "Wallet", label: "Expenses"            },
   { id: "prescriptions", icon: "Pill", label: "Prescriptions"       },
   { id: "reports",       icon: "FileText", label: "Reports"             },
-  { id: "doctors",       icon: "Stethoscope", label: "Doctor Visits"       },
-  { id: "calendar",      icon: "CalendarDays", label: "Calendar"            },
+  { id: "visits",        icon: "CalendarHeart", label: "Visits & Appointments" },
   { id: "settings",      icon: "Settings", label: "Settings"            },
 ];
 
@@ -37,8 +36,7 @@ export const pageTitles = {
   expenses:      "Expense Tracking",
   prescriptions: "Prescription Manager",
   reports:       "Medical Reports",
-  doctors:       "Doctor Visits",
-  calendar:      "Calendar & Reminders",
+  visits:        "Visits & Appointments",
   settings:      "Settings",
 };
 

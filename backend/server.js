@@ -16,6 +16,7 @@ const prescriptionRoutes = require("./routes/prescriptionRoutes");
 const reportAnalysisRoutes = require("./routes/reportAnalysisRoutes");
 const chatbotRoutes = require("./routes/chatbotRoutes");
 const authRoutes = require("./routes/authRoutes");
+const visitRoutes = require("./routes/visitRoutes");
 
 const path = require("path");
 const app = express();
@@ -141,29 +142,8 @@ const withUser = (fields) =>
   );
 
 const Expense       = mongoose.model("Expense",       withUser({ amount: Number, category: String, reason: String, date: String }));
-const DoctorVisit = mongoose.model(
-  "DoctorVisit",
-  withUser({
-
-    date: String,
-
-    doctor: String,
-
-    doctorPhone: String,
-
-    hospital: String,
-
-    hospitalPhone: String,
-
-    reason: String,
-
-    contact: String,
-
-    notes: String,
-
-  })
-);
-const CalendarEvent = mongoose.model("CalendarEvent", withUser({ date: Number, month: Number, year: Number, type: String, label: String, color: String }));
+// DoctorVisit + CalendarEvent now live in models/Visit.js and models/CalendarEvent.js
+// (Visits & Appointments - see routes/visitRoutes.js)
 const UserProfile = mongoose.model(
   "UserProfile",
   withUser({
@@ -252,87 +232,11 @@ app.delete(
 
   })
 );
-// ─── DOCTOR VISITS ───────────────────────────────────────────────────────────
-app.get(
-  "/api/doctors",
-  auth,
-  wrap(async (req, res) => {
-
-    const visits = await DoctorVisit.find({
-      userId: req.userId,
-    }).sort({ date: -1 });
-
-    res.json(visits);
-
-  })
-);
-
-app.post(
-  "/api/doctors",
-  auth,
-  wrap(async (req, res) => {
-
-    const saved = await DoctorVisit.create({
-      ...req.body,
-      userId: req.userId,
-    });
-
-    res.status(201).json(saved);
-
-  })
-);
-
-app.put(
-  "/api/doctors/:id",
-  auth,
-  wrap(async (req, res) => {
-
-    const updated = await DoctorVisit.findOneAndUpdate(
-
-      {
-        _id: req.params.id,
-        userId: req.userId,
-      },
-
-      req.body,
-
-      {
-        new: true,
-      }
-    );
-
-    res.json(updated);
-
-  })
-);
-
-app.delete(
-  "/api/doctors/:id",
-  auth,
-  wrap(async (req, res) => {
-
-    await DoctorVisit.findOneAndDelete({
-
-      _id: req.params.id,
-      userId: req.userId,
-    });
-
-    res.json({
-      success: true,
-    });
-
-  })
-);
-// ─── CALENDAR ────────────────────────────────────────────────────────────────
-app.get   ("/api/calendar",     auth, wrap(async (req, res) => {
-  const { month, year } = req.query;
-  const filter = { userId: req.userId };
-  if (month !== undefined) filter.month = Number(month);
-  if (year  !== undefined) filter.year  = Number(year);
-  res.json(await CalendarEvent.find(filter).sort({ date: 1 }));
-}));
-app.post  ("/api/calendar",     auth, wrap(async (req, res) => { res.status(201).json(await CalendarEvent.create({ ...req.body, userId: req.userId })); }));
-app.delete("/api/calendar/:id", auth, wrap(async (req, res) => { await CalendarEvent.findOneAndDelete({ _id: req.params.id, userId: req.userId }); res.json({ success: true }); }));
+// ─── VISITS & APPOINTMENTS ───────────────────────────────────────────────────
+// One API for doctor visits + appointments + reminders (replaces /api/calendar).
+// /api/doctors stays as an alias so older code keeps working.
+app.use("/api/visits", visitRoutes);
+app.use("/api/doctors", visitRoutes);
 
 // ─── REPORTS ─────────────────────────────────────────────────────────────────
 app.use("/api/report", reportAnalysisRoutes);
