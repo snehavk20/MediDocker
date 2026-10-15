@@ -1,78 +1,58 @@
 const express = require("express");
 
+const authMiddleware = require("../middleware/authMiddleware");
+const User = require("../models/User");
+const ReportAnalysis = require("../models/ReportAnalysis");
+const Prescription = require("../models/PrescriptionModel");
+const { handleChat } = require("../utils/chatAssistant");
+
 const router = express.Router();
 
-const {
-  GoogleGenerativeAI,
-} = require("@google/generative-ai");
+// The user's own records, read fresh for every message.
+const loadRecords = (userId) => async () => {
+  const [profile, analyses, prescriptions] = await Promise.all([
+    User.findById(userId)
+      .select("age gender allergies conditions pregnant emergencyContact")
+      .lean(),
+    ReportAnalysis.find({ userId })
+      .select("reportDate createdAt parameters prediction.currentReport.headline")
+      .sort({ reportDate: -1, createdAt: -1 })
+      .limit(3)
+      .lean(),
+    Prescription.find({ userId })
+      .select("createdAt extractedData.medicines.name")
+      .sort({ createdAt: -1 })
+      .limit(3)
+      .lean(),
+  ]);
+  return { profile: profile || {}, analyses, prescriptions };
+};
 
-const genAI = new GoogleGenerativeAI(
-  process.env.GEMINI_API_KEY
-);
+// POST /api/chatbot/ask   { message, history: [{ role, text, kind }] }
+// Returns one of:
+//   { type: "emergency" | "selfharm", title, steps, contact }
+//   { type: "question", question, options }
+//   { type: "answer", specialist, urgency, why, recordNote, tellDoctor, homeCare }
+//   { type: "info", reply }
+router.post("/ask", authMiddleware, async (req, res) => {
+  const { message, history } = req.body || {};
 
-router.post("/ask", async (req, res) => {
+  if (!message || !String(message).trim()) {
+    return res.status(400).json({ type: "info", reply: "Please type your symptoms." });
+  }
+
   try {
-    const { message } = req.body;
-
-    if (!message) {
-      return res.status(400).json({
-        reply: "No message provided",
-      });
-    }
-
-    const model =
-      genAI.getGenerativeModel({
-        model: "gemini-1.5-flash",
-      });
-
-    const prompt = `
-You are a professional AI medical assistant.
-
-The user describes symptoms.
-
-Your task:
-1. Suggest the BEST doctor specialist.
-2. Explain briefly why.
-3. Mention if urgent.
-4. Keep response short.
-5. Never prescribe medicine.
-6. Never confirm diseases.
-
-Examples:
-Chest pain → Cardiologist
-Skin rash → Dermatologist
-Eye blur → Ophthalmologist
-Stress/anxiety → Psychiatrist
-Stomach pain → Gastroenterologist
-
-User symptoms:
-${message}
-`;
-
-    const result =
-      await model.generateContent(
-        prompt
-      );
-
-    const response =
-      await result.response;
-
-    const text = response.text();
-
-    res.json({
-      reply:
-        text ||
-        "Unable to analyze symptoms.",
-    });
-  } catch (error) {
-    console.log(
-      "CHATBOT ERROR:",
-      error
+    const result = await handleChat(
+      { message, history },
+      { loadRecords: loadRecords(req.user.userId) }
     );
-
-    res.status(500).json({
+    res.json(result);
+  } catch (error) {
+    console.log("CHATBOT ERROR:", error?.message || error);
+    res.json({
+      type: "info",
       reply:
-        "Unable to analyze symptoms currently.",
+        "The assistant is not available right now. If this is urgent, call 108 or visit the nearest hospital.",
     });
   }
 });

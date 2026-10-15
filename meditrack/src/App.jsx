@@ -86,10 +86,15 @@ export default function App() {
     try {
       const today = new Date();
 
-      const events = await getCalendarEvents(
-        today.getMonth(),
-        today.getFullYear()
-      );
+      // This month + next month, so reminders near month-end are not missed
+      const next = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+      const [thisMonth, nextMonth] = await Promise.all([
+        getCalendarEvents(today.getMonth(), today.getFullYear()),
+        getCalendarEvents(next.getMonth(), next.getFullYear()).catch(() => []),
+      ]);
+      const events = Array.isArray(thisMonth)
+        ? [...thisMonth, ...(Array.isArray(nextMonth) ? nextMonth : [])]
+        : thisMonth;
 
       if (!Array.isArray(events)) {
         setNotifications([]);
@@ -97,6 +102,7 @@ export default function App() {
       }
 
       const now = new Date();
+      now.setHours(0, 0, 0, 0);
       const generated = [];
 
       events.forEach((event) => {
@@ -108,7 +114,7 @@ export default function App() {
           event.date
         );
 
-        const diffDays = Math.ceil(
+        const diffDays = Math.round(
           (eventDate.getTime() - now.getTime()) /
             (1000 * 60 * 60 * 24)
         );

@@ -19,6 +19,7 @@ nothing is invented at run time.
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -115,8 +116,8 @@ def _change_card(key: str, t: dict, mode: str) -> dict | None:
         "key": key, "name": text["name"], "headline": headline, "tone": tone,
         "arrow": {"increasing": "↑", "decreasing": "↓"}.get(direction, "→"),
         "values": [round(v, 2) for v in t["values"]], "dates": t["dates"], "statuses": t["statuses"],
-        "unit": t.get("unit", ""), "refLow": t.get("refLow"), "refHigh": t.get("refHigh"),
-        "changeText": f"{t.get('seriesText', '')} {t.get('unit', '')}".strip()
+        "unit": _show_unit(key, t.get("unit", "")), "refLow": t.get("refLow"), "refHigh": t.get("refHigh"),
+        "changeText": f"{t.get('seriesText', '')} {_show_unit(key, t.get('unit', ''))}".strip()
                       + (f" over {duration_text(days)}" if days else ""),
         "realChange": bool(t.get("realChange")),
         "badge": "Real change" if t.get("realChange") else ("Below your usual level" if outside_personal and side == "low"
@@ -146,7 +147,7 @@ def _out_of_range(results: list[dict]) -> list[dict]:
         if not text or not _usable(r) or r.get("status") not in ("LOW", "HIGH"):
             continue
         side = "low" if r["status"] == "LOW" else "high"
-        out.append({"key": r["key"], "name": text["name"], "value": r["value"], "unit": pretty_unit(r.get("unit", "")),
+        out.append({"key": r["key"], "name": text["name"], "value": r["value"], "unit": _show_unit(r["key"], r.get("unit", "")),
                     "status": r["status"], "range": r.get("referenceDisplay") or "",
                     "meaning": text[side]["meaning"].replace(" than before", "").replace(" before", ""),
                     "_rank": IMPORTANT.index(r["key"]) if r["key"] in IMPORTANT else 99})
@@ -360,15 +361,44 @@ def build_insight(reports_upto: list[dict], patient: dict | None, trends: dict, 
 # ─── simple view: what the user sees first (short, scannable) ─────────────
 
 SYSTEMS = [
-    {"id": "oxygen", "icon": "🫁", "title": "Oxygen", "sub": "Red cells", "main": "HGB",
+    {"id": "oxygen", "icon": "🫁", "title": "Red blood cells", "sub": "Carry oxygen", "main": "HGB",
      "keys": ["HGB", "RBC", "HCT", "MCV", "MCH", "MCHC", "RDW"]},
-    {"id": "immunity", "icon": "🛡️", "title": "Immunity", "sub": "White cells", "main": "WBC",
+    {"id": "immunity", "icon": "🛡️", "title": "White blood cells", "sub": "Fight infection", "main": "WBC",
      "keys": ["WBC", "NEUT_abs", "LYM_abs", "EOS_abs"]},
-    {"id": "clotting", "icon": "🩹", "title": "Clotting", "sub": "Platelets", "main": "PLT",
+    {"id": "clotting", "icon": "🩹", "title": "Platelets", "sub": "Stop bleeding", "main": "PLT",
      "keys": ["PLT"]},
 ]
 DISPLAY_EXTRA = {"oxygen": [], "immunity": ["NEUTp", "LYMp", "MONOp", "EOSp", "BASOp"], "clotting": ["MPV"]}
 ALERT_KEYS = {"oxygen": ("Hemoglobin",), "immunity": ("Neutrophil", "White cell", "neutrophil"), "clotting": ("Platelet",)}
+
+# What a low / high tile means for the user (shown instead of the small line)
+SYSTEM_MEANING = {
+    ("oxygen", "low"): "May make you feel tired or weak",
+    ("oxygen", "high"): "Worth a doctor's check",
+    ("immunity", "low"): "Infections may be harder to fight",
+    ("immunity", "high"): "Body may be fighting an infection",
+    ("clotting", "low"): "You may bruise or bleed easily",
+    ("clotting", "high"): "Worth a doctor's check",
+}
+
+# Units the report reader sometimes misreads (e.g. "g/dL" read as "7p/6")
+_EXPECTED_UNIT = {
+    "HGB": ("g/dL", r"g\s*/|gm|g%|%"),
+    "MCHC": ("g/dL", r"g\s*/|gm|g%|%"),
+    "MCH": ("pg", r"pg|pico"),
+    "MCV": ("fL", r"fl|femto|µ|um|cu"),
+    "HCT": ("%", r"%|l/l"),
+    "RDW": ("%", r"%|fl"),
+}
+
+
+def _show_unit(key: str, unit: str | None) -> str:
+    """pretty_unit, but replaces a misread unit with the standard one."""
+    u = (unit or "").strip()
+    exp = _EXPECTED_UNIT.get(key)
+    if exp and u and not re.search(exp[1], u, re.I):
+        u = exp[0]
+    return pretty_unit(u)
 
 
 def _is(name: str) -> str:
@@ -435,10 +465,17 @@ def _simple_view(level, headline, alerts, by_key, results, dated, params, mode, 
             state, word = "good", "Good"
         arrow = {"increasing": "↑", "decreasing": "↓"}.get(t.get("direction") if t.get("realChange") else None, "")
         values = [{"key": k, "name": names.get(k, {}).get("name", by_key[k]["name"]), "value": by_key[k]["value"],
-                   "unit": pretty_unit(by_key[k].get("unit", "")), "status": by_key[k]["status"],
+                   "unit": _show_unit(k, by_key[k].get("unit", "")), "status": by_key[k]["status"],
                    "range": by_key[k].get("referenceDisplay") or ""}
                   for k in keys + [x for x in DISPLAY_EXTRA[sysdef["id"]] if x in by_key]]
-        systems.append({"id": sysdef["id"], "icon": sysdef["icon"], "title": sysdef["title"], "sub": sysdef["sub"],
+        side = None
+        if state != "good":
+            if word in ("Low", "Dropping") or (main and main["status"] == "LOW"):
+                side = "low"
+            elif word in ("High", "Rising") or (main and main["status"] == "HIGH"):
+                side = "high"
+        sub = SYSTEM_MEANING.get((sysdef["id"], side), sysdef["sub"])
+        systems.append({"id": sysdef["id"], "icon": sysdef["icon"], "title": sysdef["title"], "sub": sub,
                         "state": state, "word": word, "arrow": arrow, "values": values})
 
     # change since the first report in the trend - uses the SAME decision as the "changing" cards

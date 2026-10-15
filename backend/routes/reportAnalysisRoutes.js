@@ -335,10 +335,6 @@ router.post(
         reportId
       );
 
-      console.log(
-        "Temporary report:",
-        tempPath
-      );
 
 
       /* -----------------------------------------------------
@@ -349,9 +345,10 @@ router.post(
         tempPath
       );
 
+      // Short summary only - the full medical values are not printed
       console.log(
-        "CBC EXTRACTION RESULT:",
-        result
+        `CBC EXTRACTION: ${result?.success ? "ok" : "failed"}, ` +
+          `${Array.isArray(result?.parameters) ? result.parameters.length : 0} values read`
       );
 
 

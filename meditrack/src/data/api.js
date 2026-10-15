@@ -151,7 +151,8 @@ export const saveProfile = (profile) =>
 
 // ─── CHATBOT ────────────────────────────────────────────────────────────────
 
-export const askChatbot = async (message) => {
+// history: earlier messages [{ role, text, kind }] so the assistant remembers the chat
+export const askChatbot = async (message, history = []) => {
 
   const response = await fetch(`${BASE}/chatbot/ask`, {
 
@@ -159,7 +160,7 @@ export const askChatbot = async (message) => {
 
     headers: headers(),
 
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, history }),
   });
 
   return handle(response);

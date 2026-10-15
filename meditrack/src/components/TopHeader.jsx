@@ -15,6 +15,9 @@ export default function TopHeader({
   const muted = darkMode ? "#9aa8bb" : palette.textMuted;
   const soft = darkMode ? "#1c2c43" : "#f4f6f9";
 
+  const count = notifications.length;
+  const hasToday = notifications.some((n) => n.daysLeft === 0);
+
   const initials = userProfile.name
     ? userProfile.name
         .trim()
@@ -73,7 +76,10 @@ export default function TopHeader({
               zIndex: 9999,
             }}
           >
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 10, color: textColor }}>Notifications</div>
+            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 10, color: textColor, display: "flex", justifyContent: "space-between" }}>
+              <span>Notifications</span>
+              {count > 0 && <span style={{ fontSize: 12, color: palette.red }}>{count} upcoming</span>}
+            </div>
 
             {notifications.length === 0 ? (
               <div style={{ fontSize: 13, color: muted }}>No upcoming reminders</div>
@@ -86,15 +92,19 @@ export default function TopHeader({
                     gap: 10,
                     padding: 10,
                     borderRadius: 8,
-                    background: soft,
+                    background: n.daysLeft === 0 ? (darkMode ? "#3a1714" : palette.redSoft) : soft,
+                    borderLeft: `3px solid ${n.daysLeft === 0 ? palette.red : n.daysLeft <= 2 ? palette.amber : palette.primary}`,
                     marginBottom: 8,
                   }}
                 >
-                  <Icon name="CalendarClock" size={18} style={{ color: palette.primary, marginTop: 1 }} />
+                  <Icon name="CalendarClock" size={18} style={{ color: n.daysLeft === 0 ? palette.red : palette.primary, marginTop: 1 }} />
                   <div>
                     <div style={{ fontWeight: 600, fontSize: 13, color: textColor }}>{n.label}</div>
                     <div style={{ fontSize: 12, color: muted, marginTop: 2 }}>
-                      {n.daysLeft === 0 ? "Today" : `In ${n.daysLeft} day(s)`} · {n.date} {n.month}
+                      <b style={{ color: n.daysLeft === 0 ? palette.red : n.daysLeft === 1 ? palette.amber : muted }}>
+                        {n.daysLeft === 0 ? "Today" : n.daysLeft === 1 ? "Tomorrow" : `In ${n.daysLeft} days`}
+                      </b>{" "}
+                      · {n.date} {n.month}
                       {n.time && ` · ${n.time}`}
                     </div>
                   </div>
@@ -110,37 +120,69 @@ export default function TopHeader({
             e.stopPropagation();
             toggleNotifications();
           }}
-          title="Notifications"
+          title={count ? `${count} upcoming reminder${count > 1 ? "s" : ""}` : "Notifications"}
           style={{
             cursor: "pointer",
             position: "relative",
-            width: 40,
-            height: 40,
+            width: 42,
+            height: 42,
             borderRadius: 10,
-            border: `1px solid ${border}`,
-            background: cardBg,
-            color: muted,
+            border: `1px solid ${count ? palette.red + "66" : border}`,
+            background: count ? (darkMode ? "#3a1714" : palette.redSoft) : cardBg,
+            color: count ? palette.red : muted,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Icon name="Bell" size={18} />
-          {notifications.length > 0 && (
-            <span
-              style={{
-                position: "absolute",
-                top: 8,
-                right: 9,
-                width: 8,
-                height: 8,
-                borderRadius: "50%",
-                background: palette.red,
-                border: `2px solid ${cardBg}`,
-              }}
-            />
+          <span style={{ display: "flex", animation: count ? "bellRing 1.2s ease-in-out 0.4s 2" : "none" }}>
+            <Icon name={count ? "BellRing" : "Bell"} size={20} />
+          </span>
+          {count > 0 && (
+            <>
+              {/* pulsing halo so it gets noticed */}
+              <span
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  top: -9,
+                  right: -11,
+                  width: 20,
+                  height: 20,
+                  borderRadius: "50%",
+                  background: palette.red,
+                  animation: "badgePulse 1.8s ease-out infinite",
+                }}
+              />
+              <span
+                style={{
+                  position: "absolute",
+                  top: -9,
+                  right: -11,
+                  minWidth: 20,
+                  height: 20,
+                  padding: "0 5px",
+                  borderRadius: 999,
+                  background: palette.red,
+                  color: "#fff",
+                  fontSize: 11,
+                  fontWeight: 800,
+                  lineHeight: "20px",
+                  textAlign: "center",
+                  border: `2px solid ${cardBg}`,
+                  boxSizing: "content-box",
+                }}
+              >
+                {count > 9 ? "9+" : count}
+              </span>
+            </>
           )}
         </button>
+
+        <style>{`
+          @keyframes badgePulse { 0% { transform: scale(1); opacity: .55 } 100% { transform: scale(2.2); opacity: 0 } }
+          @keyframes bellRing { 0%,100% { transform: rotate(0) } 15% { transform: rotate(16deg) } 30% { transform: rotate(-14deg) } 45% { transform: rotate(10deg) } 60% { transform: rotate(-6deg) } 75% { transform: rotate(3deg) } }
+        `}</style>
 
         {/* AVATAR */}
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
