@@ -2,50 +2,174 @@
 
 ### An AI-Enabled Healthcare Intelligence Ecosystem Integrating Clinical Decision Support, Predictive Analytics, and Emergency Response
 
-MediDocker is a web-based healthcare platform designed to help users securely manage and access their medical information in one place.
+MediDocker keeps blood reports, prescriptions, doctor visits and medical expenses in one secure place, and uses AI to explain them in simple language.
 
 ## Features
 
-* User authentication and profile management
-* Centralized healthcare dashboard
-* Appointment scheduling and reminders
-* Doctor and visit information management
-* Medical expense tracking
-* Prescription simplification using OCR and Gemini
-* Medical report analysis and health score
-* AI chatbot for basic healthcare guidance and specialist suggestions
-* Emergency QR code with essential medical information
-* Emergency contact access
-* Secure handling of personal and medical information
+- **Prescription reader:** reads a photo, verifies each medicine, and explains its purpose and warning
+- **Blood report analysis:** reads CBC (Complete Blood Count) reports and explains each value
+- **Health trends:** compares reports over time and shows real changes
+- **Early screening:** checks for signs of low iron stores
+- **Medi, the health assistant:** suggests which doctor to see and how urgently
+- **Emergency QR:** opens a signed medical card when scanned
+- **Visits and expenses:** calendar, reminders and spending charts
 
-## AI Features
+## Key Models
 
-### Prescription Simplification
+Models Used
+1. Qwen2.5-VL: Reads prescriptions and acts as a backup reader for CBC reports. Runs locally using Ollama.
+2. PaddleOCR: Extracts values from CBC report tables. Runs locally.
+3. LightGBM: Screens for low iron stores. Runs locally.
+4. Google Gemini: Powers health assistant conversations through a cloud API.
 
-Prescription images are processed using PaddleOCR to extract text. The extracted information is then processed using Google Gemini to provide simplified prescription details.
+LightGBM Results
+- Training data: 14,134 records from NHANES, a public US health survey.
+- Testing data: 1,945 unseen records.
+- AUROC: 0.836.
+- Correct when predicting "likely": 91.5%.
+- Correct when predicting "unlikely": 97.8%.
+- People given a clear answer: 10.6%.
 
-### Medical Report Analysis
+## AI Pipelines
 
-Medical reports are analyzed by extracting important parameters and assigning predefined weights to calculate an overall health score.
+**Prescription**
+```text
+Photo → Qwen2.5-VL reads name and dose → RxNorm verifies medicine
+→ purpose and warning from trusted data → confidence score
+```
 
-### AI Healthcare Chatbot
+**Blood report**
+```text
+Image/PDF → PDF text or PaddleOCR (Qwen2.5-VL if needed) → value checks
+→ trends and rules → LightGBM screening → simple summary
+```
 
-The chatbot uses Gemini to provide basic healthcare guidance and suggest relevant specialists based on user-described symptoms. It is not intended for medical diagnosis.
+**Health assistant**
+```text
+Message → emergency check (no AI) → user's health records
+→ Gemini → specialist and urgency
+```
+
+**Emergency QR**
+```text
+Profile → digitally signed card → QR wallpaper → scan → verified medical details
+```
 
 ## Tech Stack
 
-**Frontend:** React.js, HTML, CSS, JavaScript
+| Layer | Technologies |
+|---|---|
+| Frontend | React, Vite, Recharts |
+| Backend | Node.js, Express, JWT |
+| Database | MongoDB Atlas |
+| AI service | Python, FastAPI, Ollama, PaddleOCR, LightGBM |
+| External APIs | Gemini, RxNorm, openFDA |
 
-**Backend:** Node.js, Express.js, REST APIs
+## Project Structure
 
-**AI & ML:** Google Gemini, PaddleOCR, BioBERT
+```text
+MediDocker/
+├── login/                  Landing page
+├── meditrack/              React frontend
+├── backend/                Express API, database models, encryption
+├── prescription-service/   AI service
+│   ├── app/                Prescription and blood report pipelines
+│   ├── ml/                 Model training
+│   └── tests/
+└── emergency-page/         Page opened by the QR code
+```
 
-**Other:** QR Code Generation, Authentication, Password Hashing, Git & GitHub
+## Setup
 
-## Project Objective
+**Requirements:** Node.js 20+, Python 3.11, MongoDB Atlas, Ollama, Gemini API key
 
-The objective of MediDocker is to provide a centralized platform for organizing medical records and making healthcare information easier to access and understand.
+**1. Install**
+```bash
+git clone <your-repo-url>
+cd MediDocker
+npm install
+```
+
+**2. Backend**
+
+Create `backend/.env`:
+```env
+MONGO_URI=your_mongodb_url
+JWT_SECRET=your_secret
+MASTER_KEY=your_encryption_key
+GEMINI_API_KEY=your_gemini_key
+```
+```bash
+cd backend
+npm install
+mkdir uploads1
+npm start
+```
+
+The emergency QR also needs its signing key at `backend/keys/emergency-signing-key.pem`.
+
+**3. AI service** (new terminal)
+
+Copy `.env.example` to `.env` inside `prescription-service`, then run:
+```bash
+cd prescription-service
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+ollama pull qwen2.5vl
+uvicorn app.main:app --port 8000
+```
+
+**4. Frontend** (new terminal)
+```bash
+cd meditrack
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173/login/signup.html`
+
+## Main APIs
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/signup`, `/login` | Account access |
+| GET, POST | `/api/profile` | Health profile |
+| POST | `/api/prescription/upload` | Upload a prescription |
+| POST | `/api/prescription/simplify/:id` | Read and explain it |
+| POST | `/api/report/upload` | Upload a blood report |
+| POST | `/api/report/analyze` | Analyze it |
+| GET | `/api/report/history` | Trends across reports |
+| POST | `/api/chatbot/ask` | Ask the health assistant |
+| GET, POST | `/api/visits` | Visits and appointments |
+| GET, POST | `/api/expenses` | Expenses |
+| GET | `/api/emergency-wallpaper` | Download the QR wallpaper |
+
+All except signup and login need a JWT token.
+
+**AI service:** `/extract`, `/cbc/extract`, `/blood/predict`, `/blood/history`
+
+## Security
+
+- Passwords hashed with bcrypt
+- Stored files encrypted with AES-256-GCM, each with its own key
+- Emergency cards signed with Ed25519, so edits are detected
+- Report and prescription images are read locally; chat messages and a short health summary go to Gemini
+
+## Limitations
+
+- Report analysis supports CBC reports only
+- Handwriting can be misread, so users should check the results
+- The iron model has not been tested on Indian patients
+
+## Team
+
+- Sanika Ghume
+- Sneha Kanhurkar
+- Vedika Kulkarni
+
+**Guide:** Prof. Shehnaz Siddique
 
 ## Disclaimer
 
-MediDocker is an academic project developed for healthcare information management and basic AI-based guidance. It is not a replacement for professional medical advice.
+MediDocker is an academic project. It gives information, not a medical diagnosis. In an emergency in India, call **108**.
